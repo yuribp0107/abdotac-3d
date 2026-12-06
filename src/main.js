@@ -10,6 +10,12 @@ import { loadAbdomenOrgans } from './organs_builder.js';
 import { createStudio, VISUAL_PRESETS } from './ct_studio.js';
 import { createCTViewer2D } from './ct_viewer_2d.js';
 import { createSoundFX, createGameEngine } from './gameplay.js';
+import {
+  resolveInitialLiteMode,
+  persistLiteMode,
+  shouldSkip3DFrame,
+  LITE_FRAME_INTERVAL_MS,
+} from './perf_mode.js';
 
 const PRESET_SHORT_LABELS = {
   clinical: 'Clínico',
@@ -52,8 +58,33 @@ async function initApp() {
   const ctCanvas = document.getElementById('ctCanvas');
   const loadingBadge = document.getElementById('loadingBadge');
 
-  const studio = createStudio(viewport);
-  studio.update(0.016, 0, null);
+  const storage = getSafeStorage();
+  const prefersReducedMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const initialPerf = resolveInitialLiteMode({
+    search: window.location.search,
+    storage,
+    hardwareConcurrency:
+      typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : null,
+    deviceMemory: typeof navigator !== 'undefined' ? navigator.deviceMemory : null,
+    prefersReducedMotion,
+  });
+
+  let liteMode = initialPerf.enabled;
+  appShell.dataset.perf = liteMode ? 'lite' : 'full';
+
+  const studio = createStudio(viewport, { liteMode });
+  if (
+    initialPerf.source === 'default' &&
+    typeof studio.isSoftwareRenderer === 'function' &&
+    studio.isSoftwareRenderer()
+  ) {
+    liteMode = true;
+    appShell.dataset.perf = 'lite';
+    studio.setLiteMode(true);
+  }
+  studio.update(0.016, 0, null, { forceRender: true });
 
   let meta = null;
   try {
@@ -74,13 +105,17 @@ async function initApp() {
     }),
   ]);
 
+  if (typeof organs.setLiteMode === 'function') {
+    organs.setLiteMode(liteMode);
+  }
   studio.scene.add(organs.group);
+  studio.requestRender();
   if (loadingBadge) {
     loadingBadge.classList.add('hidden');
   }
 
   const sound = createSoundFX();
-  const engine = createGameEngine({ storage: getSafeStorage() });
+  const engine = createGameEngine({ storage });
 
   // DOM references
   const modeTabs = Array.from(document.querySelectorAll('[data-mode]'));
@@ -94,6 +129,7 @@ async function initApp() {
   const btnPreset = document.getElementById('btnPreset');
   const btnView = document.getElementById('btnView');
   const btnSound = document.getElementById('btnSound');
+  const btnLiteMode = document.getElementById('btnLiteMode');
 
   const sliceSlider = document.getElementById('sliceSlider');
   const sliceCounter = document.getElementById('sliceCounter');
@@ -178,6 +214,27 @@ async function initApp() {
   const raycaster = new THREE.Raycaster();
   const pointerNdc = new THREE.Vector2();
   let pointerDownPos = null;
+  let hoverDebounceTimer = null;
+  let hoverThrottleRaf = null;
+  let hoverThrottleTimer = null;
+  let lastHoverRaycastTime = 0;
+  let pendingHoverCoords = null;
+
+  function cancelPendingHoverRaycast() {
+    if (hoverDebounceTimer !== null) {
+      window.clearTimeout(hoverDebounceTimer);
+      hoverDebounceTimer = null;
+    }
+    if (hoverThrottleRaf !== null) {
+      window.cancelAnimationFrame(hoverThrottleRaf);
+      hoverThrottleRaf = null;
+    }
+    if (hoverThrottleTimer !== null) {
+      window.clearTimeout(hoverThrottleTimer);
+      hoverThrottleTimer = null;
+    }
+    pendingHoverCoords = null;
+  }
 
   function setFeedback(kind, text) {
     feedbackState = { kind, text };
@@ -188,6 +245,7 @@ async function initApp() {
   }
 
   function clearHover({ refreshHighlights = false } = {}) {
+    cancelPendingHoverRaycast();
     const hadHover = hoveredOrganId !== null;
     hoveredOrganId = null;
     hoverTooltip.classList.remove('visible');
@@ -229,6 +287,7 @@ async function initApp() {
     planeTabs.forEach((tab) => {
       tab.classList.toggle('active', tab.dataset.plane === info.plane);
     });
+    studio.requestRender();
   }
 
   function syncHighlights() {
@@ -430,6 +489,12 @@ async function initApp() {
     btnSound.classList.toggle('active', !muted);
     btnSound.textContent = muted ? 'Silencio (M)' : 'Sonido (M)';
 
+    if (btnLiteMode) {
+      btnLiteMode.classList.toggle('active', liteMode);
+      btnLiteMode.textContent = liteMode ? 'Modo ligero (L): ON' : 'Modo ligero (L)';
+      btnLiteMode.setAttribute('aria-pressed', liteMode ? 'true' : 'false');
+    }
+
     if (state.mode === 'explore') {
       panelHeaderTitle.textContent = 'Ficha Radiológica';
       exploreCard.classList.remove('hidden');
@@ -589,6 +654,7 @@ async function initApp() {
       studio.resize();
       ctViewer.render();
       syncSlicePlane();
+      studio.requestRender();
     });
     syncUI();
     return layoutMode;
@@ -619,6 +685,7 @@ async function initApp() {
   function cyclePreset() {
     const preset = studio.cyclePreset();
     organs.setVisualPreset(preset.id);
+    studio.requestRender();
     sound.playToggle();
     syncUI();
     return preset;
@@ -628,6 +695,7 @@ async function initApp() {
     exploded = !exploded;
     organs.setExploded(exploded ? 1 : 0);
     clearHover({ refreshHighlights: true });
+    studio.requestRender();
     sound.playToggle();
     syncUI();
     return exploded;
@@ -638,6 +706,7 @@ async function initApp() {
     if (typeof organs.setSkeletonRefVisible === 'function') {
       organs.setSkeletonRefVisible(skeletonRefVisible);
     }
+    studio.requestRender();
     sound.playToggle();
     syncUI();
     return skeletonRefVisible;
@@ -689,6 +758,30 @@ async function initApp() {
     }
     syncUI();
     return nextMuted;
+  }
+
+  function setLiteMode(enabled, { persist = true } = {}) {
+    liteMode = Boolean(enabled);
+    appShell.dataset.perf = liteMode ? 'lite' : 'full';
+    if (typeof studio.setLiteMode === 'function') {
+      studio.setLiteMode(liteMode);
+    }
+    if (typeof organs.setLiteMode === 'function') {
+      organs.setLiteMode(liteMode);
+    }
+    if (persist) {
+      persistLiteMode(storage, liteMode);
+    }
+    cancelPendingHoverRaycast();
+    studio.requestRender();
+    syncUI();
+    return liteMode;
+  }
+
+  function toggleLiteMode() {
+    const next = setLiteMode(!liteMode);
+    sound.playToggle();
+    return next;
   }
 
   // Event listeners: top controls & filters
@@ -771,6 +864,13 @@ async function initApp() {
   btnSound.addEventListener('click', () => {
     toggleMute();
   });
+
+  if (btnLiteMode) {
+    btnLiteMode.addEventListener('click', () => {
+      sound.unlock();
+      toggleLiteMode();
+    });
+  }
 
   sliceSlider.addEventListener('input', () => {
     sound.unlock();
@@ -912,14 +1012,18 @@ async function initApp() {
 
   // 3D Raycasting & Pointer Interactions
   function raycastOrganAt(clientX, clientY) {
+    if (layoutMode === 'ct') return null;
     const rect = studio.renderer.domElement.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
 
     pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
 
+    const visibleMeshes = organs.hitMeshes.filter((mesh) => mesh && mesh.visible);
+    if (visibleMeshes.length === 0) return null;
+
     raycaster.setFromCamera(pointerNdc, studio.camera);
-    const hits = raycaster.intersectObjects(organs.hitMeshes, false);
+    const hits = raycaster.intersectObjects(visibleMeshes, false);
     for (const hit of hits) {
       if (hit.object && hit.object.visible && hit.object.userData && hit.object.userData.organId) {
         return hit.object.userData.organId;
@@ -958,26 +1062,86 @@ async function initApp() {
 
   const canvasEl = studio.renderer.domElement;
 
-  canvasEl.addEventListener('pointerdown', (e) => {
-    sound.unlock();
-    pointerDownPos = { x: e.clientX, y: e.clientY, button: e.button };
-  });
-
-  canvasEl.addEventListener('pointermove', (e) => {
-    const hitId = raycastOrganAt(e.clientX, e.clientY);
+  function runHoverRaycast(clientX, clientY) {
+    lastHoverRaycastTime = performance.now();
+    const hitId = raycastOrganAt(clientX, clientY);
     if (hitId !== hoveredOrganId) {
       hoveredOrganId = hitId;
       canvasEl.style.cursor = hoveredOrganId ? 'pointer' : 'grab';
       syncHighlights();
     }
-    updateTooltip(hoveredOrganId, e.clientX, e.clientY);
+    updateTooltip(hoveredOrganId, clientX, clientY);
+  }
+
+  canvasEl.addEventListener('pointerdown', (e) => {
+    sound.unlock();
+    cancelPendingHoverRaycast();
+    hoverTooltip.classList.remove('visible');
+    pointerDownPos = { x: e.clientX, y: e.clientY, button: e.button };
+  });
+
+  canvasEl.addEventListener('pointermove', (e) => {
+    if (e.buttons !== 0 || pointerDownPos !== null || layoutMode === 'ct') {
+      cancelPendingHoverRaycast();
+      hoverTooltip.classList.remove('visible');
+      return;
+    }
+
+    pendingHoverCoords = { x: e.clientX, y: e.clientY };
+
+    if (liteMode) {
+      if (hoverDebounceTimer !== null) {
+        window.clearTimeout(hoverDebounceTimer);
+      }
+      hoverDebounceTimer = window.setTimeout(() => {
+        hoverDebounceTimer = null;
+        if (!pendingHoverCoords || pointerDownPos !== null || layoutMode === 'ct') return;
+        const { x, y } = pendingHoverCoords;
+        pendingHoverCoords = null;
+        runHoverRaycast(x, y);
+      }, 110);
+      return;
+    }
+
+    const elapsedSinceHover = performance.now() - lastHoverRaycastTime;
+    if (elapsedSinceHover >= 55) {
+      if (hoverThrottleTimer !== null) {
+        window.clearTimeout(hoverThrottleTimer);
+        hoverThrottleTimer = null;
+      }
+      if (hoverThrottleRaf === null) {
+        hoverThrottleRaf = window.requestAnimationFrame(() => {
+          hoverThrottleRaf = null;
+          if (!pendingHoverCoords || pointerDownPos !== null || layoutMode === 'ct') return;
+          const { x, y } = pendingHoverCoords;
+          pendingHoverCoords = null;
+          runHoverRaycast(x, y);
+        });
+      }
+    } else if (hoverThrottleTimer === null) {
+      hoverThrottleTimer = window.setTimeout(() => {
+        hoverThrottleTimer = null;
+        if (!pendingHoverCoords || pointerDownPos !== null || layoutMode === 'ct') return;
+        const { x, y } = pendingHoverCoords;
+        pendingHoverCoords = null;
+        runHoverRaycast(x, y);
+      }, Math.max(10, 55 - elapsedSinceHover));
+    }
   });
 
   canvasEl.addEventListener('pointerleave', () => {
+    cancelPendingHoverRaycast();
     clearHover({ refreshHighlights: true });
   });
 
+  canvasEl.addEventListener('pointercancel', () => {
+    pointerDownPos = null;
+    cancelPendingHoverRaycast();
+    hoverTooltip.classList.remove('visible');
+  });
+
   canvasEl.addEventListener('pointerup', (e) => {
+    cancelPendingHoverRaycast();
     if (!pointerDownPos) return;
     const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
     const wasPrimary = pointerDownPos.button === 0 && e.button === 0;
@@ -1039,6 +1203,9 @@ async function initApp() {
       triggerHint();
     } else if (key === 'm') {
       toggleMute();
+    } else if (key === 'l') {
+      sound.unlock();
+      toggleLiteMode();
     }
   });
 
@@ -1049,6 +1216,8 @@ async function initApp() {
 
   window.addEventListener('blur', () => {
     pressedKeys.clear();
+    pointerDownPos = null;
+    cancelPendingHoverRaycast();
   });
 
   // Expose debug API
@@ -1059,6 +1228,7 @@ async function initApp() {
       return {
         ...state,
         layoutMode,
+        liteMode,
         exploded,
         skeletonRefVisible,
         slicePlaneVisible,
@@ -1124,6 +1294,12 @@ async function initApp() {
     setView(viewMode) {
       return setView(viewMode);
     },
+    setLiteMode(enabled) {
+      return setLiteMode(enabled);
+    },
+    toggleLiteMode() {
+      return toggleLiteMode();
+    },
     getCameraState() {
       return studio.getCameraState();
     },
@@ -1138,13 +1314,23 @@ async function initApp() {
 
   // Render loop
   let prevTime = performance.now();
+  let prev3DTime = prevTime;
+  let lastRenderTime = -Infinity;
   let elapsed = 0;
+
+  document.addEventListener('visibilitychange', () => {
+    const now = performance.now();
+    prevTime = now;
+    prev3DTime = now;
+    if (!document.hidden) {
+      studio.requestRender();
+    }
+  });
 
   function animate(now) {
     const rawDt = (now - prevTime) / 1000;
     prevTime = now;
     const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
-    elapsed += dt;
 
     const preState = engine.getState();
     if (preState.timedMode && preState.mode !== 'explore' && !preState.roundCompleted) {
@@ -1158,8 +1344,31 @@ async function initApp() {
       }
     }
 
-    organs.updateAnimation(dt, elapsed);
-    studio.update(dt, elapsed, { keys: pressedKeys });
+    const skip3D = shouldSkip3DFrame({
+      layoutMode,
+      documentHidden: document.hidden,
+      liteMode,
+      elapsedSinceLastRenderMs: now - lastRenderTime,
+      minLiteFrameIntervalMs: LITE_FRAME_INTERVAL_MS,
+    });
+
+    if (!skip3D) {
+      const raw3DDt = (now - prev3DTime) / 1000;
+      prev3DTime = now;
+      const dt3D = Math.min(Math.max(raw3DDt, 0.001), 0.05);
+      elapsed += dt3D;
+
+      const organsAnimated = Boolean(organs.updateAnimation(dt3D, elapsed));
+      const didRender = studio.update(
+        dt3D,
+        elapsed,
+        { keys: pressedKeys },
+        { forceRender: organsAnimated }
+      );
+      if (didRender) {
+        lastRenderTime = now;
+      }
+    }
 
     requestAnimationFrame(animate);
   }

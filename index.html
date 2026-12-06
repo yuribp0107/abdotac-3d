@@ -76,6 +76,22 @@
       box-shadow: var(--shadow-glass);
     }
 
+    .app-shell[data-perf="lite"] .glass {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      background: rgba(10, 18, 33, 0.94);
+      box-shadow: none;
+    }
+
+    .app-shell[data-perf="lite"] .loading-badge,
+    .app-shell[data-perf="lite"] .hover-tooltip {
+      box-shadow: none;
+    }
+
+    .app-shell[data-perf="lite"] .loading-dot {
+      animation: none;
+    }
+
     /* Top Bar */
     .top-bar {
       display: flex;
@@ -935,6 +951,9 @@
         <button type="button" id="btnSound" class="hud-btn active" title="Silenciar o activar audio (M)">
           Sonido (M)
         </button>
+        <button type="button" id="btnLiteMode" class="hud-btn" title="Alternar modo ligero para PCs sin GPU dedicada (L)">
+          Modo ligero (L)
+        </button>
       </div>
     </header>
 
@@ -1135,6 +1154,7 @@
         <span class="kbd-chip"><kbd>C</kbd> Vista</span>
         <span class="kbd-chip"><kbd>H</kbd> Pista</span>
         <span class="kbd-chip"><kbd>M</kbd> Sonido</span>
+        <span class="kbd-chip"><kbd>L</kbd> Ligero</span>
       </div>
 
       <div class="mastery-strip">

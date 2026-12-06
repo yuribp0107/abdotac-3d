@@ -20,6 +20,14 @@ import {
 } from '../src/abdomen_data.js';
 
 import { createSoundFX, createGameEngine } from '../src/gameplay.js';
+import {
+  LITE_MODE_STORAGE_KEY,
+  LITE_FRAME_INTERVAL_MS,
+  isSoftwareWebGLRenderer,
+  resolveInitialLiteMode,
+  persistLiteMode,
+  shouldSkip3DFrame,
+} from '../src/perf_mode.js';
 
 function createMemoryStorage() {
   const store = new Map();
@@ -375,3 +383,152 @@ test('organs_abdomen.glb is valid glTF 2.0 binary with all 18 organ nodes + esqu
     assert.equal(typeof prim.indices, 'number');
   }
 });
+
+test('perf_mode resolves Lite mode precedence (URL > storage > hardware auto-detect)', () => {
+  const storage = createMemoryStorage();
+  persistLiteMode(storage, true);
+  assert.equal(storage.getItem(LITE_MODE_STORAGE_KEY), '1');
+
+  // URL overrides storage and hardware auto-detection
+  assert.deepEqual(
+    resolveInitialLiteMode({
+      search: '?lite=0',
+      storage,
+      hardwareConcurrency: 2,
+      deviceMemory: 2,
+      prefersReducedMotion: true,
+    }),
+    { enabled: false, source: 'url' }
+  );
+  assert.deepEqual(
+    resolveInitialLiteMode({
+      search: '?lite=false',
+      storage,
+      hardwareConcurrency: 2,
+    }),
+    { enabled: false, source: 'url' }
+  );
+
+  persistLiteMode(storage, false);
+  assert.equal(storage.getItem(LITE_MODE_STORAGE_KEY), '0');
+  assert.deepEqual(
+    resolveInitialLiteMode({
+      search: '?lite=1',
+      storage,
+      hardwareConcurrency: 16,
+      deviceMemory: 32,
+    }),
+    { enabled: true, source: 'url' }
+  );
+  assert.deepEqual(
+    resolveInitialLiteMode({
+      search: '?lite=TRUE',
+      storage,
+    }),
+    { enabled: true, source: 'url' }
+  );
+
+  // Storage overrides auto-detection
+  assert.deepEqual(
+    resolveInitialLiteMode({
+      search: '',
+      storage,
+      hardwareConcurrency: 2,
+      deviceMemory: 2,
+      prefersReducedMotion: true,
+    }),
+    { enabled: false, source: 'storage' }
+  );
+  persistLiteMode(storage, true);
+  assert.deepEqual(
+    resolveInitialLiteMode({
+      search: '',
+      storage,
+      hardwareConcurrency: 16,
+      deviceMemory: 32,
+    }),
+    { enabled: true, source: 'storage' }
+  );
+
+  // Auto-detection when neither URL nor storage specifies
+  const emptyStorage = createMemoryStorage();
+  assert.deepEqual(
+    resolveInitialLiteMode({
+      storage: emptyStorage,
+      prefersReducedMotion: true,
+      hardwareConcurrency: 16,
+      deviceMemory: 32,
+    }),
+    { enabled: true, source: 'auto' }
+  );
+  assert.deepEqual(
+    resolveInitialLiteMode({
+      storage: emptyStorage,
+      deviceMemory: 4,
+      hardwareConcurrency: 8,
+    }),
+    { enabled: true, source: 'auto' }
+  );
+  assert.deepEqual(
+    resolveInitialLiteMode({
+      storage: emptyStorage,
+      hardwareConcurrency: 4,
+      deviceMemory: 8,
+    }),
+    { enabled: true, source: 'auto' }
+  );
+  assert.deepEqual(
+    resolveInitialLiteMode({
+      storage: emptyStorage,
+      hardwareConcurrency: 8,
+      deviceMemory: 16,
+      prefersReducedMotion: false,
+    }),
+    { enabled: false, source: 'default' }
+  );
+});
+
+test('isSoftwareWebGLRenderer detects software renderers and ignores hardware GPUs', () => {
+  assert.equal(isSoftwareWebGLRenderer('Google SwiftShader'), true);
+  assert.equal(isSoftwareWebGLRenderer('llvmpipe (LLVM 15.0.7, 256 bits)'), true);
+  assert.equal(isSoftwareWebGLRenderer('Microsoft Basic Render Driver'), true);
+  assert.equal(isSoftwareWebGLRenderer('ANGLE (Microsoft, WARP)'), true);
+
+  assert.equal(isSoftwareWebGLRenderer('NVIDIA GeForce RTX 3060'), false);
+  assert.equal(isSoftwareWebGLRenderer('Apple M2'), false);
+  assert.equal(isSoftwareWebGLRenderer(''), false);
+  assert.equal(isSoftwareWebGLRenderer(null), false);
+});
+
+test('shouldSkip3DFrame enforces CT-only, hidden-tab, and Lite FPS cap rules', () => {
+  assert.equal(shouldSkip3DFrame({ layoutMode: 'ct', documentHidden: false, liteMode: false }), true);
+  assert.equal(shouldSkip3DFrame({ layoutMode: 'split', documentHidden: true, liteMode: false }), true);
+  assert.equal(
+    shouldSkip3DFrame({
+      layoutMode: 'split',
+      documentHidden: false,
+      liteMode: true,
+      elapsedSinceLastRenderMs: LITE_FRAME_INTERVAL_MS - 1,
+    }),
+    true
+  );
+  assert.equal(
+    shouldSkip3DFrame({
+      layoutMode: 'split',
+      documentHidden: false,
+      liteMode: true,
+      elapsedSinceLastRenderMs: LITE_FRAME_INTERVAL_MS,
+    }),
+    false
+  );
+  assert.equal(
+    shouldSkip3DFrame({
+      layoutMode: '3d',
+      documentHidden: false,
+      liteMode: false,
+      elapsedSinceLastRenderMs: 1,
+    }),
+    false
+  );
+});
+

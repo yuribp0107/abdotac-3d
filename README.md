@@ -3,6 +3,7 @@
 Juego educativo 3D y visor TAC multiplanar sincronizado para enseñar y aprender **18 órganos y grandes vasos del abdomen y la pelvis** sobre un TAC humano real en Unidades Hounsfield (UH).
 
 - **Sitio publicado (GitHub Pages):** https://yuribp0107.github.io/abdotac-3d/
+- **Modo ligero (PCs sin GPU dedicada):** https://yuribp0107.github.io/abdotac-3d/?lite=1
 
 ## Características principales
 
@@ -23,6 +24,7 @@ Juego educativo 3D y visor TAC multiplanar sincronizado para enseñar y aprender
 - `C`: cambiar vista (`Frontal`, `Posterior`, `Superior`)
 - `H`: pedir pista
 - `M`: silenciar/activar audio
+- `L`: activar/desactivar Modo ligero (desactiva sombras, antialiasing, blur y renderiza bajo demanda)
 - `W A S D` / Flechas / `Q` / `E`: mover la cámara 3D
 
 ## Ejecución local y pruebas

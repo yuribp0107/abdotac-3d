@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { isSoftwareWebGLRenderer } from './perf_mode.js';
 
 export const VISUAL_PRESETS = [
   { id: 'clinical', label: 'Estudio Clínico', bg: 0x0b1322, fog: 0x0b1322 },
@@ -220,22 +221,27 @@ function parseMovementInput(inputState) {
   };
 }
 
-export function createStudio(container) {
+export function createStudio(container, options = {}) {
   const { width: initW, height: initH } = getContainerSize(container);
+  let liteMode = Boolean(options.liteMode);
+  let dirty = true;
+
+  const getTargetPixelRatio = () => {
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    return liteMode ? Math.min(dpr, 0.85) : Math.min(dpr, 2);
+  };
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, initW / initH, 0.04, 50);
 
   const renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    powerPreference: 'high-performance',
+    antialias: !liteMode,
+    powerPreference: liteMode ? 'low-power' : 'high-performance',
     alpha: false,
   });
-  renderer.setPixelRatio(
-    Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2)
-  );
+  renderer.setPixelRatio(getTargetPixelRatio());
   renderer.setSize(initW, initH, false);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !liteMode;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -248,7 +254,7 @@ export function createStudio(container) {
   }
 
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
+  controls.enableDamping = !liteMode;
   controls.dampingFactor = 0.075;
   controls.enablePan = true;
   controls.screenSpacePanning = true;
@@ -263,7 +269,7 @@ export function createStudio(container) {
 
   const keyLight = new THREE.DirectionalLight(0xfff6eb, 2.15);
   keyLight.position.set(2.4, 3.6, 2.8);
-  keyLight.castShadow = true;
+  keyLight.castShadow = !liteMode;
   keyLight.shadow.mapSize.set(2048, 2048);
   keyLight.shadow.camera.near = 0.4;
   keyLight.shadow.camera.far = 10;
@@ -515,12 +521,18 @@ export function createStudio(container) {
   const cancelFlight = () => {
     flight.active = false;
   };
+  const onControlsChange = () => {
+    dirty = true;
+  };
   controls.addEventListener('start', cancelFlight);
+  controls.addEventListener('change', onControlsChange);
 
   const tmpOffset = new THREE.Vector3();
   const tmpForward = new THREE.Vector3();
   const tmpRight = new THREE.Vector3();
   const tmpMove = new THREE.Vector3();
+  const prevCamPos = new THREE.Vector3();
+  const prevTarget = new THREE.Vector3();
   const worldUp = new THREE.Vector3(0, 1, 0);
 
   function enforceCameraBounds() {
@@ -577,28 +589,31 @@ export function createStudio(container) {
 
     hemiLight.color.setHex(theme.hemiSky);
     hemiLight.groundColor.setHex(theme.hemiGround);
-    hemiLight.intensity = theme.hemiIntensity;
+    hemiLight.intensity = theme.hemiIntensity * (liteMode ? 1.2 : 1.0);
 
     keyLight.color.setHex(theme.keyColor);
-    keyLight.intensity = theme.keyIntensity;
+    keyLight.intensity = theme.keyIntensity * (liteMode ? 1.15 : 1.0);
+    keyLight.castShadow = !liteMode;
     keyLight.shadow.mapSize.set(2048, 2048);
     keyLight.shadow.bias = -0.0003;
     keyLight.shadow.normalBias = 0.015;
 
     fillLight.color.setHex(theme.fillColor);
-    fillLight.intensity = theme.fillIntensity;
+    fillLight.intensity = theme.fillIntensity * (liteMode ? 1.15 : 1.0);
 
     rimLight.color.setHex(theme.rimColor);
     rimLight.intensity = theme.rimIntensity;
 
     rearFillLight.color.setHex(theme.rearFillColor);
     rearFillLight.intensity = theme.rearFillIntensity;
+    rearFillLight.visible = !liteMode;
 
     spotLight.color.setHex(theme.spotColor);
     spotLight.intensity = theme.spotIntensity;
     spotLight.angle = theme.spotAngle;
     spotLight.penumbra = theme.spotPenumbra;
-    spotLight.castShadow = Boolean(theme.spotCastShadow);
+    spotLight.visible = !liteMode;
+    spotLight.castShadow = !liteMode && Boolean(theme.spotCastShadow);
     spotLight.shadow.mapSize.set(2048, 2048);
     spotLight.shadow.bias = -0.0003;
     spotLight.shadow.normalBias = 0.015;
@@ -636,10 +651,13 @@ export function createStudio(container) {
     dustMat.color.setHex(theme.particleColor);
     dustMat.size = theme.particleSize;
     dustMat.opacity = theme.particleOpacity;
+    dustPoints.visible = !liteMode;
 
     gridParticleMat.color.setHex(theme.gridParticleColor);
     gridParticleMat.opacity = theme.gridParticleOpacity;
+    gridPoints.visible = !liteMode;
 
+    dirty = true;
     return { ...preset };
   }
 
@@ -664,6 +682,57 @@ export function createStudio(container) {
     return applyPreset(currentPresetIndex + 1);
   }
 
+  function requestRender() {
+    dirty = true;
+  }
+
+  function isLiteMode() {
+    return liteMode;
+  }
+
+  function isSoftwareRenderer() {
+    try {
+      const gl = renderer.getContext();
+      if (!gl) return false;
+      const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+      const unmasked = debugInfo
+        ? gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)
+        : null;
+      const rendererStr = unmasked || gl.getParameter(gl.RENDERER);
+      return isSoftwareWebGLRenderer(rendererStr);
+    } catch {
+      return false;
+    }
+  }
+
+  function setLiteMode(enabled) {
+    liteMode = Boolean(enabled);
+    const prevShadow = renderer.shadowMap.enabled;
+    renderer.setPixelRatio(getTargetPixelRatio());
+    renderer.shadowMap.enabled = !liteMode;
+    controls.enableDamping = !liteMode;
+
+    applyPreset(currentPresetIndex);
+
+    if (prevShadow !== renderer.shadowMap.enabled) {
+      scene.traverse((obj) => {
+        if (obj.isMesh && obj.material) {
+          if (Array.isArray(obj.material)) {
+            for (const mat of obj.material) {
+              if (mat) mat.needsUpdate = true;
+            }
+          } else {
+            obj.material.needsUpdate = true;
+          }
+        }
+      });
+      renderer.shadowMap.needsUpdate = true;
+    }
+
+    resize();
+    return liteMode;
+  }
+
   function focusOn(targetArr, offsetArr) {
     const tx = Array.isArray(targetArr) && Number.isFinite(targetArr[0]) ? targetArr[0] : 0;
     const ty = Array.isArray(targetArr) && Number.isFinite(targetArr[1]) ? targetArr[1] : 0.63;
@@ -684,6 +753,7 @@ export function createStudio(container) {
     flight.goalPos.y = Math.max(MIN_CAMERA_Y, flight.goalPos.y);
 
     flight.active = true;
+    dirty = true;
   }
 
   function resetView(viewMode = 'front') {
@@ -691,6 +761,7 @@ export function createStudio(container) {
     currentViewMode = mode;
     const cfg = VIEW_CONFIGS[mode];
     focusOn(cfg.target, cfg.offset);
+    dirty = true;
     return mode;
   }
 
@@ -701,9 +772,13 @@ export function createStudio(container) {
     return nextMode;
   }
 
-  function update(dt = 0.016, elapsed = 0, inputState = null) {
+  function update(dt = 0.016, elapsed = 0, inputState = null, { forceRender = false } = {}) {
     const safeDt = Math.min(Math.max(Number.isFinite(dt) ? dt : 0.016, 0), 0.1);
     const safeElapsed = Math.max(0, Number.isFinite(elapsed) ? elapsed : 0);
+
+    const wasFlightActive = flight.active;
+    prevCamPos.copy(camera.position);
+    prevTarget.copy(controls.target);
 
     const move = parseMovementInput(inputState);
     if (move.forward !== 0 || move.right !== 0 || move.up !== 0) {
@@ -750,29 +825,45 @@ export function createStudio(container) {
     controls.update();
     enforceCameraBounds();
 
-    const posAttr = dustGeo.getAttribute('position');
-    const arr = posAttr.array;
-    for (let i = 0; i < dustCount; i++) {
-      const idx = i * 3;
-      const phase = dustPhases[i];
-      arr[idx] = dustBase[idx] + Math.sin(safeElapsed * 0.35 + phase) * 0.05;
-      arr[idx + 1] =
-        0.08 + ((dustBase[idx + 1] + safeElapsed * 0.035 + phase * 0.12) % 1.9);
-      arr[idx + 2] = dustBase[idx + 2] + Math.cos(safeElapsed * 0.3 + phase) * 0.05;
-    }
-    posAttr.needsUpdate = true;
-    dustPoints.rotation.y = safeElapsed * 0.025;
+    const moved =
+      camera.position.distanceToSquared(prevCamPos) > 1e-12 ||
+      controls.target.distanceToSquared(prevTarget) > 1e-12;
 
-    const activePreset = VISUAL_PRESETS[currentPresetIndex].id;
-    if (activePreset === 'xray') {
-      rimRingMat.emissiveIntensity = 0.75 + Math.sin(safeElapsed * 2.2) * 0.25;
-      gridPoints.rotation.y = -safeElapsed * 0.018;
-    } else {
-      rimRingMat.emissiveIntensity = 0.8;
-      gridPoints.rotation.y = 0;
+    if (!liteMode) {
+      const posAttr = dustGeo.getAttribute('position');
+      const arr = posAttr.array;
+      for (let i = 0; i < dustCount; i++) {
+        const idx = i * 3;
+        const phase = dustPhases[i];
+        arr[idx] = dustBase[idx] + Math.sin(safeElapsed * 0.35 + phase) * 0.05;
+        arr[idx + 1] =
+          0.08 + ((dustBase[idx + 1] + safeElapsed * 0.035 + phase * 0.12) % 1.9);
+        arr[idx + 2] = dustBase[idx + 2] + Math.cos(safeElapsed * 0.3 + phase) * 0.05;
+      }
+      posAttr.needsUpdate = true;
+      dustPoints.rotation.y = safeElapsed * 0.025;
+
+      const activePreset = VISUAL_PRESETS[currentPresetIndex].id;
+      if (activePreset === 'xray') {
+        rimRingMat.emissiveIntensity = 0.75 + Math.sin(safeElapsed * 2.2) * 0.25;
+        gridPoints.rotation.y = -safeElapsed * 0.018;
+      } else {
+        rimRingMat.emissiveIntensity = 0.8;
+        gridPoints.rotation.y = 0;
+      }
+
+      renderer.render(scene, camera);
+      dirty = false;
+      return true;
+    }
+
+    if (!dirty && !forceRender && !moved && !wasFlightActive && !flight.active) {
+      return false;
     }
 
     renderer.render(scene, camera);
+    dirty = false;
+    return true;
   }
 
   function getCameraState() {
@@ -797,6 +888,7 @@ export function createStudio(container) {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
+    dirty = true;
   }
 
   let resizeObserver = null;
@@ -822,6 +914,7 @@ export function createStudio(container) {
       window.removeEventListener('resize', onWindowResize);
     }
     controls.removeEventListener('start', cancelFlight);
+    controls.removeEventListener('change', onControlsChange);
     controls.dispose();
 
     polarGrid.geometry.dispose();
@@ -857,6 +950,10 @@ export function createStudio(container) {
     getPreset,
     setPreset,
     cyclePreset,
+    isLiteMode,
+    setLiteMode,
+    requestRender,
+    isSoftwareRenderer,
     focusOn,
     resetView,
     cycleView,

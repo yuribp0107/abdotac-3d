@@ -138,6 +138,7 @@ function createOrganController({ group, organMap, organGroups, hitMeshes, organS
   let currentExplodeTarget = 0;
   let currentExplodeValue = 0;
   let skeletonRefVisible = true;
+  let liteMode = false;
 
   let highlightState = {
     hoveredId: null,
@@ -201,8 +202,8 @@ function createOrganController({ group, organMap, organGroups, hitMeshes, organS
       part.traverse((obj) => {
         if (obj.isMesh) {
           obj.visible = !isHidden;
-          obj.castShadow = !isHidden && !needsTransparent;
-          obj.receiveShadow = !isHidden && !needsTransparent;
+          obj.castShadow = !liteMode && !isHidden && !needsTransparent;
+          obj.receiveShadow = !liteMode && !isHidden && !needsTransparent;
         }
       });
     }
@@ -242,7 +243,7 @@ function createOrganController({ group, organMap, organGroups, hitMeshes, organS
       } else if (isSelected) {
         mat.color.lerp(tmpColor.setHex(0xbae6fd), 0.30);
         mat.emissive.setHex(0x0284c7);
-        mat.emissiveIntensity = 0.50 + pulse * 0.16;
+        mat.emissiveIntensity = liteMode ? 0.56 : 0.50 + pulse * 0.16;
       } else if (isHint) {
         mat.color.lerp(tmpColor.setHex(0xfde68a), 0.45);
         mat.emissive.setHex(0xf59e0b);
@@ -314,6 +315,12 @@ function createOrganController({ group, organMap, organGroups, hitMeshes, organS
     applySkeletonRefAppearance();
   }
 
+  function setLiteMode(enabled) {
+    liteMode = Boolean(enabled);
+    refreshAllAppearances(0);
+    return liteMode;
+  }
+
   function setSlicePlane(opts) {
     sliceRig.update(opts);
   }
@@ -349,6 +356,7 @@ function createOrganController({ group, organMap, organGroups, hitMeshes, organS
   }
 
   function updateAnimation(dt = 0.016, elapsed = 0) {
+    let changed = false;
     const step = Math.min(1, Math.max(0, Number(dt) || 0) * 8);
     if (Math.abs(currentExplodeTarget - currentExplodeValue) > 0.0005) {
       currentExplodeValue += (currentExplodeTarget - currentExplodeValue) * step;
@@ -362,11 +370,22 @@ function createOrganController({ group, organMap, organGroups, hitMeshes, organS
             .addScaledVector(part.userData.explodeVec, currentExplodeValue);
         }
       }
+      changed = true;
     }
 
-    if (highlightState.hintId) applyOrganAppearance(highlightState.hintId, elapsed);
-    if (highlightState.wrongId) applyOrganAppearance(highlightState.wrongId, elapsed);
-    if (highlightState.selectedId) applyOrganAppearance(highlightState.selectedId, elapsed);
+    if (highlightState.hintId) {
+      applyOrganAppearance(highlightState.hintId, elapsed);
+      changed = true;
+    }
+    if (highlightState.wrongId) {
+      applyOrganAppearance(highlightState.wrongId, elapsed);
+      changed = true;
+    }
+    if (!liteMode && highlightState.selectedId) {
+      applyOrganAppearance(highlightState.selectedId, elapsed);
+      changed = true;
+    }
+    return changed;
   }
 
   refreshAllAppearances(0);
@@ -384,6 +403,7 @@ function createOrganController({ group, organMap, organGroups, hitMeshes, organS
     resetAllVisibility,
     highlightOrgan,
     setSkeletonRefVisible,
+    setLiteMode,
     setSlicePlane,
     getOrganFocus,
     updateAnimation,
