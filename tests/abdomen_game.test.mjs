@@ -1,0 +1,377 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+
+import {
+  COMPARTMENTS,
+  CT_WINDOWS,
+  ORGANS,
+  getOrganById,
+  getOrganByLabel,
+  getOrgansByCompartment,
+  getOrgansByDifficulty,
+  validateAbdomenDataset,
+  createQuizDeck,
+  computeMasteryStats,
+  applyWindowLevel,
+} from '../src/abdomen_data.js';
+
+import { createSoundFX, createGameEngine } from '../src/gameplay.js';
+
+function createMemoryStorage() {
+  const store = new Map();
+  return {
+    getItem(key) {
+      return store.has(key) ? store.get(key) : null;
+    },
+    setItem(key, value) {
+      store.set(key, String(value));
+    },
+    removeItem(key) {
+      store.delete(key);
+    },
+  };
+}
+
+const EXPECTED_ORGAN_IDS = [
+  'higado',
+  'vesicula',
+  'bazo',
+  'pancreas',
+  'estomago',
+  'duodeno',
+  'rinon_derecho',
+  'rinon_izquierdo',
+  'suprarrenal_derecha',
+  'suprarrenal_izquierda',
+  'intestino_delgado',
+  'colon',
+  'vejiga',
+  'aorta',
+  'vena_cava',
+  'vena_porta',
+  'arterias_iliacas',
+  'venas_iliacas',
+];
+
+test('COMPARTMENTS and CT_WINDOWS define all 5 compartments and 4 radiology presets', () => {
+  assert.deepEqual(Object.keys(COMPARTMENTS), [
+    'supramesocolico',
+    'retroperitoneal',
+    'digestivo_bajo',
+    'pelvico',
+    'vascular',
+  ]);
+  for (const [id, comp] of Object.entries(COMPARTMENTS)) {
+    assert.equal(comp.id, id);
+    assert.ok(comp.name.length > 0);
+    assert.match(comp.color, /^#[0-9a-fA-F]{6}$/);
+    assert.match(comp.accent, /^#[0-9a-fA-F]{6}$/);
+  }
+
+  assert.deepEqual(Object.keys(CT_WINDOWS), ['abdomen', 'liver', 'bone', 'lung']);
+  assert.equal(CT_WINDOWS.abdomen.ww, 400);
+  assert.equal(CT_WINDOWS.abdomen.wl, 40);
+  assert.equal(CT_WINDOWS.liver.ww, 150);
+  assert.equal(CT_WINDOWS.liver.wl, 60);
+});
+
+test('ORGANS defines 18 abdominal structures with labels 1..18 and passes validateAbdomenDataset', () => {
+  assert.equal(ORGANS.length, 18);
+  assert.deepEqual(
+    ORGANS.map((o) => o.id),
+    EXPECTED_ORGAN_IDS,
+  );
+  assert.deepEqual(
+    ORGANS.map((o) => o.labelIndex),
+    Array.from({ length: 18 }, (_, i) => i + 1),
+  );
+
+  const validation = validateAbdomenDataset(ORGANS);
+  assert.equal(validation.valid, true);
+  assert.deepEqual(validation.errors, []);
+
+  assert.equal(validateAbdomenDataset([]).valid, false);
+  const bad = [
+    { ...ORGANS[0] },
+    { ...ORGANS[0] },
+    {
+      ...ORGANS[1],
+      id: 'bad_organ',
+      labelIndex: 99,
+      compartment: 'unknown',
+      difficulty: 4,
+      explodeOffset: [0, NaN, 0],
+      ctLandmarks: '',
+    },
+  ];
+  const badRes = validateAbdomenDataset(bad);
+  assert.equal(badRes.valid, false);
+  assert.ok(badRes.errors.some((e) => e.includes('duplicado')));
+  assert.ok(badRes.errors.some((e) => e.includes('labelIndex')));
+  assert.ok(badRes.errors.some((e) => e.includes('compartimento desconocido')));
+  assert.ok(badRes.errors.some((e) => e.includes('difficulty')));
+  assert.ok(badRes.errors.some((e) => e.includes('explodeOffset')));
+  assert.ok(badRes.errors.some((e) => e.includes('ctLandmarks')));
+});
+
+test('getOrganById, getOrganByLabel, compartment/difficulty filters, and applyWindowLevel work accurately', () => {
+  assert.equal(getOrganById('higado')?.labelIndex, 1);
+  assert.equal(getOrganById('inexistente'), null);
+  assert.equal(getOrganById(null), null);
+
+  assert.equal(getOrganByLabel(14)?.id, 'aorta');
+  assert.equal(getOrganByLabel(0), null);
+  assert.equal(getOrganByLabel(19), null);
+
+  assert.equal(getOrgansByCompartment('all').length, 18);
+  const vascular = getOrgansByCompartment('vascular');
+  assert.equal(vascular.length, 5);
+  assert.ok(vascular.every((o) => o.compartment === 'vascular'));
+
+  const d1 = getOrgansByDifficulty(1);
+  const d2 = getOrgansByDifficulty(2);
+  const d3 = getOrgansByDifficulty(3);
+  assert.ok(d1.length > 0 && d1.every((o) => o.difficulty === 1));
+  assert.ok(d2.length >= d1.length && d2.every((o) => o.difficulty <= 2));
+  assert.equal(d3.length, 18);
+
+  // Window/Level math (Abdomen: WW=400, WL=40 -> [-160, 240])
+  assert.equal(applyWindowLevel(-160, 400, 40), 0);
+  assert.equal(applyWindowLevel(-1000, 400, 40), 0);
+  assert.equal(applyWindowLevel(40, 400, 40), 128);
+  assert.equal(applyWindowLevel(240, 400, 40), 255);
+  assert.equal(applyWindowLevel(1000, 400, 40), 255);
+  assert.equal(applyWindowLevel(NaN, 400, 40), 0);
+});
+
+test('createQuizDeck is deterministic with seed and computeMasteryStats computes percentages', () => {
+  const deckA = createQuizDeck({ compartment: 'all', maxDifficulty: 3, seed: 2026 });
+  const deckB = createQuizDeck({ compartment: 'all', maxDifficulty: 3, seed: 2026 });
+  const deckC = createQuizDeck({ compartment: 'all', maxDifficulty: 3, seed: 999 });
+
+  assert.equal(deckA.length, 18);
+  assert.deepEqual(deckA, deckB);
+  assert.notDeepEqual(deckA, deckC);
+  assert.deepEqual([...deckA].sort(), [...EXPECTED_ORGAN_IDS].sort());
+
+  const stats = computeMasteryStats(['higado', 'bazo', 'higado'], ['higado'], 18);
+  assert.deepEqual(stats, {
+    discoveredCount: 2,
+    masteredCount: 1,
+    totalCount: 18,
+    percentDiscovered: 11,
+    percentMastered: 6,
+  });
+
+  assert.deepEqual(computeMasteryStats([], [], 0), {
+    discoveredCount: 0,
+    masteredCount: 0,
+    totalCount: 0,
+    percentDiscovered: 0,
+    percentMastered: 0,
+  });
+});
+
+test('createSoundFX degrades safely as no-op in Node without AudioContext', () => {
+  const sfx = createSoundFX();
+  assert.equal(sfx.isMuted(), false);
+  assert.equal(sfx.unlock(), false);
+  assert.doesNotThrow(() => {
+    sfx.playSelect();
+    sfx.playCorrect(1);
+    sfx.playCorrect(6);
+    sfx.playWrong();
+    sfx.playVictory();
+    sfx.playToggle();
+    sfx.setMuted(true);
+    assert.equal(sfx.isMuted(), true);
+    sfx.playSelect();
+  });
+});
+
+test('GameEngine explore, quiz, assembly, hints, 60s timer, and resetProgress behave accurately', () => {
+  const storage = createMemoryStorage();
+  const engine = createGameEngine({ storage });
+
+  // Explore + persistence
+  assert.equal(engine.getState().mode, 'explore');
+  const exp = engine.handleOrganClick('higado');
+  assert.equal(exp.outcome, 'inspected');
+  assert.equal(exp.pointsDelta, 0);
+  assert.deepEqual(exp.state.discoveredIds, ['higado']);
+
+  const reloaded = createGameEngine({ storage });
+  assert.deepEqual(reloaded.getState().discoveredIds, ['higado']);
+
+  // Quiz mode on 4-organ compartment ('supramesocolico': higado, vesicula, bazo, estomago)
+  engine.setCompartment('supramesocolico');
+  engine.setDifficulty(3);
+  const q0 = engine.startQuiz({ seed: 10 });
+  assert.equal(q0.mode, 'quiz');
+  assert.equal(q0.totalQuestions, 4);
+
+  const wrongId = q0.deck.find((id) => id !== q0.targetOrganId);
+  const w1 = engine.handleOrganClick(wrongId);
+  assert.equal(w1.outcome, 'wrong');
+  assert.equal(w1.pointsDelta, 0);
+  assert.equal(w1.state.streak, 0);
+
+  const c1 = engine.handleOrganClick(q0.targetOrganId);
+  assert.equal(c1.outcome, 'correct');
+  assert.equal(c1.pointsDelta, 100);
+  assert.equal(c1.state.streak, 1);
+
+  const hint = engine.useHint();
+  assert.equal(hint.organId, c1.state.targetOrganId);
+  assert.ok(hint.clue.length > 0);
+  assert.equal(hint.state.hintsUsedCount, 1);
+
+  const c2 = engine.handleOrganClick(c1.state.targetOrganId);
+  assert.equal(c2.outcome, 'correct');
+  assert.equal(c2.pointsDelta, 63); // round(125 * 0.5)
+  assert.equal(c2.state.streak, 2);
+
+  const wrong2 = c2.state.deck.find((id) => id !== c2.state.targetOrganId);
+  const w2 = engine.handleOrganClick(wrong2);
+  assert.equal(w2.outcome, 'wrong');
+  assert.equal(w2.pointsDelta, -15);
+  assert.equal(w2.state.streak, 0);
+
+  const c3 = engine.handleOrganClick(w2.state.targetOrganId);
+  assert.equal(c3.outcome, 'correct');
+  assert.equal(c3.pointsDelta, 100);
+
+  const c4 = engine.handleOrganClick(c3.state.targetOrganId);
+  assert.equal(c4.outcome, 'completed');
+  assert.equal(c4.pointsDelta, 125);
+  assert.equal(c4.state.roundCompleted, true);
+  assert.equal(c4.state.targetOrganId, null);
+
+  // Assembly mode: placement, already_placed, completion
+  const a0 = engine.startAssembly({ seed: 7 });
+  assert.equal(a0.mode, 'assembly');
+  assert.equal(a0.totalQuestions, 4);
+
+  const ar1 = engine.handleOrganClick(a0.targetOrganId);
+  assert.equal(ar1.outcome, 'correct');
+  assert.equal(ar1.pointsDelta, 120);
+  assert.deepEqual(ar1.state.placedIds, [a0.targetOrganId]);
+
+  const dup = engine.handleOrganClick(a0.targetOrganId);
+  assert.equal(dup.outcome, 'already_placed');
+  assert.equal(dup.pointsDelta, 0);
+  assert.equal(dup.state.attempts, 1);
+
+  const ar2 = engine.handleOrganClick(dup.state.targetOrganId);
+  assert.equal(ar2.outcome, 'correct');
+  assert.equal(ar2.pointsDelta, 150);
+
+  const ar3 = engine.handleOrganClick(ar2.state.targetOrganId);
+  assert.equal(ar3.outcome, 'correct');
+  assert.equal(ar3.pointsDelta, 180);
+
+  const ar4 = engine.handleOrganClick(ar3.state.targetOrganId);
+  assert.equal(ar4.outcome, 'completed');
+  assert.equal(ar4.pointsDelta, 210);
+  assert.equal(ar4.state.placedIds.length, 4);
+
+  // 60s timer expiration
+  engine.setTimedMode(true);
+  const t0 = engine.startQuiz({ seed: 3 });
+  assert.equal(t0.timeRemaining, 60);
+  const t1 = engine.tickTimer(25);
+  assert.equal(t1.timeRemaining, 35);
+  const t2 = engine.tickTimer(40);
+  assert.equal(t2.timeRemaining, 0);
+  assert.equal(t2.timerExpired, true);
+  assert.equal(t2.roundCompleted, true);
+  assert.equal(engine.handleOrganClick(t0.targetOrganId).outcome, 'completed');
+
+  // Reset progress + invalid args
+  assert.throws(() => engine.setMode('invalid'));
+  assert.throws(() => engine.setCompartment('invalid'));
+  const reset = engine.resetProgress();
+  assert.equal(reset.score, 0);
+  assert.equal(reset.bestScore, 0);
+  assert.deepEqual(reset.discoveredIds, []);
+  assert.deepEqual(reset.masteredIds, []);
+  assert.equal(storage.getItem('abdo_tac_3d_progress_v1'), null);
+});
+
+test('Disk CT/label volumes and volume_meta.json match dims, HU range, and all 18 labels > 0 voxels', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const assetsDir = path.resolve(testDir, '../assets');
+
+  const meta = JSON.parse(await fs.readFile(path.join(assetsDir, 'volume_meta.json'), 'utf8'));
+  assert.equal(meta.caseId, 's0004');
+  assert.equal(meta.dims.length, 3);
+  const [nx, ny, nz] = meta.dims;
+  const voxelCount = nx * ny * nz;
+  assert.ok(voxelCount > 500000);
+
+  const ctGz = await fs.readFile(path.join(assetsDir, 'ct_volume.i16.gz'));
+  const ctBuf = zlib.gunzipSync(ctGz);
+  assert.equal(ctBuf.byteLength, voxelCount * 2);
+
+  const ctInt16 = new Int16Array(ctBuf.buffer, ctBuf.byteOffset, voxelCount);
+  let minHu = Infinity;
+  let maxHu = -Infinity;
+  for (let i = 0; i < ctInt16.length; i += 1) {
+    const v = ctInt16[i];
+    if (v < minHu) minHu = v;
+    if (v > maxHu) maxHu = v;
+  }
+  assert.ok(minHu < -500 && maxHu > 500, `Unexpected HU range [${minHu}, ${maxHu}]`);
+  assert.deepEqual([minHu, maxHu], meta.huRange);
+
+  const labelGz = await fs.readFile(path.join(assetsDir, 'label_volume.u8.gz'));
+  const labelBuf = zlib.gunzipSync(labelGz);
+  assert.equal(labelBuf.byteLength, voxelCount);
+
+  const labelCounts = new Uint32Array(19);
+  for (let i = 0; i < labelBuf.length; i += 1) {
+    const lbl = labelBuf[i];
+    assert.ok(lbl <= 18, `Unexpected label ${lbl} > 18`);
+    labelCounts[lbl] += 1;
+  }
+
+  for (const organ of ORGANS) {
+    const count = labelCounts[organ.labelIndex];
+    assert.ok(count > 0, `Label ${organ.labelIndex} (${organ.id}) has 0 voxels`);
+    assert.equal(meta.labelToId[String(organ.labelIndex)], organ.id);
+    assert.equal(meta.organSlices[organ.id]?.voxels, count);
+  }
+});
+
+test('organs_abdomen.glb is valid glTF 2.0 binary with all 18 organ nodes + esqueleto_ref', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const glbPath = path.resolve(testDir, '../assets/organs_abdomen.glb');
+  const buf = await fs.readFile(glbPath);
+
+  assert.ok(buf.byteLength > 100000, 'GLB should not be empty');
+  assert.ok(buf.byteLength < 3 * 1024 * 1024, 'GLB should be < 3 MB');
+
+  assert.equal(buf.readUInt32LE(0), 0x46546c67, 'Invalid glTF magic');
+  assert.equal(buf.readUInt32LE(4), 2, 'Expected glTF 2.0');
+  const chunk0Length = buf.readUInt32LE(12);
+  assert.equal(buf.readUInt32LE(16), 0x4e4f534a, 'Chunk 0 must be JSON');
+
+  const gltf = JSON.parse(buf.toString('utf8', 20, 20 + chunk0Length).trimEnd());
+  const nodeByName = new Map((gltf.nodes || []).map((n) => [n.name, n]));
+
+  for (const id of [...EXPECTED_ORGAN_IDS, 'esqueleto_ref']) {
+    const node = nodeByName.get(id);
+    assert.ok(node, `Missing GLB node "${id}"`);
+    assert.equal(typeof node.mesh, 'number', `Node "${id}" missing mesh index`);
+    const mesh = gltf.meshes[node.mesh];
+    assert.ok(mesh && mesh.primitives && mesh.primitives.length > 0);
+    const prim = mesh.primitives[0];
+    assert.equal(typeof prim.attributes?.POSITION, 'number');
+    assert.equal(typeof prim.attributes?.NORMAL, 'number');
+    assert.equal(typeof prim.indices, 'number');
+  }
+});

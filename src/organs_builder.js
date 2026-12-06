@@ -1,0 +1,564 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { COMPARTMENTS, ORGANS } from './abdomen_data.js';
+
+const PRESET_CONFIG = {
+  clinical: {
+    opacity: 1.0,
+    roughness: 0.42,
+    metalness: 0.05,
+    emissiveScale: 0.08,
+    xray: false,
+    skeletonColor: 0xe8dec8,
+    skeletonOpacity: 0.22,
+  },
+  xray: {
+    opacity: 0.34,
+    vesselOpacity: 0.65,
+    roughness: 0.24,
+    metalness: 0.08,
+    emissiveScale: 0.48,
+    xray: true,
+    skeletonColor: 0x7dd3fc,
+    skeletonOpacity: 0.26,
+  },
+  dark: {
+    opacity: 1.0,
+    roughness: 0.36,
+    metalness: 0.08,
+    emissiveScale: 0.16,
+    xray: false,
+    skeletonColor: 0xd4c9b2,
+    skeletonOpacity: 0.18,
+  },
+};
+
+const DEFAULT_WORLD_BOUNDS = {
+  min: [-0.28, 0.08, -0.20],
+  max: [0.28, 1.18, 0.20],
+};
+
+function createSlicePlaneRig(meta) {
+  const bounds = meta?.worldBounds || DEFAULT_WORLD_BOUNDS;
+  const min = bounds.min || DEFAULT_WORLD_BOUNDS.min;
+  const max = bounds.max || DEFAULT_WORLD_BOUNDS.max;
+
+  const sliceGroup = new THREE.Group();
+  sliceGroup.name = 'CTSlicePlaneRig';
+  sliceGroup.visible = false;
+
+  const sliceMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.85,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+
+  const planeMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), sliceMat);
+  planeMesh.name = 'CTSliceQuad';
+  planeMesh.renderOrder = 2;
+  sliceGroup.add(planeMesh);
+
+  const frameGeom = new THREE.BufferGeometry();
+  frameGeom.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(
+      [
+        -0.5, -0.5, 0.001,
+        0.5, -0.5, 0.001,
+        0.5, 0.5, 0.001,
+        -0.5, 0.5, 0.001,
+      ],
+      3
+    )
+  );
+  const frameMat = new THREE.LineBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.85,
+  });
+  const frameLoop = new THREE.LineLoop(frameGeom, frameMat);
+  frameLoop.renderOrder = 3;
+  sliceGroup.add(frameLoop);
+
+  let sliceTexture = null;
+  let lastCanvas = null;
+
+  function update({ plane = 'axial', normalizedPos = 0.5, visible = true, canvas = null } = {}) {
+    sliceGroup.visible = Boolean(visible);
+    if (canvas) {
+      if (!sliceTexture || lastCanvas !== canvas) {
+        if (sliceTexture) sliceTexture.dispose();
+        sliceTexture = new THREE.CanvasTexture(canvas);
+        sliceTexture.colorSpace = THREE.SRGBColorSpace;
+        sliceTexture.minFilter = THREE.LinearFilter;
+        sliceTexture.magFilter = THREE.LinearFilter;
+        sliceMat.map = sliceTexture;
+        sliceMat.needsUpdate = true;
+        lastCanvas = canvas;
+      } else {
+        sliceTexture.needsUpdate = true;
+      }
+    }
+
+    const t = Math.min(1, Math.max(0, Number(normalizedPos) || 0));
+    const widthX = Math.max(0.05, max[0] - min[0]);
+    const heightY = Math.max(0.05, max[1] - min[1]);
+    const depthZ = Math.max(0.05, max[2] - min[2]);
+    const cx = (min[0] + max[0]) * 0.5;
+    const cy = (min[1] + max[1]) * 0.5;
+    const cz = (min[2] + max[2]) * 0.5;
+
+    if (plane === 'coronal') {
+      const wz = max[2] - t * depthZ;
+      sliceGroup.position.set(cx, cy, wz);
+      sliceGroup.rotation.set(0, 0, 0);
+      sliceGroup.scale.set(widthX, heightY, 1);
+    } else if (plane === 'sagittal') {
+      const wx = min[0] + t * widthX;
+      sliceGroup.position.set(wx, cy, cz);
+      sliceGroup.rotation.set(0, Math.PI / 2, 0);
+      sliceGroup.scale.set(depthZ, heightY, 1);
+    } else {
+      // axial (Y = altura superior-inferior)
+      const wy = min[1] + t * heightY;
+      sliceGroup.position.set(cx, wy, cz);
+      sliceGroup.rotation.set(Math.PI / 2, 0, 0);
+      sliceGroup.scale.set(widthX, depthZ, 1);
+    }
+  }
+
+  return { sliceGroup, update };
+}
+
+function createOrganController({ group, organMap, organGroups, hitMeshes, organStateMap, skeletonRefState, meta, modelType }) {
+  let currentPreset = 'clinical';
+  let currentCompartmentFilter = 'all';
+  let currentExplodeTarget = 0;
+  let currentExplodeValue = 0;
+  let skeletonRefVisible = true;
+
+  let highlightState = {
+    hoveredId: null,
+    selectedId: null,
+    correctIds: new Set(),
+    wrongId: null,
+    hintId: null,
+  };
+
+  const sliceRig = createSlicePlaneRig(meta);
+  group.add(sliceRig.sliceGroup);
+
+  const tmpColor = new THREE.Color();
+
+  function applySkeletonRefAppearance() {
+    const cfg = PRESET_CONFIG[currentPreset] || PRESET_CONFIG.clinical;
+    if (!skeletonRefState.group) return;
+    skeletonRefState.group.visible = skeletonRefVisible;
+    for (const mat of skeletonRefState.materials) {
+      mat.color.setHex(cfg.skeletonColor);
+      mat.emissive.setHex(cfg.xray ? 0x0369a1 : 0x000000);
+      mat.emissiveIntensity = cfg.xray ? 0.25 : 0.0;
+      mat.opacity = cfg.skeletonOpacity;
+      if (!mat.transparent) {
+        mat.transparent = true;
+        mat.needsUpdate = true;
+      }
+      mat.depthWrite = false;
+    }
+    skeletonRefState.group.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.visible = skeletonRefVisible;
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+      }
+    });
+  }
+
+  function applyOrganAppearance(organId, elapsed = 0) {
+    const entry = organStateMap.get(organId);
+    if (!entry) return;
+
+    const cfg = PRESET_CONFIG[currentPreset] || PRESET_CONFIG.clinical;
+    const compActive = currentCompartmentFilter === 'all' || entry.organ.compartment === currentCompartmentFilter;
+    const isHidden = entry.visibility === 'hidden';
+    const isGhost = entry.visibility === 'ghost';
+
+    let opacity =
+      cfg.xray && entry.organ.compartment === 'vascular' && cfg.vesselOpacity
+        ? cfg.vesselOpacity
+        : cfg.opacity;
+    if (!compActive) opacity = Math.min(opacity, 0.16);
+    if (isGhost) opacity = Math.min(opacity, 0.18);
+
+    const needsTransparent = cfg.xray || opacity < 0.99;
+    const targetSide = cfg.xray ? THREE.DoubleSide : THREE.FrontSide;
+
+    const parts = organGroups.get(organId) || [];
+    for (const part of parts) {
+      part.visible = !isHidden;
+      part.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.visible = !isHidden;
+          obj.castShadow = !isHidden && !needsTransparent;
+          obj.receiveShadow = !isHidden && !needsTransparent;
+        }
+      });
+    }
+
+    if (isHidden) return;
+
+    const isWrong = highlightState.wrongId === organId;
+    const isSelected = highlightState.selectedId === organId;
+    const isHint = highlightState.hintId === organId;
+    const isCorrect = highlightState.correctIds.has(organId);
+    const isHovered = highlightState.hoveredId === organId;
+
+    const pulse = 0.5 + 0.5 * Math.sin(elapsed * 5.2);
+
+    for (const mat of entry.materials) {
+      mat.color.set(entry.organ.colorHex);
+      mat.roughness = cfg.roughness;
+      mat.metalness = cfg.metalness;
+      mat.emissive.copy(mat.color);
+      mat.emissiveIntensity = cfg.emissiveScale;
+
+      if (mat.transparent !== needsTransparent) {
+        mat.transparent = needsTransparent;
+        mat.needsUpdate = true;
+      }
+      if (mat.side !== targetSide) {
+        mat.side = targetSide;
+        mat.needsUpdate = true;
+      }
+      mat.opacity = opacity;
+      mat.depthWrite = !needsTransparent;
+
+      if (isWrong) {
+        mat.color.lerp(tmpColor.setHex(0xfca5a5), 0.55);
+        mat.emissive.setHex(0xdc2626);
+        mat.emissiveIntensity = 0.65 + pulse * 0.35;
+      } else if (isSelected) {
+        mat.color.lerp(tmpColor.setHex(0xbae6fd), 0.30);
+        mat.emissive.setHex(0x0284c7);
+        mat.emissiveIntensity = 0.50 + pulse * 0.16;
+      } else if (isHint) {
+        mat.color.lerp(tmpColor.setHex(0xfde68a), 0.45);
+        mat.emissive.setHex(0xf59e0b);
+        mat.emissiveIntensity = 0.45 + pulse * 0.55;
+      } else if (isCorrect) {
+        mat.color.lerp(tmpColor.setHex(0xa7f3d0), 0.32);
+        mat.emissive.setHex(0x059669);
+        mat.emissiveIntensity = 0.42;
+      } else if (isHovered) {
+        mat.color.lerp(tmpColor.setHex(0xdbeafe), 0.24);
+        mat.emissive.setHex(0x3b82f6);
+        mat.emissiveIntensity = 0.34;
+      }
+    }
+  }
+
+  function refreshAllAppearances(elapsed = 0) {
+    applySkeletonRefAppearance();
+    for (const organId of organStateMap.keys()) {
+      applyOrganAppearance(organId, elapsed);
+    }
+  }
+
+  function setExploded(target01) {
+    const val = Number(target01);
+    currentExplodeTarget = Number.isFinite(val) ? Math.min(1, Math.max(0, val)) : 0;
+  }
+
+  function setVisualPreset(presetId) {
+    if (!PRESET_CONFIG[presetId]) return;
+    currentPreset = presetId;
+    refreshAllAppearances(0);
+  }
+
+  function setCompartmentFilter(compartmentId = 'all') {
+    currentCompartmentFilter = compartmentId && COMPARTMENTS[compartmentId] ? compartmentId : 'all';
+    refreshAllAppearances(0);
+  }
+
+  function setOrganVisibility(organId, state) {
+    const entry = organStateMap.get(organId);
+    if (!entry) return;
+    if (state === 'normal' || state === 'ghost' || state === 'hidden') {
+      entry.visibility = state;
+      applyOrganAppearance(organId, 0);
+    }
+  }
+
+  function resetAllVisibility() {
+    for (const entry of organStateMap.values()) {
+      entry.visibility = 'normal';
+    }
+    refreshAllAppearances(0);
+  }
+
+  function highlightOrgan({ hoveredId = null, selectedId = null, correctIds = null, wrongId = null, hintId = null } = {}) {
+    highlightState = {
+      hoveredId: hoveredId || null,
+      selectedId: selectedId || null,
+      correctIds: new Set(correctIds || []),
+      wrongId: wrongId || null,
+      hintId: hintId || null,
+    };
+    refreshAllAppearances(0);
+  }
+
+  function setSkeletonRefVisible(visible) {
+    skeletonRefVisible = Boolean(visible);
+    applySkeletonRefAppearance();
+  }
+
+  function setSlicePlane(opts) {
+    sliceRig.update(opts);
+  }
+
+  function getOrganFocus(organId) {
+    const organ = organMap.get(organId);
+    const parts = organGroups.get(organId) || [];
+    if (parts.length === 0) {
+      return { focusPoint: [0, 0.65, 0], radius: 0.25 };
+    }
+
+    group.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    for (const part of parts) {
+      box.expandByObject(part);
+    }
+    if (box.isEmpty()) {
+      return { focusPoint: [0, 0.65, 0], radius: 0.25 };
+    }
+
+    const center = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    box.getCenter(center);
+    box.getSize(size);
+    const remainingExplode = currentExplodeTarget - currentExplodeValue;
+    if (Math.abs(remainingExplode) > 0.001 && parts[0]?.userData?.explodeVec) {
+      center.addScaledVector(parts[0].userData.explodeVec, remainingExplode);
+    }
+    return {
+      focusPoint: [center.x, center.y, center.z],
+      radius: Math.max(0.05, size.length() * 0.5),
+    };
+  }
+
+  function updateAnimation(dt = 0.016, elapsed = 0) {
+    const step = Math.min(1, Math.max(0, Number(dt) || 0) * 8);
+    if (Math.abs(currentExplodeTarget - currentExplodeValue) > 0.0005) {
+      currentExplodeValue += (currentExplodeTarget - currentExplodeValue) * step;
+      if (Math.abs(currentExplodeTarget - currentExplodeValue) <= 0.0005) {
+        currentExplodeValue = currentExplodeTarget;
+      }
+      for (const parts of organGroups.values()) {
+        for (const part of parts) {
+          part.position
+            .copy(part.userData.basePosition)
+            .addScaledVector(part.userData.explodeVec, currentExplodeValue);
+        }
+      }
+    }
+
+    if (highlightState.hintId) applyOrganAppearance(highlightState.hintId, elapsed);
+    if (highlightState.wrongId) applyOrganAppearance(highlightState.wrongId, elapsed);
+    if (highlightState.selectedId) applyOrganAppearance(highlightState.selectedId, elapsed);
+  }
+
+  refreshAllAppearances(0);
+
+  return {
+    group,
+    hitMeshes,
+    organGroups,
+    modelType,
+    meshCount: hitMeshes.length,
+    setExploded,
+    setVisualPreset,
+    setCompartmentFilter,
+    setOrganVisibility,
+    resetAllVisibility,
+    highlightOrgan,
+    setSkeletonRefVisible,
+    setSlicePlane,
+    getOrganFocus,
+    updateAnimation,
+  };
+}
+
+function createProceduralFallback(meta) {
+  const group = new THREE.Group();
+  group.name = 'AbdomenProceduralFallback';
+  const organMap = new Map(ORGANS.map((o) => [o.id, o]));
+  const organGroups = new Map();
+  const organStateMap = new Map();
+  const hitMeshes = [];
+
+  const fallbackCoords = {
+    higado: [-0.08, 0.88, 0.02, 0.09, 0.07, 0.08],
+    vesicula: [-0.09, 0.80, 0.07, 0.025, 0.03, 0.025],
+    bazo: [0.13, 0.85, -0.02, 0.055, 0.06, 0.05],
+    pancreas: [0.02, 0.78, 0.01, 0.09, 0.025, 0.03],
+    estomago: [0.06, 0.86, 0.06, 0.065, 0.07, 0.05],
+    duodeno: [-0.03, 0.75, 0.01, 0.04, 0.045, 0.03],
+    rinon_derecho: [-0.09, 0.72, -0.06, 0.038, 0.055, 0.032],
+    rinon_izquierdo: [0.09, 0.75, -0.06, 0.038, 0.055, 0.032],
+    suprarrenal_derecha: [-0.08, 0.80, -0.05, 0.02, 0.02, 0.018],
+    suprarrenal_izquierda: [0.08, 0.82, -0.05, 0.02, 0.02, 0.018],
+    intestino_delgado: [0.02, 0.52, 0.05, 0.11, 0.12, 0.07],
+    colon: [0.0, 0.58, 0.02, 0.15, 0.15, 0.09],
+    vejiga: [0.0, 0.22, 0.04, 0.055, 0.045, 0.045],
+    aorta: [0.02, 0.68, -0.04, 0.014, 0.24, 0.014],
+    vena_cava: [-0.025, 0.68, -0.03, 0.016, 0.24, 0.016],
+    vena_porta: [-0.03, 0.83, 0.0, 0.012, 0.06, 0.012],
+    arterias_iliacas: [0.0, 0.34, -0.02, 0.06, 0.12, 0.02],
+    venas_iliacas: [0.0, 0.32, -0.03, 0.06, 0.12, 0.02],
+  };
+
+  for (const organ of ORGANS) {
+    const part = new THREE.Group();
+    part.name = organ.id;
+    part.userData = {
+      organId: organ.id,
+      basePosition: new THREE.Vector3(0, 0, 0),
+      explodeVec: new THREE.Vector3(...organ.explodeOffset),
+    };
+    const mat = new THREE.MeshStandardMaterial({ color: organ.colorHex, roughness: 0.42, metalness: 0.05 });
+    const [x, y, z, rx, ry, rz] = fallbackCoords[organ.id] || [0, 0.6, 0, 0.05, 0.05, 0.05];
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 14), mat);
+    mesh.position.set(x, y, z);
+    mesh.scale.set(rx, ry, rz);
+    mesh.userData = { organId: organ.id, organName: organ.name };
+    part.add(mesh);
+    group.add(part);
+
+    organGroups.set(organ.id, [part]);
+    organStateMap.set(organ.id, { organ, visibility: 'normal', materials: [mat] });
+    hitMeshes.push(mesh);
+  }
+
+  return createOrganController({
+    group,
+    organMap,
+    organGroups,
+    hitMeshes,
+    organStateMap,
+    skeletonRefState: { group: null, materials: [] },
+    meta,
+    modelType: 'procedural',
+  });
+}
+
+/**
+ * Carga las mallas reales de órganos abdominales TotalSegmentator (CC-BY-4.0) desde GLB.
+ * Incluye esqueleto óseo de referencia no clicable y plano de corte TAC 3D sincronizado.
+ */
+export async function loadAbdomenOrgans({ glbUrl = './assets/organs_abdomen.glb', meta = null } = {}) {
+  const loader = new GLTFLoader();
+  try {
+    const gltf = await loader.loadAsync(glbUrl);
+    const group = new THREE.Group();
+    group.name = 'TotalSegmentatorAbdomen';
+
+    const organMap = new Map(ORGANS.map((o) => [o.id, o]));
+    const organGroups = new Map(ORGANS.map((o) => [o.id, []]));
+    const organStateMap = new Map(
+      ORGANS.map((o) => [o.id, { organ: o, visibility: 'normal', materials: [] }])
+    );
+    const hitMeshes = [];
+    const skeletonRefState = { group: null, materials: [] };
+
+    const rawScene = gltf.scene;
+    rawScene.updateMatrixWorld(true);
+
+    rawScene.traverse((obj) => {
+      if (!obj.isMesh) return;
+      const nodeName = obj.userData?.organId || obj.name || '';
+      const geom = obj.geometry.clone();
+      geom.applyMatrix4(obj.matrixWorld);
+      geom.computeBoundingBox();
+      geom.computeBoundingSphere();
+
+      if (nodeName === 'esqueleto_ref') {
+        const skelGroup = new THREE.Group();
+        skelGroup.name = 'esqueleto_ref';
+        const skelMat = new THREE.MeshStandardMaterial({
+          color: 0xe8dec8,
+          roughness: 0.55,
+          metalness: 0.04,
+          transparent: true,
+          opacity: 0.22,
+          depthWrite: false,
+        });
+        const skelMesh = new THREE.Mesh(geom, skelMat);
+        skelMesh.name = 'esqueleto_ref';
+        skelMesh.userData = { isSkeletonRef: true };
+        skelMesh.castShadow = false;
+        skelMesh.receiveShadow = false;
+        skelGroup.add(skelMesh);
+        group.add(skelGroup);
+        skeletonRefState.group = skelGroup;
+        skeletonRefState.materials.push(skelMat);
+        return;
+      }
+
+      const organ = organMap.get(nodeName);
+      if (!organ) return;
+
+      const part = new THREE.Group();
+      part.name = organ.id;
+      part.userData = {
+        organId: organ.id,
+        basePosition: new THREE.Vector3(0, 0, 0),
+        explodeVec: new THREE.Vector3(...organ.explodeOffset),
+      };
+
+      const mat = new THREE.MeshStandardMaterial({
+        color: organ.colorHex,
+        roughness: 0.42,
+        metalness: 0.05,
+        transparent: false,
+        opacity: 1.0,
+      });
+
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.name = organ.id;
+      mesh.userData = {
+        organId: organ.id,
+        organName: organ.name,
+        labelIndex: organ.labelIndex,
+      };
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+
+      part.add(mesh);
+      group.add(part);
+
+      organGroups.get(organ.id).push(part);
+      organStateMap.get(organ.id).materials.push(mat);
+      hitMeshes.push(mesh);
+    });
+
+    if (hitMeshes.length === 0) {
+      throw new Error('organs_abdomen.glb no contiene mallas de órganos válidas.');
+    }
+
+    return createOrganController({
+      group,
+      organMap,
+      organGroups,
+      hitMeshes,
+      organStateMap,
+      skeletonRefState,
+      meta,
+      modelType: 'totalsegmentator',
+    });
+  } catch (err) {
+    console.warn('No se pudo cargar organs_abdomen.glb; usando modelo procedural:', err);
+    return createProceduralFallback(meta);
+  }
+}

@@ -1,0 +1,232 @@
+{
+  "caseId": "s0004",
+  "source": "TotalSegmentator (CC-BY-4.0)",
+  "dims": [
+    128,
+    89,
+    154
+  ],
+  "spacingMm": [
+    3.0,
+    3.0,
+    3.0
+  ],
+  "worldBounds": {
+    "min": [
+      -0.45654,
+      0.08,
+      -0.31634
+    ],
+    "max": [
+      0.45654,
+      1.18,
+      0.31634
+    ]
+  },
+  "huRange": [
+    -1075,
+    2899
+  ],
+  "labelToId": {
+    "9": "suprarrenal_derecha",
+    "10": "suprarrenal_izquierda",
+    "2": "vesicula",
+    "14": "aorta",
+    "15": "vena_cava",
+    "16": "vena_porta",
+    "17": "arterias_iliacas",
+    "18": "venas_iliacas",
+    "4": "pancreas",
+    "6": "duodeno",
+    "7": "rinon_derecho",
+    "8": "rinon_izquierdo",
+    "13": "vejiga",
+    "3": "bazo",
+    "5": "estomago",
+    "1": "higado",
+    "11": "intestino_delgado",
+    "12": "colon"
+  },
+  "organSlices": {
+    "suprarrenal_derecha": {
+      "axial": 114,
+      "coronal": 55,
+      "sagittal": 59,
+      "axialRange": [
+        107,
+        118
+      ],
+      "voxels": 98
+    },
+    "suprarrenal_izquierda": {
+      "axial": 107,
+      "coronal": 52,
+      "sagittal": 81,
+      "axialRange": [
+        106,
+        109
+      ],
+      "voxels": 14
+    },
+    "vesicula": {
+      "axial": 110,
+      "coronal": 35,
+      "sagittal": 42,
+      "axialRange": [
+        107,
+        116
+      ],
+      "voxels": 805
+    },
+    "aorta": {
+      "axial": 153,
+      "coronal": 53,
+      "sagittal": 75,
+      "axialRange": [
+        71,
+        153
+      ],
+      "voxels": 3087
+    },
+    "vena_cava": {
+      "axial": 140,
+      "coronal": 46,
+      "sagittal": 65,
+      "axialRange": [
+        68,
+        146
+      ],
+      "voxels": 2860
+    },
+    "vena_porta": {
+      "axial": 104,
+      "coronal": 39,
+      "sagittal": 58,
+      "axialRange": [
+        99,
+        126
+      ],
+      "voxels": 1437
+    },
+    "arterias_iliacas": {
+      "axial": 57,
+      "coronal": 31,
+      "sagittal": 57,
+      "axialRange": [
+        10,
+        71
+      ],
+      "voxels": 1314
+    },
+    "venas_iliacas": {
+      "axial": 56,
+      "coronal": 51,
+      "sagittal": 84,
+      "axialRange": [
+        12,
+        67
+      ],
+      "voxels": 1894
+    },
+    "pancreas": {
+      "axial": 101,
+      "coronal": 39,
+      "sagittal": 61,
+      "axialRange": [
+        87,
+        115
+      ],
+      "voxels": 2727
+    },
+    "duodeno": {
+      "axial": 86,
+      "coronal": 39,
+      "sagittal": 56,
+      "axialRange": [
+        80,
+        108
+      ],
+      "voxels": 2081
+    },
+    "rinon_derecho": {
+      "axial": 99,
+      "coronal": 60,
+      "sagittal": 50,
+      "axialRange": [
+        78,
+        113
+      ],
+      "voxels": 4092
+    },
+    "rinon_izquierdo": {
+      "axial": 79,
+      "coronal": 55,
+      "sagittal": 86,
+      "axialRange": [
+        68,
+        104
+      ],
+      "voxels": 3658
+    },
+    "vejiga": {
+      "axial": 24,
+      "coronal": 46,
+      "sagittal": 69,
+      "axialRange": [
+        11,
+        39
+      ],
+      "voxels": 15278
+    },
+    "bazo": {
+      "axial": 110,
+      "coronal": 56,
+      "sagittal": 100,
+      "axialRange": [
+        76,
+        137
+      ],
+      "voxels": 40702
+    },
+    "estomago": {
+      "axial": 108,
+      "coronal": 23,
+      "sagittal": 83,
+      "axialRange": [
+        96,
+        135
+      ],
+      "voxels": 8747
+    },
+    "higado": {
+      "axial": 127,
+      "coronal": 45,
+      "sagittal": 47,
+      "axialRange": [
+        92,
+        148
+      ],
+      "voxels": 54142
+    },
+    "intestino_delgado": {
+      "axial": 69,
+      "coronal": 25,
+      "sagittal": 95,
+      "axialRange": [
+        27,
+        107
+      ],
+      "voxels": 41068
+    },
+    "colon": {
+      "axial": 82,
+      "coronal": 16,
+      "sagittal": 44,
+      "axialRange": [
+        3,
+        126
+      ],
+      "voxels": 40402
+    }
+  }
+}

@@ -1,0 +1,1170 @@
+import * as THREE from 'three';
+import {
+  ORGANS,
+  COMPARTMENTS,
+  CT_WINDOWS,
+  getOrganById,
+  getOrgansByCompartment,
+} from './abdomen_data.js';
+import { loadAbdomenOrgans } from './organs_builder.js';
+import { createStudio, VISUAL_PRESETS } from './ct_studio.js';
+import { createCTViewer2D } from './ct_viewer_2d.js';
+import { createSoundFX, createGameEngine } from './gameplay.js';
+
+const PRESET_SHORT_LABELS = {
+  clinical: 'Clínico',
+  xray: 'Rayos X',
+  dark: 'Oscuro',
+};
+
+const VIEW_LABELS = {
+  front: 'Frontal',
+  back: 'Posterior',
+  top: 'Superior',
+};
+
+const DIFFICULTY_LABELS = {
+  1: 'Básica',
+  2: 'Intermedia',
+  3: 'Avanzada',
+};
+
+function getSafeStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function getWindowConfig(windowKey) {
+  const w = CT_WINDOWS[windowKey] || CT_WINDOWS.abdomen;
+  if (!w) return { ww: 400, wl: 40 };
+  return {
+    ww: w.ww ?? w.width ?? 400,
+    wl: w.wl ?? w.level ?? w.center ?? 40,
+  };
+}
+
+async function initApp() {
+  const appShell = document.getElementById('appShell');
+  const viewport = document.getElementById('viewport');
+  const ctCanvas = document.getElementById('ctCanvas');
+  const loadingBadge = document.getElementById('loadingBadge');
+
+  const studio = createStudio(viewport);
+  studio.update(0.016, 0, null);
+
+  let meta = null;
+  try {
+    const resp = await fetch('./assets/volume_meta.json');
+    if (resp.ok) {
+      meta = await resp.json();
+    }
+  } catch (err) {
+    console.warn('No se pudo cargar volume_meta.json:', err);
+  }
+
+  const [organs, ctViewer] = await Promise.all([
+    loadAbdomenOrgans({ glbUrl: './assets/organs_abdomen.glb', meta }),
+    createCTViewer2D(ctCanvas, {
+      ctUrl: './assets/ct_volume.i16.gz',
+      labelUrl: './assets/label_volume.u8.gz',
+      meta,
+    }),
+  ]);
+
+  studio.scene.add(organs.group);
+  if (loadingBadge) {
+    loadingBadge.classList.add('hidden');
+  }
+
+  const sound = createSoundFX();
+  const engine = createGameEngine({ storage: getSafeStorage() });
+
+  // DOM references
+  const modeTabs = Array.from(document.querySelectorAll('[data-mode]'));
+  const layoutTabs = Array.from(document.querySelectorAll('[data-layout]'));
+  const planeTabs = Array.from(document.querySelectorAll('[data-plane]'));
+
+  const compartmentFilter = document.getElementById('compartmentFilter');
+  const btnExplode = document.getElementById('btnExplode');
+  const btnSkeletonRef = document.getElementById('btnSkeletonRef');
+  const btnSlicePlane = document.getElementById('btnSlicePlane');
+  const btnPreset = document.getElementById('btnPreset');
+  const btnView = document.getElementById('btnView');
+  const btnSound = document.getElementById('btnSound');
+
+  const sliceSlider = document.getElementById('sliceSlider');
+  const sliceCounter = document.getElementById('sliceCounter');
+  const btnSlicePrev = document.getElementById('btnSlicePrev');
+  const btnSliceNext = document.getElementById('btnSliceNext');
+  const windowSelect = document.getElementById('windowSelect');
+  const overlaySelect = document.getElementById('overlaySelect');
+  const ctHuReadout = document.getElementById('ctHuReadout');
+  const ctOrganReadout = document.getElementById('ctOrganReadout');
+
+  const sidePanel = document.getElementById('sidePanel');
+  const btnCollapsePanel = document.getElementById('btnCollapsePanel');
+  const btnExpandPanel = document.getElementById('btnExpandPanel');
+  const panelHeaderTitle = document.getElementById('panelHeaderTitle');
+
+  const exploreCard = document.getElementById('exploreCard');
+  const exploreEmpty = document.getElementById('exploreEmpty');
+  const exploreDetail = document.getElementById('exploreDetail');
+  const detailName = document.getElementById('detailName');
+  const detailLatin = document.getElementById('detailLatin');
+  const detailCompartment = document.getElementById('detailCompartment');
+  const detailHU = document.getElementById('detailHU');
+  const detailDifficulty = document.getElementById('detailDifficulty');
+  const detailDesc = document.getElementById('detailDesc');
+  const detailLandmarks = document.getElementById('detailLandmarks');
+  const detailPearl = document.getElementById('detailPearl');
+  const btnFocusOrgan = document.getElementById('btnFocusOrgan');
+
+  const challengeCard = document.getElementById('challengeCard');
+  const statScore = document.getElementById('statScore');
+  const statStreak = document.getElementById('statStreak');
+  const statAccuracy = document.getElementById('statAccuracy');
+  const difficultyFilter = document.getElementById('difficultyFilter');
+  const timedToggle = document.getElementById('timedToggle');
+  const timerPill = document.getElementById('timerPill');
+  const targetPromptLabel = document.getElementById('targetPromptLabel');
+  const targetOrganName = document.getElementById('targetOrganName');
+  const targetOrganMeta = document.getElementById('targetOrganMeta');
+  const feedbackBanner = document.getElementById('feedbackBanner');
+  const btnHint = document.getElementById('btnHint');
+  const btnRestartRound = document.getElementById('btnRestartRound');
+
+  const organListSection = document.getElementById('organListSection');
+  const organListCount = document.getElementById('organListCount');
+  const roundProgressText = document.getElementById('roundProgressText');
+  const organSearch = document.getElementById('organSearch');
+  const organList = document.getElementById('organList');
+
+  const masteryLabel = document.getElementById('masteryLabel');
+  const masteryBar = document.getElementById('masteryBar');
+  const btnResetProgress = document.getElementById('btnResetProgress');
+
+  const hoverTooltip = document.getElementById('hoverTooltip');
+  const tooltipName = document.getElementById('tooltipName');
+  const tooltipSub = document.getElementById('tooltipSub');
+
+  // Populate compartment filter options
+  Object.values(COMPARTMENTS).forEach((comp) => {
+    const opt = document.createElement('option');
+    opt.value = comp.id;
+    opt.textContent = comp.name;
+    compartmentFilter.appendChild(opt);
+  });
+
+  // App state
+  let layoutMode = 'split';
+  let exploded = false;
+  let skeletonRefVisible = true;
+  let slicePlaneVisible = true;
+  let currentWindowKey = 'abdomen';
+  let exploreOverlayMode = 'contour';
+  let activeOverlayMode = 'contour';
+
+  let hoveredOrganId = null;
+  let wrongHighlightId = null;
+  let wrongTimerId = null;
+  let feedbackState = { kind: '', text: '' };
+  let wasTimerExpired = false;
+  const pressedKeys = new Set();
+
+  // 3D Raycasting
+  const raycaster = new THREE.Raycaster();
+  const pointerNdc = new THREE.Vector2();
+  let pointerDownPos = null;
+
+  function setFeedback(kind, text) {
+    feedbackState = { kind, text };
+  }
+
+  function clearFeedback() {
+    feedbackState = { kind: '', text: '' };
+  }
+
+  function clearHover({ refreshHighlights = false } = {}) {
+    const hadHover = hoveredOrganId !== null;
+    hoveredOrganId = null;
+    hoverTooltip.classList.remove('visible');
+    studio.renderer.domElement.style.cursor = 'grab';
+    ctHuReadout.textContent = 'HU: —';
+    ctOrganReadout.textContent = 'Pasa el cursor por el TAC';
+    if (refreshHighlights && hadHover) {
+      syncHighlights();
+    }
+  }
+
+  function flashWrongOrgan(organId) {
+    wrongHighlightId = organId;
+    if (wrongTimerId !== null) {
+      window.clearTimeout(wrongTimerId);
+    }
+    wrongTimerId = window.setTimeout(() => {
+      wrongHighlightId = null;
+      wrongTimerId = null;
+      syncHighlights();
+    }, 750);
+  }
+
+  function syncSlicePlane() {
+    const info = ctViewer.getSliceInfo();
+    const sliceCanvas = typeof ctViewer.getSliceCanvas === 'function' ? ctViewer.getSliceCanvas() : null;
+    if (typeof organs.setSlicePlane === 'function') {
+      organs.setSlicePlane({
+        plane: info.plane,
+        normalizedPos: info.normalizedPos,
+        visible: slicePlaneVisible,
+        canvas: sliceCanvas,
+      });
+    }
+    sliceSlider.min = '0';
+    sliceSlider.max = String(Math.max(0, info.maxIndex));
+    sliceSlider.value = String(info.index);
+    sliceCounter.textContent = `${info.index + 1} / ${info.total}`;
+    planeTabs.forEach((tab) => {
+      tab.classList.toggle('active', tab.dataset.plane === info.plane);
+    });
+  }
+
+  function syncHighlights() {
+    const state = engine.getState();
+    const hl = {
+      hoveredId: hoveredOrganId,
+      selectedId: state.mode === 'explore' ? state.selectedOrganId : null,
+      correctIds: state.correctIds,
+      wrongId: wrongHighlightId,
+      hintId: state.activeHintOrganId,
+    };
+    organs.highlightOrgan(hl);
+    ctViewer.setHighlight(hl);
+    syncSlicePlane();
+  }
+
+  function syncOrgansState(state) {
+    organs.setCompartmentFilter(state.compartment);
+    if (typeof organs.setSkeletonRefVisible === 'function') {
+      organs.setSkeletonRefVisible(skeletonRefVisible);
+    }
+
+    if (state.mode === 'assembly') {
+      const placedSet = new Set(state.placedIds);
+      for (const organ of ORGANS) {
+        organs.setOrganVisibility(organ.id, placedSet.has(organ.id) ? 'normal' : 'ghost');
+      }
+    } else {
+      organs.resetAllVisibility();
+    }
+
+    syncHighlights();
+  }
+
+  function renderOrganList(state) {
+    const query = (organSearch.value || '').trim().toLowerCase();
+    const compOrgans = getOrgansByCompartment(state.compartment);
+    const filtered = query
+      ? compOrgans.filter(
+          (o) =>
+            o.name.toLowerCase().includes(query) ||
+            o.latin.toLowerCase().includes(query) ||
+            (COMPARTMENTS[o.compartment]?.name || '').toLowerCase().includes(query)
+        )
+      : compOrgans;
+
+    organListCount.textContent = String(filtered.length);
+    const discoveredSet = new Set(state.discoveredIds);
+    const masteredSet = new Set(state.masteredIds);
+
+    organList.innerHTML = '';
+    for (const organ of filtered) {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'organ-item';
+      item.dataset.organId = organ.id;
+      if (state.selectedOrganId === organ.id) {
+        item.classList.add('selected');
+      }
+
+      const leftWrap = document.createElement('span');
+      leftWrap.className = 'organ-item-left';
+
+      const swatch = document.createElement('span');
+      swatch.className = 'organ-swatch';
+      swatch.style.background = organ.colorHex || '#22d3ee';
+
+      const textWrap = document.createElement('span');
+      const nameEl = document.createElement('span');
+      nameEl.className = 'organ-item-name';
+      nameEl.textContent = organ.name;
+      const latinEl = document.createElement('span');
+      latinEl.className = 'organ-item-latin';
+      latinEl.textContent = organ.latin;
+      textWrap.appendChild(nameEl);
+      textWrap.appendChild(latinEl);
+
+      leftWrap.appendChild(swatch);
+      leftWrap.appendChild(textWrap);
+
+      const statusEl = document.createElement('span');
+      statusEl.className = 'organ-item-status';
+      if (masteredSet.has(organ.id)) {
+        statusEl.classList.add('mastered');
+        statusEl.textContent = 'Dominado';
+      } else if (discoveredSet.has(organ.id)) {
+        statusEl.classList.add('discovered');
+        statusEl.textContent = 'Visto';
+      } else {
+        statusEl.textContent = (organ.huTypical || 'TAC').split('(')[0].trim();
+      }
+
+      item.appendChild(leftWrap);
+      item.appendChild(statusEl);
+      item.addEventListener('click', () => {
+        sound.unlock();
+        selectOrgan(organ.id);
+      });
+
+      organList.appendChild(item);
+    }
+  }
+
+  function renderExploreCard(state) {
+    const organ = state.selectedOrgan;
+    if (!organ) {
+      exploreEmpty.classList.remove('hidden');
+      exploreDetail.classList.add('hidden');
+      return;
+    }
+
+    exploreEmpty.classList.add('hidden');
+    exploreDetail.classList.remove('hidden');
+
+    const compInfo = COMPARTMENTS[organ.compartment];
+    detailName.textContent = organ.name;
+    detailLatin.textContent = organ.latin;
+    detailCompartment.textContent = compInfo ? compInfo.name : organ.compartment;
+    detailHU.textContent = `UH: ${organ.huTypical || 'Variable'}`;
+    detailDifficulty.textContent = `Nivel: ${DIFFICULTY_LABELS[organ.difficulty] || organ.difficulty}`;
+    detailDesc.textContent = organ.description;
+    detailLandmarks.textContent = organ.ctLandmarks;
+    detailPearl.textContent = `Perla clínica: ${organ.clinicalPearl}`;
+  }
+
+  function renderChallengeCard(state) {
+    statScore.textContent = String(state.score);
+    statStreak.textContent = String(state.streak);
+    statAccuracy.textContent = `${state.accuracy}%`;
+    difficultyFilter.value = String(state.maxDifficulty);
+    timedToggle.checked = state.timedMode;
+
+    if (state.timedMode) {
+      timerPill.classList.remove('hidden');
+      timerPill.textContent = `⏱ ${Math.ceil(state.timeRemaining)}s`;
+    } else {
+      timerPill.classList.add('hidden');
+    }
+
+    const total = state.totalQuestions;
+    const done = state.completedCount;
+    roundProgressText.textContent = `${done}/${total}`;
+
+    if (state.roundCompleted) {
+      targetPromptLabel.textContent = state.timerExpired ? 'Tiempo agotado' : 'Ronda completada';
+      targetOrganName.textContent = `${done} de ${total} estructuras acertadas`;
+      targetOrganMeta.textContent = `Puntuación: ${state.score} pts · Mejor racha: ${state.bestStreak}`;
+    } else if (state.targetOrgan) {
+      targetPromptLabel.textContent =
+        state.mode === 'assembly'
+          ? `Correlaciona en 3D (${done + 1}/${total})`
+          : `Localiza en TAC / 3D (${done + 1}/${total})`;
+      targetOrganName.textContent = state.targetOrgan.name;
+      const compName = COMPARTMENTS[state.targetOrgan.compartment]?.name || state.targetOrgan.compartment;
+      targetOrganMeta.textContent = state.hintText
+        ? `Pista: ${state.hintText}`
+        : `Compartimento: ${compName} · ${state.targetOrgan.latin}`;
+    } else {
+      targetPromptLabel.textContent = 'Sin objetivos';
+      targetOrganName.textContent = 'Ajusta los filtros';
+      targetOrganMeta.textContent = '';
+    }
+
+    if (feedbackState.text) {
+      feedbackBanner.textContent = feedbackState.text;
+      feedbackBanner.className = `feedback-banner visible ${feedbackState.kind}`;
+    } else {
+      feedbackBanner.className = 'feedback-banner';
+      feedbackBanner.textContent = '';
+    }
+  }
+
+  function syncUI() {
+    const state = engine.getState();
+
+    modeTabs.forEach((tab) => {
+      tab.classList.toggle('active', tab.dataset.mode === state.mode);
+    });
+
+    layoutTabs.forEach((tab) => {
+      tab.classList.toggle('active', tab.dataset.layout === layoutMode);
+    });
+
+    compartmentFilter.value = state.compartment;
+    windowSelect.value = currentWindowKey;
+    overlaySelect.value = activeOverlayMode;
+
+    btnExplode.classList.toggle('active', exploded);
+    btnSkeletonRef.classList.toggle('active', skeletonRefVisible);
+    btnSlicePlane.classList.toggle('active', slicePlaneVisible);
+
+    const preset = studio.getPreset();
+    btnPreset.textContent = `Preset (T): ${PRESET_SHORT_LABELS[preset.id] || preset.label}`;
+
+    const camState = studio.getCameraState();
+    btnView.textContent = `Vista (C): ${VIEW_LABELS[camState.viewMode] || camState.viewMode}`;
+
+    const muted = sound.isMuted();
+    btnSound.classList.toggle('active', !muted);
+    btnSound.textContent = muted ? 'Silencio (M)' : 'Sonido (M)';
+
+    if (state.mode === 'explore') {
+      panelHeaderTitle.textContent = 'Ficha Radiológica';
+      exploreCard.classList.remove('hidden');
+      challengeCard.classList.add('hidden');
+      organListSection.classList.remove('hidden');
+      roundProgressText.textContent = '';
+      renderExploreCard(state);
+      renderOrganList(state);
+    } else {
+      panelHeaderTitle.textContent =
+        state.mode === 'assembly' ? 'Correlación 3D' : 'Desafío TAC';
+      exploreCard.classList.add('hidden');
+      challengeCard.classList.remove('hidden');
+      organListSection.classList.add('hidden');
+      renderChallengeCard(state);
+    }
+
+    const { discoveredCount, masteredCount, totalCount, percentMastered } = state.mastery;
+    masteryLabel.textContent = `Dominio: ${discoveredCount}/${totalCount} descubiertos · ${masteredCount}/${totalCount} dominados`;
+    masteryBar.style.width = `${percentMastered}%`;
+  }
+
+  function syncAll() {
+    const state = engine.getState();
+    syncOrgansState(state);
+    syncUI();
+  }
+
+  function focusOrgan(organId) {
+    const organ = getOrganById(organId);
+    if (!organ) return;
+    if (typeof organs.getOrganFocus === 'function') {
+      const liveFocus = organs.getOrganFocus(organ.id);
+      if (liveFocus && Array.isArray(liveFocus.focusPoint)) {
+        const dist = Math.max(0.75, Math.min(2.2, (liveFocus.radius || 0.2) * 3.8));
+        const offset =
+          Array.isArray(organ.cameraOffset) && organ.cameraOffset.length === 3
+            ? organ.cameraOffset
+            : [dist * 0.25, dist * 0.14, dist];
+        studio.focusOn(liveFocus.focusPoint, offset);
+      }
+    }
+    if (typeof ctViewer.jumpToOrgan === 'function') {
+      ctViewer.jumpToOrgan(organ.id);
+      syncSlicePlane();
+    }
+  }
+
+  function jumpCTToTarget(state) {
+    if (state.targetOrganId && typeof ctViewer.jumpToOrgan === 'function') {
+      ctViewer.jumpToOrgan(state.targetOrganId);
+      syncSlicePlane();
+    }
+  }
+
+  function processOrganClick(organId) {
+    const result = engine.handleOrganClick(organId);
+
+    if (result.outcome === 'inspected') {
+      sound.playSelect();
+      clearFeedback();
+      if (result.organ) {
+        focusOrgan(result.organ.id);
+      }
+    } else if (result.outcome === 'correct') {
+      wrongHighlightId = null;
+      sound.playCorrect(result.state.streak);
+      setFeedback(
+        'correct',
+        `¡Correcto! ${result.organ?.name || organId} (+${result.pointsDelta} pts · Racha ${result.state.streak})`
+      );
+      jumpCTToTarget(result.state);
+    } else if (result.outcome === 'completed') {
+      wrongHighlightId = null;
+      if (result.pointsDelta > 0) {
+        sound.playVictory();
+        setFeedback(
+          'correct',
+          `¡Completado! ${result.organ?.name || ''} (+${result.pointsDelta} pts). Puntuación final: ${result.state.score} pts.`
+        );
+      } else if (result.state.timerExpired) {
+        setFeedback('wrong', 'El tiempo ha expirado. Pulsa "Nueva ronda" para reintentar.');
+      } else {
+        setFeedback('info', 'La ronda ya ha finalizado. Pulsa "Nueva ronda" para jugar otra vez.');
+      }
+    } else if (result.outcome === 'wrong') {
+      sound.playWrong();
+      flashWrongOrgan(organId);
+      setFeedback(
+        'wrong',
+        `Incorrecto: seleccionaste ${result.organ?.name || organId}. Busca ${result.targetOrgan?.name || ''}.`
+      );
+    } else if (result.outcome === 'already_placed') {
+      sound.playToggle();
+      setFeedback('info', `${result.organ?.name || organId} ya estaba correlacionado.`);
+    }
+
+    syncAll();
+    return result;
+  }
+
+  function selectOrgan(organId) {
+    clearHover();
+    if (engine.getState().mode !== 'explore') {
+      setMode('explore');
+    }
+    return processOrganClick(organId);
+  }
+
+  function setOverlayMode(mode) {
+    if (mode !== 'off' && mode !== 'contour' && mode !== 'fill') return activeOverlayMode;
+    activeOverlayMode = mode;
+    if (engine.getState().mode === 'explore') {
+      exploreOverlayMode = mode;
+    }
+    ctViewer.setOverlayMode(mode);
+    syncSlicePlane();
+    syncUI();
+    return mode;
+  }
+
+  function setMode(mode) {
+    if (mode !== 'explore' && mode !== 'quiz' && mode !== 'assembly') return engine.getState();
+    sound.playToggle();
+    clearHover();
+    clearFeedback();
+    wrongHighlightId = null;
+    wasTimerExpired = false;
+    const state = engine.setMode(mode);
+
+    if (mode === 'quiz') {
+      activeOverlayMode = 'off';
+      ctViewer.setOverlayMode('off');
+      studio.resetView('front');
+      jumpCTToTarget(state);
+    } else if (mode === 'assembly') {
+      activeOverlayMode = 'off';
+      ctViewer.setOverlayMode('off');
+      studio.resetView('front');
+      jumpCTToTarget(state);
+    } else {
+      activeOverlayMode = exploreOverlayMode;
+      ctViewer.setOverlayMode(exploreOverlayMode);
+    }
+
+    syncAll();
+    return engine.getState();
+  }
+
+  function setLayout(nextLayout) {
+    if (nextLayout !== 'split' && nextLayout !== 'ct' && nextLayout !== '3d') return layoutMode;
+    layoutMode = nextLayout;
+    appShell.dataset.layout = layoutMode;
+    clearHover({ refreshHighlights: true });
+    sound.playToggle();
+    window.requestAnimationFrame(() => {
+      studio.resize();
+      ctViewer.render();
+      syncSlicePlane();
+    });
+    syncUI();
+    return layoutMode;
+  }
+
+  function setPlane(plane) {
+    ctViewer.setPlane(plane);
+    syncSlicePlane();
+    return ctViewer.getPlane();
+  }
+
+  function setSlice(index) {
+    ctViewer.setSliceIndex(Number(index));
+    syncSlicePlane();
+    return ctViewer.getSliceInfo();
+  }
+
+  function setWindow(windowKey) {
+    if (!CT_WINDOWS[windowKey]) return currentWindowKey;
+    currentWindowKey = windowKey;
+    const { ww, wl } = getWindowConfig(windowKey);
+    ctViewer.setWindow(ww, wl);
+    syncSlicePlane();
+    syncUI();
+    return currentWindowKey;
+  }
+
+  function cyclePreset() {
+    const preset = studio.cyclePreset();
+    organs.setVisualPreset(preset.id);
+    sound.playToggle();
+    syncUI();
+    return preset;
+  }
+
+  function toggleExplode() {
+    exploded = !exploded;
+    organs.setExploded(exploded ? 1 : 0);
+    clearHover({ refreshHighlights: true });
+    sound.playToggle();
+    syncUI();
+    return exploded;
+  }
+
+  function toggleSkeletonRef() {
+    skeletonRefVisible = !skeletonRefVisible;
+    if (typeof organs.setSkeletonRefVisible === 'function') {
+      organs.setSkeletonRefVisible(skeletonRefVisible);
+    }
+    sound.playToggle();
+    syncUI();
+    return skeletonRefVisible;
+  }
+
+  function toggleSlicePlane() {
+    slicePlaneVisible = !slicePlaneVisible;
+    syncSlicePlane();
+    sound.playToggle();
+    syncUI();
+    return slicePlaneVisible;
+  }
+
+  function setView(viewMode) {
+    const next = studio.resetView(viewMode);
+    clearHover({ refreshHighlights: true });
+    sound.playToggle();
+    syncUI();
+    return next;
+  }
+
+  function cycleView() {
+    const next = studio.cycleView();
+    clearHover({ refreshHighlights: true });
+    sound.playToggle();
+    syncUI();
+    return next;
+  }
+
+  function triggerHint() {
+    const state = engine.getState();
+    if (state.mode === 'explore' || state.roundCompleted) return null;
+    const hint = engine.useHint();
+    sound.playSelect();
+    if (hint.organ) {
+      setFeedback('info', `Pista: ${hint.clue}`);
+      focusOrgan(hint.organ.id);
+    }
+    syncAll();
+    return hint;
+  }
+
+  function toggleMute() {
+    const nextMuted = !sound.isMuted();
+    sound.setMuted(nextMuted);
+    if (!nextMuted) {
+      sound.unlock();
+      sound.playToggle();
+    }
+    syncUI();
+    return nextMuted;
+  }
+
+  // Event listeners: top controls & filters
+  modeTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      sound.unlock();
+      setMode(tab.dataset.mode);
+    });
+  });
+
+  layoutTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      sound.unlock();
+      setLayout(tab.dataset.layout);
+    });
+  });
+
+  planeTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      sound.unlock();
+      sound.playToggle();
+      setPlane(tab.dataset.plane);
+    });
+  });
+
+  compartmentFilter.addEventListener('change', () => {
+    sound.unlock();
+    clearFeedback();
+    wrongHighlightId = null;
+    const state = engine.setCompartment(compartmentFilter.value);
+    if (state.mode !== 'explore') {
+      jumpCTToTarget(state);
+    }
+    syncAll();
+  });
+
+  difficultyFilter.addEventListener('change', () => {
+    sound.unlock();
+    clearFeedback();
+    wrongHighlightId = null;
+    const state = engine.setDifficulty(Number(difficultyFilter.value));
+    if (state.mode !== 'explore') {
+      jumpCTToTarget(state);
+    }
+    syncAll();
+  });
+
+  timedToggle.addEventListener('change', () => {
+    sound.unlock();
+    wasTimerExpired = false;
+    engine.setTimedMode(timedToggle.checked);
+    syncUI();
+  });
+
+  btnExplode.addEventListener('click', () => {
+    sound.unlock();
+    toggleExplode();
+  });
+
+  btnSkeletonRef.addEventListener('click', () => {
+    sound.unlock();
+    toggleSkeletonRef();
+  });
+
+  btnSlicePlane.addEventListener('click', () => {
+    sound.unlock();
+    toggleSlicePlane();
+  });
+
+  btnPreset.addEventListener('click', () => {
+    sound.unlock();
+    cyclePreset();
+  });
+
+  btnView.addEventListener('click', () => {
+    sound.unlock();
+    cycleView();
+  });
+
+  btnSound.addEventListener('click', () => {
+    toggleMute();
+  });
+
+  sliceSlider.addEventListener('input', () => {
+    sound.unlock();
+    setSlice(Number(sliceSlider.value));
+  });
+
+  btnSlicePrev.addEventListener('click', () => {
+    sound.unlock();
+    ctViewer.stepSlice(-1);
+    syncSlicePlane();
+  });
+
+  btnSliceNext.addEventListener('click', () => {
+    sound.unlock();
+    ctViewer.stepSlice(1);
+    syncSlicePlane();
+  });
+
+  windowSelect.addEventListener('change', () => {
+    sound.unlock();
+    setWindow(windowSelect.value);
+  });
+
+  overlaySelect.addEventListener('change', () => {
+    sound.unlock();
+    setOverlayMode(overlaySelect.value);
+  });
+
+  btnHint.addEventListener('click', () => {
+    sound.unlock();
+    triggerHint();
+  });
+
+  btnRestartRound.addEventListener('click', () => {
+    sound.unlock();
+    sound.playToggle();
+    clearFeedback();
+    wrongHighlightId = null;
+    wasTimerExpired = false;
+    const curMode = engine.getState().mode;
+    const state = curMode === 'assembly' ? engine.startAssembly() : engine.startQuiz();
+    jumpCTToTarget(state);
+    syncAll();
+  });
+
+  btnFocusOrgan.addEventListener('click', () => {
+    sound.unlock();
+    const organ = engine.getState().selectedOrgan;
+    if (organ) focusOrgan(organ.id);
+  });
+
+  btnResetProgress.addEventListener('click', () => {
+    sound.unlock();
+    sound.playToggle();
+    clearFeedback();
+    wrongHighlightId = null;
+    wasTimerExpired = false;
+    const state = engine.resetProgress();
+    if (state.mode !== 'explore') {
+      jumpCTToTarget(state);
+    }
+    syncAll();
+  });
+
+  organSearch.addEventListener('input', () => {
+    renderOrganList(engine.getState());
+  });
+
+  function setPanelCollapsed(collapsed) {
+    sidePanel.classList.toggle('collapsed', collapsed);
+    btnExpandPanel.classList.toggle('visible', collapsed);
+    window.requestAnimationFrame(() => {
+      studio.resize();
+      ctViewer.render();
+    });
+  }
+
+  btnCollapsePanel.addEventListener('click', () => setPanelCollapsed(true));
+  btnExpandPanel.addEventListener('click', () => setPanelCollapsed(false));
+
+  // 2D CT Canvas interactions
+  ctCanvas.addEventListener('pointermove', (e) => {
+    const sample = ctViewer.sampleAtClientPos(e.clientX, e.clientY);
+    if (!sample || !sample.inBounds) {
+      ctHuReadout.textContent = 'HU: —';
+      ctOrganReadout.textContent = 'Fuera de imagen';
+      if (hoveredOrganId !== null) {
+        hoveredOrganId = null;
+        syncHighlights();
+      }
+      return;
+    }
+
+    ctHuReadout.textContent = `HU: ${Number.isFinite(sample.hu) ? Math.round(sample.hu) : '—'}`;
+    const mode = engine.getState().mode;
+    const organ = sample.organId ? getOrganById(sample.organId) : null;
+    if (mode === 'explore') {
+      ctOrganReadout.textContent = organ ? organ.name : 'Parénquima / Fondo';
+    } else {
+      ctOrganReadout.textContent = organ
+        ? `Compartimento: ${COMPARTMENTS[organ.compartment]?.name || organ.compartment}`
+        : 'Sin estructura objetivo';
+    }
+
+    const nextHoverId = organ ? organ.id : null;
+    if (nextHoverId !== hoveredOrganId) {
+      hoveredOrganId = nextHoverId;
+      syncHighlights();
+    }
+  });
+
+  ctCanvas.addEventListener('pointerleave', () => {
+    ctHuReadout.textContent = 'HU: —';
+    ctOrganReadout.textContent = 'Pasa el cursor por el TAC';
+    if (hoveredOrganId !== null) {
+      hoveredOrganId = null;
+      syncHighlights();
+    }
+  });
+
+  ctCanvas.addEventListener('click', (e) => {
+    sound.unlock();
+    const sample = ctViewer.sampleAtClientPos(e.clientX, e.clientY);
+    if (sample && sample.organId) {
+      processOrganClick(sample.organId);
+    }
+  });
+
+  ctCanvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      sound.unlock();
+      ctViewer.stepSlice(e.deltaY > 0 ? 1 : -1);
+      syncSlicePlane();
+    },
+    { passive: false }
+  );
+
+  // 3D Raycasting & Pointer Interactions
+  function raycastOrganAt(clientX, clientY) {
+    const rect = studio.renderer.domElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+
+    pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+    raycaster.setFromCamera(pointerNdc, studio.camera);
+    const hits = raycaster.intersectObjects(organs.hitMeshes, false);
+    for (const hit of hits) {
+      if (hit.object && hit.object.visible && hit.object.userData && hit.object.userData.organId) {
+        return hit.object.userData.organId;
+      }
+    }
+    return null;
+  }
+
+  function updateTooltip(organId, clientX, clientY) {
+    if (!organId) {
+      hoverTooltip.classList.remove('visible');
+      return;
+    }
+    const organ = getOrganById(organId);
+    if (!organ) {
+      hoverTooltip.classList.remove('visible');
+      return;
+    }
+
+    const mode = engine.getState().mode;
+    if (mode === 'explore') {
+      tooltipName.textContent = organ.name;
+      tooltipSub.textContent = `${organ.latin} · ${organ.huTypical || ''}`.trim();
+    } else {
+      const compName = COMPARTMENTS[organ.compartment]?.name || organ.compartment;
+      tooltipName.textContent = `Compartimento: ${compName}`;
+      tooltipSub.textContent = 'Clic para seleccionar órgano';
+    }
+
+    const maxX = window.innerWidth - 230;
+    const maxY = window.innerHeight - 64;
+    hoverTooltip.style.left = `${Math.min(clientX, maxX)}px`;
+    hoverTooltip.style.top = `${Math.min(clientY, maxY)}px`;
+    hoverTooltip.classList.add('visible');
+  }
+
+  const canvasEl = studio.renderer.domElement;
+
+  canvasEl.addEventListener('pointerdown', (e) => {
+    sound.unlock();
+    pointerDownPos = { x: e.clientX, y: e.clientY, button: e.button };
+  });
+
+  canvasEl.addEventListener('pointermove', (e) => {
+    const hitId = raycastOrganAt(e.clientX, e.clientY);
+    if (hitId !== hoveredOrganId) {
+      hoveredOrganId = hitId;
+      canvasEl.style.cursor = hoveredOrganId ? 'pointer' : 'grab';
+      syncHighlights();
+    }
+    updateTooltip(hoveredOrganId, e.clientX, e.clientY);
+  });
+
+  canvasEl.addEventListener('pointerleave', () => {
+    clearHover({ refreshHighlights: true });
+  });
+
+  canvasEl.addEventListener('pointerup', (e) => {
+    if (!pointerDownPos) return;
+    const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+    const wasPrimary = pointerDownPos.button === 0 && e.button === 0;
+    pointerDownPos = null;
+
+    if (wasPrimary && dist < 6) {
+      const clickedId = raycastOrganAt(e.clientX, e.clientY);
+      if (clickedId) {
+        processOrganClick(clickedId);
+      }
+    }
+  });
+
+  // Keyboard shortcuts
+  function isTypingTarget(target) {
+    if (!target) return false;
+    const tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (isTypingTarget(e.target)) {
+      if (e.key === 'Escape') e.target.blur();
+      return;
+    }
+
+    pressedKeys.add(e.code);
+    pressedKeys.add(e.key);
+
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    const key = e.key.toLowerCase();
+    if (key === '1') {
+      sound.unlock();
+      setMode('explore');
+    } else if (key === '2') {
+      sound.unlock();
+      setMode('quiz');
+    } else if (key === '3') {
+      sound.unlock();
+      setMode('assembly');
+    } else if (key === 't') {
+      sound.unlock();
+      cyclePreset();
+    } else if (key === 'c') {
+      sound.unlock();
+      cycleView();
+    } else if (key === 'r') {
+      sound.unlock();
+      toggleExplode();
+    } else if (key === 'b') {
+      sound.unlock();
+      toggleSkeletonRef();
+    } else if (key === 'p') {
+      sound.unlock();
+      toggleSlicePlane();
+    } else if (key === 'h') {
+      sound.unlock();
+      triggerHint();
+    } else if (key === 'm') {
+      toggleMute();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    pressedKeys.delete(e.code);
+    pressedKeys.delete(e.key);
+  });
+
+  window.addEventListener('blur', () => {
+    pressedKeys.clear();
+  });
+
+  // Expose debug API
+  window.__abdoDebug = {
+    getState() {
+      const state = engine.getState();
+      const cam = studio.getCameraState();
+      return {
+        ...state,
+        layoutMode,
+        exploded,
+        skeletonRefVisible,
+        slicePlaneVisible,
+        windowKey: currentWindowKey,
+        overlayMode: activeOverlayMode,
+        presetId: cam.presetId,
+        viewMode: cam.viewMode,
+      };
+    },
+    getModelInfo() {
+      let totalMeshes = 0;
+      organs.group.traverse((obj) => {
+        if (obj.isMesh && (obj.userData?.organId || obj.userData?.isSkeletonRef)) {
+          totalMeshes += 1;
+        }
+      });
+      const hitMeshCount =
+        typeof organs.meshCount === 'number' ? organs.meshCount : organs.hitMeshes.length;
+      return {
+        modelType: organs.modelType || 'procedural',
+        meshCount: Math.max(totalMeshes, hitMeshCount),
+        hitMeshCount,
+        organCount: ORGANS.length,
+      };
+    },
+    getCTState() {
+      const sliceInfo = ctViewer.getSliceInfo();
+      const volumeStats = typeof ctViewer.getVolumeStats === 'function' ? ctViewer.getVolumeStats() : null;
+      return {
+        ...sliceInfo,
+        windowKey: currentWindowKey,
+        overlayMode: activeOverlayMode,
+        volumeStats,
+      };
+    },
+    selectOrgan(organId) {
+      return selectOrgan(organId);
+    },
+    clickOrgan(organId) {
+      return processOrganClick(organId);
+    },
+    setMode(mode) {
+      return setMode(mode);
+    },
+    setPlane(plane) {
+      return setPlane(plane);
+    },
+    setSlice(index) {
+      return setSlice(index);
+    },
+    setWindow(windowKey) {
+      return setWindow(windowKey);
+    },
+    setOverlayMode(mode) {
+      return setOverlayMode(mode);
+    },
+    cyclePreset() {
+      return cyclePreset();
+    },
+    toggleExplode() {
+      return toggleExplode();
+    },
+    setView(viewMode) {
+      return setView(viewMode);
+    },
+    getCameraState() {
+      return studio.getCameraState();
+    },
+    organIds: ORGANS.map((o) => o.id),
+  };
+
+  // Initialize defaults
+  organs.setVisualPreset(VISUAL_PRESETS[0].id);
+  setWindow('abdomen');
+  setOverlayMode('contour');
+  syncAll();
+
+  // Render loop
+  let prevTime = performance.now();
+  let elapsed = 0;
+
+  function animate(now) {
+    const rawDt = (now - prevTime) / 1000;
+    prevTime = now;
+    const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+    elapsed += dt;
+
+    const preState = engine.getState();
+    if (preState.timedMode && preState.mode !== 'explore' && !preState.roundCompleted) {
+      const nextState = engine.tickTimer(dt);
+      timerPill.textContent = `⏱ ${Math.ceil(nextState.timeRemaining)}s`;
+      if (nextState.timerExpired && !wasTimerExpired) {
+        wasTimerExpired = true;
+        sound.playWrong();
+        setFeedback('wrong', 'Tiempo agotado (60s). Pulsa "Nueva ronda" para volver a intentar.');
+        syncUI();
+      }
+    }
+
+    organs.updateAnimation(dt, elapsed);
+    studio.update(dt, elapsed, { keys: pressedKeys });
+
+    requestAnimationFrame(animate);
+  }
+
+  requestAnimationFrame(animate);
+}
+
+initApp();

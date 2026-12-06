@@ -1,0 +1,567 @@
+import { applyWindowLevel, getOrganByLabel } from './abdomen_data.js';
+
+const PLANES = ['axial', 'coronal', 'sagittal'];
+const OVERLAY_MODES = ['off', 'contour', 'fill'];
+const HU_MIN = -1024;
+const HU_LUT_SIZE = 4096;
+
+function parseHexColor(colorHex, fallback = [56, 189, 248]) {
+  if (typeof colorHex === 'number' && Number.isFinite(colorHex)) {
+    return [(colorHex >> 16) & 255, (colorHex >> 8) & 255, colorHex & 255];
+  }
+  if (typeof colorHex === 'string') {
+    const clean = colorHex.trim().replace(/^#/, '');
+    if (clean.length === 6) {
+      const val = Number.parseInt(clean, 16);
+      if (Number.isFinite(val)) {
+        return [(val >> 16) & 255, (val >> 8) & 255, val & 255];
+      }
+    }
+  }
+  return fallback;
+}
+
+async function fetchGzipArrayBuffer(url) {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`No se pudo cargar ${url} (HTTP ${res.status})`);
+  }
+  const rawBuf = await res.arrayBuffer();
+  const bytes = new Uint8Array(rawBuf);
+  const isGzip = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+  if (!isGzip) {
+    return rawBuf;
+  }
+  if (typeof DecompressionStream === 'undefined') {
+    throw new Error('El navegador no soporta DecompressionStream("gzip")');
+  }
+  const stream = new Blob([rawBuf]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return await new Response(stream).arrayBuffer();
+}
+
+export async function createCTViewer2D(
+  canvas,
+  {
+    ctUrl = './assets/ct_volume.i16.gz',
+    labelUrl = './assets/label_volume.u8.gz',
+    meta = null,
+  } = {}
+) {
+  let volumeMeta = meta;
+  if (!volumeMeta) {
+    const metaRes = await fetch('./assets/volume_meta.json');
+    if (!metaRes.ok) {
+      throw new Error(`No se pudo cargar volume_meta.json (HTTP ${metaRes.status})`);
+    }
+    volumeMeta = await metaRes.json();
+  }
+
+  const [ctBuf, labelBuf] = await Promise.all([
+    fetchGzipArrayBuffer(ctUrl),
+    fetchGzipArrayBuffer(labelUrl),
+  ]);
+
+  const ctData = new Int16Array(ctBuf);
+  const labelData = new Uint8Array(labelBuf);
+
+  const dims = Array.isArray(volumeMeta?.dims) ? volumeMeta.dims : [128, 89, 154];
+  const nx = dims[0];
+  const ny = dims[1];
+  const nz = dims[2];
+
+  const spacing = Array.isArray(volumeMeta?.spacingMm) ? volumeMeta.spacingMm : [3, 3, 3];
+  const sx = spacing[0] || 1;
+  const sy = spacing[1] || 1;
+  const sz = spacing[2] || 1;
+
+  const expectedVoxels = nx * ny * nz;
+  if (ctData.length !== expectedVoxels || labelData.length !== expectedVoxels) {
+    throw new Error(
+      `Dimensiones inconsistentes en volumen CT: esperado ${expectedVoxels}, CT=${ctData.length}, labels=${labelData.length}`
+    );
+  }
+
+  // Precompute organ lookup table for labels 1..32
+  const maxLabel = 32;
+  const organIdByLabel = new Array(maxLabel).fill(null);
+  const organRgbByLabel = new Array(maxLabel).fill(null);
+  for (let lbl = 1; lbl < maxLabel; lbl++) {
+    const organ = getOrganByLabel(lbl);
+    if (organ) {
+      organIdByLabel[lbl] = organ.id;
+      organRgbByLabel[lbl] = parseHexColor(organ.colorHex);
+    }
+  }
+
+  // Offscreen clean slice canvas (no edge letters) for 3D slice plane texture & crisp upscaling
+  const sliceCanvas = document.createElement('canvas');
+  const sliceCtx = sliceCanvas.getContext('2d');
+  let sliceImageData = null;
+
+  // Viewer state
+  let currentPlane = 'axial';
+  const sliceIndices = {
+    axial: Math.floor(nz / 2),
+    coronal: Math.floor(ny / 2),
+    sagittal: Math.floor(nx / 2),
+  };
+  let ww = 400;
+  let wl = 40;
+  let overlayMode = 'contour';
+  let highlightState = {
+    hoveredId: null,
+    selectedId: null,
+    correctSet: new Set(),
+    wrongId: null,
+    hintId: null,
+  };
+
+  // Precomputed HU -> [0..255] grayscale LUT
+  const huLut = new Uint8Array(HU_LUT_SIZE);
+  let lutScale = 1;
+
+  function rebuildHuLut() {
+    const probe = applyWindowLevel(wl + ww, ww, wl);
+    lutScale = probe <= 1.01 ? 255 : 1;
+    for (let i = 0; i < HU_LUT_SIZE; i++) {
+      const val = Math.round(applyWindowLevel(i + HU_MIN, ww, wl) * lutScale);
+      huLut[i] = val < 0 ? 0 : val > 255 ? 255 : val;
+    }
+  }
+  rebuildHuLut();
+
+  function huToGray(hu) {
+    const idx = hu - HU_MIN;
+    if (idx >= 0 && idx < HU_LUT_SIZE) {
+      return huLut[idx];
+    }
+    const val = Math.round(applyWindowLevel(hu, ww, wl) * lutScale);
+    return val < 0 ? 0 : val > 255 ? 255 : val;
+  }
+
+  function getPlaneSpec(plane) {
+    if (plane === 'coronal') {
+      return {
+        sliceW: nx,
+        sliceH: nz,
+        maxIndex: ny - 1,
+        physW: nx * sx,
+        physH: nz * sz,
+        edgeLabels: { left: 'D', right: 'I', top: 'S', bottom: 'Inf' },
+      };
+    }
+    if (plane === 'sagittal') {
+      return {
+        sliceW: ny,
+        sliceH: nz,
+        maxIndex: nx - 1,
+        physW: ny * sy,
+        physH: nz * sz,
+        edgeLabels: { left: 'A', right: 'P', top: 'S', bottom: 'Inf' },
+      };
+    }
+    // axial: X (Right->Left) horizontal, Y (Anterior->Posterior) vertical
+    return {
+      sliceW: nx,
+      sliceH: ny,
+      maxIndex: nz - 1,
+      physW: nx * sx,
+      physH: ny * sy,
+      edgeLabels: { left: 'D', right: 'I', top: 'A', bottom: 'P' },
+    };
+  }
+
+  function uvToVoxel(plane, sliceIdx, u, v) {
+    if (plane === 'coronal') {
+      return [u, sliceIdx, nz - 1 - v];
+    }
+    if (plane === 'sagittal') {
+      return [sliceIdx, u, nz - 1 - v];
+    }
+    return [u, v, sliceIdx];
+  }
+
+  function voxelIndex(x, y, z) {
+    return (z * ny + y) * nx + x;
+  }
+
+  // Last rendered slice rect in #ctCanvas pixel coords for accurate hit-testing
+  const drawRect = { x: 0, y: 0, w: 0, h: 0 };
+
+  function renderOffscreenSlice() {
+    const spec = getPlaneSpec(currentPlane);
+    const { sliceW, sliceH } = spec;
+    const sliceIdx = sliceIndices[currentPlane];
+
+    if (sliceCanvas.width !== sliceW || sliceCanvas.height !== sliceH) {
+      sliceCanvas.width = sliceW;
+      sliceCanvas.height = sliceH;
+      sliceImageData = sliceCtx.createImageData(sliceW, sliceH);
+    }
+
+    const pixels = sliceImageData.data;
+    const strideZ = ny * nx;
+    const strideY = nx;
+
+    const getLabelUV = (u, v) => {
+      if (u < 0 || u >= sliceW || v < 0 || v >= sliceH) return 0;
+      if (currentPlane === 'coronal') {
+        return labelData[(nz - 1 - v) * strideZ + sliceIdx * strideY + u];
+      }
+      if (currentPlane === 'sagittal') {
+        return labelData[(nz - 1 - v) * strideZ + u * strideY + sliceIdx];
+      }
+      return labelData[sliceIdx * strideZ + v * strideY + u];
+    };
+
+    const { hoveredId, selectedId, correctSet, wrongId, hintId } = highlightState;
+
+    for (let v = 0; v < sliceH; v++) {
+      for (let u = 0; u < sliceW; u++) {
+        let volIdx;
+        if (currentPlane === 'coronal') {
+          volIdx = (nz - 1 - v) * strideZ + sliceIdx * strideY + u;
+        } else if (currentPlane === 'sagittal') {
+          volIdx = (nz - 1 - v) * strideZ + u * strideY + sliceIdx;
+        } else {
+          volIdx = sliceIdx * strideZ + v * strideY + u;
+        }
+
+        const gray = huToGray(ctData[volIdx]);
+        let r = gray;
+        let g = gray;
+        let b = gray;
+
+        const lbl = labelData[volIdx];
+        if (lbl > 0 && lbl < maxLabel) {
+          const organId = organIdByLabel[lbl];
+          const baseRgb = organRgbByLabel[lbl];
+          if (organId && baseRgb) {
+            const isWrong = wrongId === organId;
+            const isCorrect = correctSet.has(organId);
+            const isSelected = selectedId === organId;
+            const isHovered = hoveredId === organId;
+            const isHint = hintId === organId;
+
+            let cr = baseRgb[0];
+            let cg = baseRgb[1];
+            let cb = baseRgb[2];
+            if (isWrong) {
+              cr = 248;
+              cg = 80;
+              cb = 80;
+            } else if (isCorrect) {
+              cr = 52;
+              cg = 211;
+              cb = 153;
+            } else if (isHint) {
+              cr = 251;
+              cg = 191;
+              cb = 36;
+            } else if (isSelected) {
+              cr = Math.min(255, Math.round(cr * 0.75 + 75));
+              cg = Math.min(255, Math.round(cg * 0.75 + 75));
+              cb = Math.min(255, Math.round(cb * 0.75 + 75));
+            } else if (isHovered) {
+              cr = Math.min(255, Math.round(cr * 0.8 + 56));
+              cg = Math.min(255, Math.round(cg * 0.8 + 56));
+              cb = Math.min(255, Math.round(cb * 0.8 + 56));
+            }
+
+            const isEdge =
+              getLabelUV(u - 1, v) !== lbl ||
+              getLabelUV(u + 1, v) !== lbl ||
+              getLabelUV(u, v - 1) !== lbl ||
+              getLabelUV(u, v + 1) !== lbl;
+
+            let alpha = 0;
+            if (overlayMode === 'fill') {
+              const highlighted = isWrong || isCorrect || isSelected || isHovered || isHint;
+              alpha = isEdge ? 0.92 : highlighted ? 0.48 : 0.28;
+            } else if (overlayMode === 'contour') {
+              const highlighted = isWrong || isCorrect || isSelected || isHovered || isHint;
+              if (isEdge) {
+                alpha = highlighted ? 0.96 : 0.8;
+              } else if (highlighted) {
+                alpha = 0.18;
+              }
+            } else {
+              // 'off': keep pure CT grayscale without spoiling quiz target; show only explicit quiz feedback/hint
+              if (isWrong || isCorrect || isHint) {
+                alpha = isEdge ? 0.92 : 0.22;
+              }
+            }
+
+            if (alpha > 0) {
+              const inv = 1 - alpha;
+              r = Math.round(gray * inv + cr * alpha);
+              g = Math.round(gray * inv + cg * alpha);
+              b = Math.round(gray * inv + cb * alpha);
+            }
+          }
+        }
+
+        const p = (v * sliceW + u) * 4;
+        pixels[p] = r;
+        pixels[p + 1] = g;
+        pixels[p + 2] = b;
+        pixels[p + 3] = 255;
+      }
+    }
+
+    sliceCtx.putImageData(sliceImageData, 0, 0);
+  }
+
+  function render() {
+    renderOffscreenSlice();
+
+    if (!canvas || typeof canvas.getContext !== 'function') {
+      return;
+    }
+
+    const dpr = Math.min(
+      typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
+      2
+    );
+    const hasLayoutSize = canvas.clientWidth > 0 && canvas.clientHeight > 0;
+    const targetW = hasLayoutSize
+      ? Math.max(Math.round(canvas.clientWidth * dpr), 200)
+      : Math.max(canvas.width || 360, 200);
+    const targetH = hasLayoutSize
+      ? Math.max(Math.round(canvas.clientHeight * dpr), 200)
+      : Math.max(canvas.height || 360, 200);
+
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.save();
+    ctx.fillStyle = '#030712';
+    ctx.fillRect(0, 0, targetW, targetH);
+
+    const spec = getPlaneSpec(currentPlane);
+    const pad = Math.round(22 * dpr);
+    const availW = Math.max(targetW - pad * 2, 16);
+    const availH = Math.max(targetH - pad * 2, 16);
+
+    const physAspect = spec.physW / spec.physH;
+    let drawW = availW;
+    let drawH = drawW / physAspect;
+    if (drawH > availH) {
+      drawH = availH;
+      drawW = drawH * physAspect;
+    }
+
+    drawRect.x = Math.round((targetW - drawW) * 0.5);
+    drawRect.y = Math.round((targetH - drawH) * 0.5);
+    drawRect.w = Math.round(drawW);
+    drawRect.h = Math.round(drawH);
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(sliceCanvas, drawRect.x, drawRect.y, drawRect.w, drawRect.h);
+
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+    ctx.lineWidth = Math.max(1, dpr);
+    ctx.strokeRect(drawRect.x, drawRect.y, drawRect.w, drawRect.h);
+
+    // Radiological orientation edge markers (D, I, A, P, S, Inf)
+    const fontSize = Math.max(11, Math.round(12 * dpr));
+    ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = Math.max(2.5, 3 * dpr);
+    ctx.strokeStyle = 'rgba(3, 7, 18, 0.88)';
+    ctx.fillStyle = '#93c5fd';
+
+    const labels = spec.edgeLabels;
+    const drawEdgeLabel = (text, x, y) => {
+      ctx.strokeText(text, x, y);
+      ctx.fillText(text, x, y);
+    };
+
+    const cx = drawRect.x + drawRect.w * 0.5;
+    const cy = drawRect.y + drawRect.h * 0.5;
+    const offset = Math.round(11 * dpr);
+
+    drawEdgeLabel(labels.left, Math.max(offset, drawRect.x - offset), cy);
+    drawEdgeLabel(labels.right, Math.min(targetW - offset, drawRect.x + drawRect.w + offset), cy);
+    drawEdgeLabel(labels.top, cx, Math.max(offset, drawRect.y - offset));
+    drawEdgeLabel(labels.bottom, cx, Math.min(targetH - offset, drawRect.y + drawRect.h + offset));
+
+    ctx.restore();
+  }
+
+  function getSliceInfo() {
+    const spec = getPlaneSpec(currentPlane);
+    const index = sliceIndices[currentPlane];
+    const maxIndex = spec.maxIndex;
+    return {
+      plane: currentPlane,
+      index,
+      maxIndex,
+      total: maxIndex + 1,
+      normalizedPos: maxIndex > 0 ? index / maxIndex : 0.5,
+      ww,
+      wl,
+      overlayMode,
+      dims: { nx, ny, nz },
+    };
+  }
+
+  function setPlane(plane) {
+    if (PLANES.includes(plane)) {
+      currentPlane = plane;
+      render();
+    }
+    return getSliceInfo();
+  }
+
+  function getPlane() {
+    return currentPlane;
+  }
+
+  function setSliceIndex(idx) {
+    const spec = getPlaneSpec(currentPlane);
+    const num = Number.isFinite(idx) ? Math.round(idx) : sliceIndices[currentPlane];
+    sliceIndices[currentPlane] = Math.min(Math.max(num, 0), spec.maxIndex);
+    render();
+    return getSliceInfo();
+  }
+
+  function stepSlice(delta) {
+    const step = Number.isFinite(delta) ? Math.round(delta) : 0;
+    return setSliceIndex(sliceIndices[currentPlane] + step);
+  }
+
+  function setWindow(newWw, newWl) {
+    if (Number.isFinite(newWw)) {
+      ww = Math.max(1, newWw);
+    }
+    if (Number.isFinite(newWl)) {
+      wl = newWl;
+    }
+    rebuildHuLut();
+    render();
+    return { ww, wl };
+  }
+
+  function setOverlayMode(mode) {
+    if (OVERLAY_MODES.includes(mode)) {
+      overlayMode = mode;
+      render();
+    }
+    return overlayMode;
+  }
+
+  function setHighlight({
+    hoveredId = null,
+    selectedId = null,
+    correctIds = [],
+    wrongId = null,
+    hintId = null,
+  } = {}) {
+    highlightState = {
+      hoveredId: hoveredId || null,
+      selectedId: selectedId || null,
+      correctSet: new Set(Array.isArray(correctIds) ? correctIds : correctIds || []),
+      wrongId: wrongId || null,
+      hintId: hintId || null,
+    };
+    render();
+  }
+
+  function jumpToOrgan(organId) {
+    const entry = volumeMeta?.organSlices?.[organId];
+    if (entry && Number.isFinite(entry[currentPlane])) {
+      return setSliceIndex(entry[currentPlane]);
+    }
+    return getSliceInfo();
+  }
+
+  function sampleAtClientPos(clientX, clientY) {
+    if (!canvas || typeof canvas.getBoundingClientRect !== 'function' || drawRect.w <= 0 || drawRect.h <= 0) {
+      return { organId: null, labelIndex: 0, hu: null, voxel: null, inBounds: false };
+    }
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) {
+      return { organId: null, labelIndex: 0, hu: null, voxel: null, inBounds: false };
+    }
+    const px = ((clientX - rect.left) / rect.width) * canvas.width;
+    const py = ((clientY - rect.top) / rect.height) * canvas.height;
+
+    if (
+      px < drawRect.x ||
+      px >= drawRect.x + drawRect.w ||
+      py < drawRect.y ||
+      py >= drawRect.y + drawRect.h
+    ) {
+      return { organId: null, labelIndex: 0, hu: null, voxel: null, inBounds: false };
+    }
+
+    const spec = getPlaneSpec(currentPlane);
+    const uNorm = (px - drawRect.x) / drawRect.w;
+    const vNorm = (py - drawRect.y) / drawRect.h;
+    const u = Math.min(Math.max(Math.floor(uNorm * spec.sliceW), 0), spec.sliceW - 1);
+    const v = Math.min(Math.max(Math.floor(vNorm * spec.sliceH), 0), spec.sliceH - 1);
+
+    const [vx, vy, vz] = uvToVoxel(currentPlane, sliceIndices[currentPlane], u, v);
+    const idx = voxelIndex(vx, vy, vz);
+    const hu = ctData[idx];
+    const lbl = labelData[idx];
+    const organId = lbl > 0 && lbl < maxLabel ? organIdByLabel[lbl] : null;
+
+    return {
+      organId,
+      labelIndex: lbl,
+      hu,
+      voxel: [vx, vy, vz],
+      inBounds: true,
+    };
+  }
+
+  function getSliceCanvas() {
+    return sliceCanvas;
+  }
+
+  function getVolumeStats() {
+    return {
+      dims: [nx, ny, nz],
+      spacingMm: [sx, sy, sz],
+      huRange: volumeMeta?.huRange || [-1024, 3071],
+      voxelCount: ctData.length,
+      loaded: true,
+    };
+  }
+
+  if (
+    typeof ResizeObserver !== 'undefined' &&
+    typeof Element !== 'undefined' &&
+    canvas instanceof Element
+  ) {
+    const ro = new ResizeObserver(() => render());
+    ro.observe(canvas);
+  }
+
+  render();
+
+  return {
+    setPlane,
+    getPlane,
+    setSliceIndex,
+    getSliceInfo,
+    stepSlice,
+    setWindow,
+    setOverlayMode,
+    setHighlight,
+    jumpToOrgan,
+    sampleAtClientPos,
+    getSliceCanvas,
+    render,
+    getVolumeStats,
+  };
+}
