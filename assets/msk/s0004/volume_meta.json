@@ -1,0 +1,255 @@
+{
+  "caseId": "s0004",
+  "region": "msk",
+  "source": "TotalSegmentator (CC-BY-4.0)",
+  "dims": [
+    255,
+    177,
+    126
+  ],
+  "spacingMm": [
+    1.5,
+    1.5,
+    3.0
+  ],
+  "worldBounds": {
+    "min": [
+      -0.5334,
+      0.08,
+      -0.3696
+    ],
+    "max": [
+      0.5334,
+      1.13,
+      0.3696
+    ]
+  },
+  "huRange": [
+    -1000,
+    1638
+  ],
+  "labelToId": {
+    "1": "vertebra_l1",
+    "2": "vertebra_l2",
+    "3": "vertebra_l3",
+    "4": "vertebra_l4",
+    "5": "vertebra_l5",
+    "6": "sacro",
+    "7": "coxal_derecho",
+    "8": "coxal_izquierdo",
+    "9": "femur_derecho",
+    "10": "femur_izquierdo",
+    "11": "iliopsoas_derecho",
+    "12": "iliopsoas_izquierdo",
+    "19": "gluteo_menor_derecho",
+    "20": "gluteo_menor_izquierdo",
+    "17": "gluteo_medio_derecho",
+    "18": "gluteo_medio_izquierdo",
+    "13": "erector_espinal_derecho",
+    "14": "erector_espinal_izquierdo",
+    "15": "gluteo_mayor_derecho",
+    "16": "gluteo_mayor_izquierdo"
+  },
+  "organSlices": {
+    "vertebra_l1": {
+      "axial": 112,
+      "coronal": 124,
+      "sagittal": 133,
+      "axialRange": [
+        103,
+        118
+      ],
+      "voxels": 7013
+    },
+    "vertebra_l2": {
+      "axial": 100,
+      "coronal": 133,
+      "sagittal": 132,
+      "axialRange": [
+        91,
+        108
+      ],
+      "voxels": 7948
+    },
+    "vertebra_l3": {
+      "axial": 92,
+      "coronal": 108,
+      "sagittal": 131,
+      "axialRange": [
+        81,
+        98
+      ],
+      "voxels": 8778
+    },
+    "vertebra_l4": {
+      "axial": 82,
+      "coronal": 110,
+      "sagittal": 130,
+      "axialRange": [
+        72,
+        88
+      ],
+      "voxels": 9413
+    },
+    "vertebra_l5": {
+      "axial": 71,
+      "coronal": 108,
+      "sagittal": 129,
+      "axialRange": [
+        63,
+        79
+      ],
+      "voxels": 8596
+    },
+    "sacro": {
+      "axial": 59,
+      "coronal": 122,
+      "sagittal": 130,
+      "axialRange": [
+        24,
+        70
+      ],
+      "voxels": 33999
+    },
+    "coxal_derecho": {
+      "axial": 49,
+      "coronal": 106,
+      "sagittal": 86,
+      "axialRange": [
+        9,
+        76
+      ],
+      "voxels": 49384
+    },
+    "coxal_izquierdo": {
+      "axial": 51,
+      "coronal": 111,
+      "sagittal": 175,
+      "axialRange": [
+        9,
+        75
+      ],
+      "voxels": 50031
+    },
+    "femur_derecho": {
+      "axial": 26,
+      "coronal": 88,
+      "sagittal": 62,
+      "axialRange": [
+        6,
+        35
+      ],
+      "voxels": 19480
+    },
+    "femur_izquierdo": {
+      "axial": 25,
+      "coronal": 89,
+      "sagittal": 200,
+      "axialRange": [
+        3,
+        36
+      ],
+      "voxels": 20516
+    },
+    "iliopsoas_derecho": {
+      "axial": 58,
+      "coronal": 98,
+      "sagittal": 72,
+      "axialRange": [
+        10,
+        114
+      ],
+      "voxels": 26975
+    },
+    "iliopsoas_izquierdo": {
+      "axial": 56,
+      "coronal": 71,
+      "sagittal": 159,
+      "axialRange": [
+        8,
+        113
+      ],
+      "voxels": 29664
+    },
+    "gluteo_menor_derecho": {
+      "axial": 46,
+      "coronal": 81,
+      "sagittal": 55,
+      "axialRange": [
+        30,
+        61
+      ],
+      "voxels": 7698
+    },
+    "gluteo_menor_izquierdo": {
+      "axial": 52,
+      "coronal": 86,
+      "sagittal": 206,
+      "axialRange": [
+        30,
+        57
+      ],
+      "voxels": 6646
+    },
+    "gluteo_medio_derecho": {
+      "axial": 50,
+      "coronal": 107,
+      "sagittal": 44,
+      "axialRange": [
+        29,
+        70
+      ],
+      "voxels": 25926
+    },
+    "gluteo_medio_izquierdo": {
+      "axial": 45,
+      "coronal": 110,
+      "sagittal": 215,
+      "axialRange": [
+        29,
+        69
+      ],
+      "voxels": 27248
+    },
+    "erector_espinal_derecho": {
+      "axial": 81,
+      "coronal": 147,
+      "sagittal": 115,
+      "axialRange": [
+        51,
+        125
+      ],
+      "voxels": 34942
+    },
+    "erector_espinal_izquierdo": {
+      "axial": 88,
+      "coronal": 151,
+      "sagittal": 153,
+      "axialRange": [
+        52,
+        125
+      ],
+      "voxels": 39378
+    },
+    "gluteo_mayor_derecho": {
+      "axial": 42,
+      "coronal": 133,
+      "sagittal": 60,
+      "axialRange": [
+        7,
+        59
+      ],
+      "voxels": 50035
+    },
+    "gluteo_mayor_izquierdo": {
+      "axial": 29,
+      "coronal": 137,
+      "sagittal": 191,
+      "axialRange": [
+        5,
+        59
+      ],
+      "voxels": 53819
+    }
+  }
+}

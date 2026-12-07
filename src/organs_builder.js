@@ -220,7 +220,9 @@ function createOrganController({
       entry.organ.compartment === 'vascular_toracico' ||
       entry.organ.compartment === 'cardiaco' ||
       entry.organ.compartment === 'sistema_ventricular' ||
-      entry.organ.compartment === 'nucleos_profundos';
+      entry.organ.compartment === 'nucleos_profundos' ||
+      entry.organ.compartment === 'columna_lumbar' ||
+      entry.organ.compartment === 'pelvis_cadera';
 
     let opacity =
       cfg.xray && isProminentInXray && cfg.vesselOpacity

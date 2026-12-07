@@ -25,6 +25,9 @@ import {
   BRAIN_COMPARTMENTS,
   BRAIN_WINDOWS,
   BRAIN_ORGANS,
+  MSK_COMPARTMENTS,
+  MSK_WINDOWS,
+  MSK_ORGANS,
   REGIONS,
   getRegionOrganById,
   getRegionOrgansByCompartment,
@@ -1090,15 +1093,16 @@ test('cases_manifest.json brain cases have valid MRI T1/label volumes, 16 struct
   }
 });
 
-test('index.html includes Brain region selector, ctPanelTitle header, and PACS sharpen toggle', async () => {
+test('index.html includes Brain & MSK region selectors, ctPanelTitle header, and PACS sharpen toggle', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const html = await fs.readFile(path.resolve(testDir, '../index.html'), 'utf8');
   assert.match(html, /data-region="brain"/);
+  assert.match(html, /data-region="msk"/);
   assert.match(html, /id="ctPanelTitle"/);
   assert.match(html, /id="btnCtSharpen"/);
 });
 
-test('Generated volume_meta.json assets have native 1.0mm brain spacing and <=1.6mm axial abdomen/thorax spacing', async () => {
+test('Generated volume_meta.json assets have native 1.0mm brain spacing and <=1.6mm axial abdomen/thorax/MSK spacing', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const rootDir = path.resolve(testDir, '..');
   const manifest = JSON.parse(
@@ -1113,11 +1117,146 @@ test('Generated volume_meta.json assets have native 1.0mm brain spacing and <=1.
     }
   }
 
-  for (const entry of [...manifest.regions.abdomen.cases, ...manifest.regions.thorax.cases]) {
+  for (const entry of [
+    ...manifest.regions.abdomen.cases,
+    ...manifest.regions.thorax.cases,
+    ...manifest.regions.msk.cases,
+  ]) {
     const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
     assert.ok(meta.spacingMm[0] <= 1.6, `${entry.id} X spacing ${meta.spacingMm[0]}mm exceeds 1.6mm`);
     assert.ok(meta.spacingMm[1] <= 1.6, `${entry.id} Y spacing ${meta.spacingMm[1]}mm exceeds 1.6mm`);
     assert.ok(meta.spacingMm[2] <= 3.1, `${entry.id} Z spacing ${meta.spacingMm[2]}mm exceeds 3.1mm`);
+  }
+});
+
+test('MSK_ORGANS defines 20 musculoskeletal structures (1..20) and passes validateRegionDataset + MSK_WINDOWS', () => {
+  assert.equal(MSK_ORGANS.length, 20);
+  assert.deepEqual(
+    MSK_ORGANS.map((o) => o.labelIndex),
+    Array.from({ length: 20 }, (_, i) => i + 1)
+  );
+  const res = validateRegionDataset(MSK_ORGANS, MSK_COMPARTMENTS);
+  assert.equal(res.valid, true, `MSK validation errors: ${res.errors.join('; ')}`);
+
+  assert.deepEqual(Object.keys(MSK_WINDOWS), ['bone', 'muscle', 'spine', 'soft']);
+  assert.equal(MSK_WINDOWS.bone.ww, 1800);
+  assert.equal(MSK_WINDOWS.bone.wl, 400);
+  assert.equal(MSK_WINDOWS.muscle.ww, 300);
+  assert.equal(MSK_WINDOWS.muscle.wl, 50);
+
+  assert.equal(getRegionOrganById('msk', 'vertebra_l4')?.labelIndex, 4);
+  assert.equal(getRegionOrganById('msk', 'gluteo_mayor_derecho')?.defaultOpacity, 0.42);
+  assert.equal(getRegionOrgansByCompartment('msk', 'columna_lumbar').length, 6);
+  assert.equal(getRegionOrgansByCompartment('msk', 'pelvis_cadera').length, 4);
+  assert.equal(getRegionOrgansByCompartment('msk', 'musculos_lumbares').length, 4);
+  assert.equal(getRegionOrgansByCompartment('msk', 'musculos_gluteos').length, 6);
+  assert.equal(REGIONS.msk.defaultWindow, 'bone');
+});
+
+test('GameEngine setRegion("msk") tracks 20 structures in isolated MSK storage', () => {
+  const storage = createMemoryStorage();
+  const engine = createGameEngine({ storage });
+
+  engine.handleOrganClick('higado');
+  engine.setRegion('brain');
+  engine.handleOrganClick('hipocampo');
+
+  const mskState = engine.setRegion('msk');
+  assert.equal(mskState.region, 'msk');
+  assert.equal(mskState.mastery.totalCount, 20);
+  assert.deepEqual(mskState.discoveredIds, []);
+
+  engine.setCompartment('pelvis_cadera');
+  const mq = engine.startQuiz({ seed: 9 });
+  assert.equal(mq.region, 'msk');
+  assert.equal(mq.totalQuestions, 4);
+  const hit = engine.handleOrganClick(mq.targetOrganId);
+  assert.equal(hit.outcome, 'correct');
+
+  assert.deepEqual(engine.setRegion('abdomen').discoveredIds, ['higado']);
+  assert.deepEqual(engine.setRegion('brain').discoveredIds, ['hipocampo']);
+  assert.ok(storage.getItem('abdo_tac_3d_msk_progress_v1'));
+});
+
+test('cases_manifest.json MSK cases have valid CT/label volumes, 20 structures > 0 voxels, orientation, and GLB < 3 MB', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const rootDir = path.resolve(testDir, '..');
+  const manifest = JSON.parse(
+    await fs.readFile(path.join(rootDir, 'assets/cases_manifest.json'), 'utf8')
+  );
+
+  assert.ok(manifest.regions?.msk?.cases?.length >= 2);
+  assert.equal(manifest.regions.msk.defaultCaseId, 's0004');
+
+  const expectedMskIds = MSK_ORGANS.map((o) => o.id);
+
+  for (const entry of manifest.regions.msk.cases) {
+    const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
+    assert.equal(meta.caseId, entry.id);
+    assert.equal(meta.region, 'msk');
+    const [nx, ny, nz] = meta.dims;
+    const voxelCount = nx * ny * nz;
+    assert.ok(voxelCount > 1000000, `${entry.id} MSK voxelCount too small`);
+
+    const ctBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.ctUrl)));
+    assert.equal(ctBuf.byteLength, voxelCount * 2, `${entry.id} MSK CT size mismatch`);
+    const ctInt16 = new Int16Array(ctBuf.buffer, ctBuf.byteOffset, voxelCount);
+    let minHu = Infinity;
+    let maxHu = -Infinity;
+    for (let i = 0; i < ctInt16.length; i += 1) {
+      if (ctInt16[i] < minHu) minHu = ctInt16[i];
+      if (ctInt16[i] > maxHu) maxHu = ctInt16[i];
+    }
+    assert.ok(minHu < -500 && maxHu > 500, `${entry.id} unexpected MSK HU range [${minHu}, ${maxHu}]`);
+    assert.deepEqual([minHu, maxHu], meta.huRange);
+
+    const labelBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.labelUrl)));
+    assert.equal(labelBuf.byteLength, voxelCount, `${entry.id} MSK label size mismatch`);
+    const counts = new Uint32Array(21);
+    for (let i = 0; i < labelBuf.length; i += 1) {
+      const lbl = labelBuf[i];
+      assert.ok(lbl <= 20, `${entry.id} unexpected MSK label ${lbl} > 20`);
+      counts[lbl] += 1;
+    }
+
+    for (const organ of MSK_ORGANS) {
+      assert.ok(counts[organ.labelIndex] > 0, `${entry.id}: label ${organ.labelIndex} (${organ.id}) = 0`);
+      assert.equal(meta.labelToId[String(organ.labelIndex)], organ.id);
+      assert.equal(meta.organSlices[organ.id]?.voxels, counts[organ.labelIndex]);
+    }
+
+    assert.ok(
+      meta.organSlices.coxal_derecho.sagittal < meta.organSlices.coxal_izquierdo.sagittal,
+      `${entry.id}: invalid MSK pelvis X orientation`
+    );
+    assert.ok(
+      meta.organSlices.femur_derecho.sagittal < meta.organSlices.femur_izquierdo.sagittal,
+      `${entry.id}: invalid MSK femur X orientation`
+    );
+    assert.ok(
+      meta.organSlices.iliopsoas_derecho.coronal < meta.organSlices.gluteo_mayor_derecho.coronal,
+      `${entry.id}: invalid MSK Y orientation`
+    );
+    assert.ok(
+      meta.organSlices.vertebra_l1.axial > meta.organSlices.vertebra_l5.axial &&
+        meta.organSlices.vertebra_l5.axial > meta.organSlices.sacro.axial &&
+        meta.organSlices.sacro.axial > meta.organSlices.femur_derecho.axial,
+      `${entry.id}: invalid MSK Z orientation`
+    );
+
+    const glbBuf = await fs.readFile(path.resolve(rootDir, entry.glbUrl));
+    assert.ok(glbBuf.byteLength > 100000, `${entry.id}: MSK GLB empty`);
+    assert.ok(glbBuf.byteLength < 3 * 1024 * 1024, `${entry.id}: MSK GLB >= 3 MB`);
+    assert.equal(glbBuf.readUInt32LE(0), 0x46546c67);
+    assert.equal(glbBuf.readUInt32LE(4), 2);
+    const chunk0Length = glbBuf.readUInt32LE(12);
+    const gltf = JSON.parse(glbBuf.toString('utf8', 20, 20 + chunk0Length).trimEnd());
+    const nodeByName = new Map((gltf.nodes || []).map((n) => [n.name, n]));
+    for (const id of [...expectedMskIds, 'esqueleto_ref']) {
+      const node = nodeByName.get(id);
+      assert.ok(node, `${entry.id}: missing MSK GLB node "${id}"`);
+      assert.equal(typeof node.mesh, 'number');
+    }
   }
 });
 

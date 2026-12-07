@@ -11,7 +11,7 @@ import {
   computeMasteryStats,
 } from './abdomen_data.js';
 
-export const VALID_REGIONS = Object.freeze(['abdomen', 'thorax', 'brain']);
+export const VALID_REGIONS = Object.freeze(['abdomen', 'thorax', 'brain', 'msk']);
 
 export const THORAX_COMPARTMENTS = Object.freeze({
   pulmonar: Object.freeze({
@@ -731,6 +731,437 @@ export const BRAIN_ORGANS = [
   },
 ];
 
+export const MSK_COMPARTMENTS = Object.freeze({
+  columna_lumbar: Object.freeze({
+    id: 'columna_lumbar',
+    name: 'Columna Lumbar y Sacro',
+    color: '#38bdf8',
+    accent: '#7dd3fc',
+  }),
+  pelvis_cadera: Object.freeze({
+    id: 'pelvis_cadera',
+    name: 'Pelvis y Cadera Ósea',
+    color: '#f59e0b',
+    accent: '#fcd34d',
+  }),
+  musculos_lumbares: Object.freeze({
+    id: 'musculos_lumbares',
+    name: 'Musculatura Lumbar y Psoas',
+    color: '#ef4444',
+    accent: '#fca5a5',
+  }),
+  musculos_gluteos: Object.freeze({
+    id: 'musculos_gluteos',
+    name: 'Musculatura Glútea',
+    color: '#ec4899',
+    accent: '#f9a8d4',
+  }),
+});
+
+export const MSK_WINDOWS = Object.freeze({
+  bone: Object.freeze({
+    id: 'bone',
+    label: 'Hueso',
+    shortLabel: 'Hueso',
+    ww: 1800,
+    wl: 400,
+  }),
+  muscle: Object.freeze({
+    id: 'muscle',
+    label: 'Músculo',
+    shortLabel: 'Músculo',
+    ww: 300,
+    wl: 50,
+  }),
+  spine: Object.freeze({
+    id: 'spine',
+    label: 'Columna',
+    shortLabel: 'Columna',
+    ww: 1500,
+    wl: 300,
+  }),
+  soft: Object.freeze({
+    id: 'soft',
+    label: 'Blandas',
+    shortLabel: 'Blandas',
+    ww: 400,
+    wl: 40,
+  }),
+});
+
+export const MSK_ORGANS = [
+  {
+    id: 'vertebra_l1',
+    labelIndex: 1,
+    name: 'Vértebra Lumbar L1',
+    latin: 'Vertebra lumbalis I',
+    compartment: 'columna_lumbar',
+    colorHex: '#38bdf8',
+    difficulty: 2,
+    huTypical: '400 a 1200 UH (hueso cortical/trabecular)',
+    explodeOffset: [0, 0.24, -0.08],
+    description:
+      'Primera vértebra lumbar, situada en la transición toracolumbar bajo T12. Presenta un cuerpo vertebral reniforme, pedículos gruesos y apófisis mamilares.',
+    ctLandmarks:
+      'Cuerpo vertebral inmediatamente inferior al último par de costillas flotantes (T12) y al nivel de origen de las arterias renales y tronco celíaco/AMS.',
+    clinicalPearl:
+      'La unión toracolumbar (T12–L1) concentra la mayor incidencia de fracturas vertebrales traumáticas por cambio de rigidez axial.',
+    clue: 'Primera vértebra lumbar inmediatamente por debajo de T12 (sin costillas).',
+  },
+  {
+    id: 'vertebra_l2',
+    labelIndex: 2,
+    name: 'Vértebra Lumbar L2',
+    latin: 'Vertebra lumbalis II',
+    compartment: 'columna_lumbar',
+    colorHex: '#60a5fa',
+    difficulty: 2,
+    huTypical: '400 a 1200 UH (hueso cortical/trabecular)',
+    explodeOffset: [0, 0.16, -0.09],
+    description:
+      'Segunda vértebra lumbar con cuerpo vertebral robusto y apófisis costiformes bien desarrolladas para inserción del psoas mayor y cuadrado lumbar.',
+    ctLandmarks:
+      'Entre L1 y L3; a nivel L1–L2 termina habitualmente el cono medular en adultos y discurren los hilios renales.',
+    clinicalPearl:
+      'La punción lumbar y bloqueos raquídeos se realizan por debajo de L2–L3 para evitar lesionar el cono medular.',
+    clue: 'Segunda vértebra lumbar; a nivel del borde inferior de L1–L2 termina el cono medular.',
+  },
+  {
+    id: 'vertebra_l3',
+    labelIndex: 3,
+    name: 'Vértebra Lumbar L3',
+    latin: 'Vertebra lumbalis III',
+    compartment: 'columna_lumbar',
+    colorHex: '#818cf8',
+    difficulty: 2,
+    huTypical: '400 a 1200 UH (hueso cortical/trabecular)',
+    explodeOffset: [0, 0.08, -0.1],
+    description:
+      'Tercera vértebra lumbar, situada en el vértice anterior de la lordosis lumbar fisiológica. Posee el arco posterior más vertical del segmento lumbar medio.',
+    ctLandmarks:
+      'En el centro de la columna lumbar (debajo de L2 y sobre L4), anterior al músculo erector espinal y posterior a la aorta distal.',
+    clinicalPearl:
+      'El plano transumbilical y el origen de la arteria mesentérica inferior suelen proyectarse a la altura de L3.',
+    clue: 'Vértebra lumbar central en el vértice de la lordosis, entre L2 y L4.',
+  },
+  {
+    id: 'vertebra_l4',
+    labelIndex: 4,
+    name: 'Vértebra Lumbar L4',
+    latin: 'Vertebra lumbalis IV',
+    compartment: 'columna_lumbar',
+    colorHex: '#a78bfa',
+    difficulty: 1,
+    huTypical: '400 a 1200 UH (hueso cortical/trabecular)',
+    explodeOffset: [0, 0.0, -0.11],
+    description:
+      'Cuarta vértebra lumbar con cuerpo amplio y apófisis transversas más cortas; suele coincidir con la línea intercrestal de Tuffier que une ambas crestas ilíacas.',
+    ctLandmarks:
+      'Alineada en plano axial con la bifurcación aórtica hacia las arterias ilíacas comunes y el borde superior de las crestas ilíacas.',
+    clinicalPearl:
+      'El disco L4–L5 y L5–S1 concentran más del 90 % de las hernias discales lumbares sintomáticas (radiculopatía L5 o S1).',
+    clue: 'Vértebra lumbar alineada con la línea entre ambas crestas ilíacas y la bifurcación aórtica.',
+  },
+  {
+    id: 'vertebra_l5',
+    labelIndex: 5,
+    name: 'Vértebra Lumbar L5',
+    latin: 'Vertebra lumbalis V',
+    compartment: 'columna_lumbar',
+    colorHex: '#c084fc',
+    difficulty: 1,
+    huTypical: '400 a 1200 UH (hueso cortical/trabecular)',
+    explodeOffset: [0, -0.07, -0.12],
+    description:
+      'Última y más voluminosa vértebra lumbar, con cuerpo ligeramente cuneiforme de mayor altura anterior que posterior y gruesas apófisis transversas.',
+    ctLandmarks:
+      'Inmediatamente superior al promontorio sacro, entre las crestas ilíacas derechas e izquierdas y posterior a la confluencia iliocava.',
+    clinicalPearl:
+      'La espondilólisis del istmo interarticular (pars interarticularis) ocurre con máxima frecuencia en L5.',
+    clue: 'Vértebra más caudal de la columna lumbar, justo por encima del sacro.',
+  },
+  {
+    id: 'sacro',
+    labelIndex: 6,
+    name: 'Sacro',
+    latin: 'Os sacrum',
+    compartment: 'columna_lumbar',
+    colorHex: '#fbbf24',
+    difficulty: 1,
+    huTypical: '400 a 1200 UH (hueso cortical/trabecular)',
+    explodeOffset: [0, -0.14, -0.16],
+    description:
+      'Hueso triangular formado por la fusión de cinco vértebras sacras (S1–S5), articulado lateralmente con ambos ilíacos en las articulaciones sacroilíacas.',
+    ctLandmarks:
+      'Forma la pared posterior de la pelvis ósea desde el promontorio bajo L5 hasta el cóccix, con cuatro pares de forámenes sacros.',
+    clinicalPearl:
+      'Las fracturas de alas sacras (zonas de Denis I–III) pueden pasar desapercibidas en radiografía simple pero son evidentes en reconstrucción coronal TAC.',
+    clue: 'Hueso triangular posterior de la pelvis entre ambos huesos coxales bajo L5.',
+  },
+  {
+    id: 'coxal_derecho',
+    labelIndex: 7,
+    name: 'Hueso Coxal Derecho',
+    latin: 'Os coxae dextrum',
+    compartment: 'pelvis_cadera',
+    colorHex: '#f59e0b',
+    difficulty: 1,
+    huTypical: '400 a 1200 UH (hueso cortical/trabecular)',
+    explodeOffset: [-0.22, -0.08, 0.02],
+    description:
+      'Hueso plano par resultante de la fusión del ilion, isquion y pubis en el acetábulo derecho. Forma la mitad derecha del anillo pélvico.',
+    ctLandmarks:
+      'Se extiende desde la cresta ilíaca derecha hasta la sínfisis púbica y tuberosidad isquiática, articulándose con sacro y cabeza femoral derecha.',
+    clinicalPearl:
+      'En trauma pélvico de alta energía se evalúa la integridad del anillo en los arcos anteriores (ramas ilio/isquiopúbicas) y sacroilíacos.',
+    clue: 'Mitad derecha de la pelvis ósea (ilion, isquion y pubis derechos).',
+  },
+  {
+    id: 'coxal_izquierdo',
+    labelIndex: 8,
+    name: 'Hueso Coxal Izquierdo',
+    latin: 'Os coxae sinistrum',
+    compartment: 'pelvis_cadera',
+    colorHex: '#fb923c',
+    difficulty: 1,
+    huTypical: '400 a 1200 UH (hueso cortical/trabecular)',
+    explodeOffset: [0.22, -0.08, 0.02],
+    description:
+      'Hueso plano par izquierdo compuesto por ilion, isquion y pubis unidos en el acetábulo izquierdo, delimitando lateralmente la cavidad pélvica.',
+    ctLandmarks:
+      'Simétrico al coxal derecho; el acetábulo izquierdo recibe a la cabeza femoral izquierda y la espina ilíaca anterosuperior marca su borde anterior.',
+    clinicalPearl:
+      'La línea iliopectínea y la línea ilioisquiática en TAC axial/coronal son clave para clasificar fracturas de las columnas acetabulares.',
+    clue: 'Mitad izquierda de la pelvis ósea que incluye el acetábulo izquierdo.',
+  },
+  {
+    id: 'femur_derecho',
+    labelIndex: 9,
+    name: 'Fémur Proximal Derecho',
+    latin: 'Femur dextrum',
+    compartment: 'pelvis_cadera',
+    colorHex: '#fde047',
+    difficulty: 1,
+    huTypical: '400 a 1200 UH (hueso cortical/trabecular)',
+    explodeOffset: [-0.24, -0.22, 0.06],
+    description:
+      'Extremo proximal del fémur derecho que incluye la cabeza femoral esférica en el acetábulo, el cuello femoral, los trocánteres mayor y menor y la diáfisis proximal.',
+    ctLandmarks:
+      'Segmento articular inferior de la cadera derecha; el ángulo cervicodiafisario normal oscila entre 125° y 135°.',
+    clinicalPearl:
+      'La línea de Shenton y las trabéculas de compresión del cuello femoral son esenciales al descartar fracturas subcapitales o pertrocantéreas.',
+    clue: 'Hueso proximal de la extremidad inferior derecha articulado con el acetábulo derecho.',
+  },
+  {
+    id: 'femur_izquierdo',
+    labelIndex: 10,
+    name: 'Fémur Proximal Izquierdo',
+    latin: 'Femur sinistrum',
+    compartment: 'pelvis_cadera',
+    colorHex: '#facc15',
+    difficulty: 1,
+    huTypical: '400 a 1200 UH (hueso cortical/trabecular)',
+    explodeOffset: [0.24, -0.22, 0.06],
+    description:
+      'Extremo proximal del fémur izquierdo formado por cabeza, cuello, trocánter mayor lateral (inserción del glúteo medio/menor) y trocánter menor medial (iliopsoas).',
+    ctLandmarks:
+      'Articulación coxofemoral izquierda en los cortes pélvicos inferiores, simétrico al fémur derecho.',
+    clinicalPearl:
+      'El trocánter menor recibe la inserción del tendón del iliopsoas; una avulsión en adultos obliga a descartar lesión tumoral subyacente.',
+    clue: 'Cabeza, cuello y trocánteres proximales del fémur izquierdo.',
+  },
+  {
+    id: 'iliopsoas_derecho',
+    labelIndex: 11,
+    name: 'Músculo Iliopsoas Derecho',
+    latin: 'Musculus iliopsoas dexter',
+    compartment: 'musculos_lumbares',
+    colorHex: '#ef4444',
+    defaultOpacity: 0.85,
+    difficulty: 2,
+    huTypical: '35 a 65 UH (músculo esquelético)',
+    explodeOffset: [-0.12, 0.02, 0.1],
+    description:
+      'Unidad muscular compuesta por el psoas mayor (originado en T12–L5) y el músculo ilíaco (fosa ilíaca interna derecha), principal flexor de la cadera derecha.',
+    ctLandmarks:
+      'Desciende lateral a los cuerpos lumbares derechos, se une al músculo ilíaco en la fosa ilíaca y cruza anterior a la cadera hacia el trocánter menor derecho.',
+    clinicalPearl:
+      'Los abscesos o hematomas del psoas obliteran los planos grasos retroperitoneales y pueden descender hasta la ingle siguiendo su vaina.',
+    clue: 'Músculo largo derecho que desciende junto a los cuerpos vertebrales L1–L5 hacia la fosa ilíaca.',
+  },
+  {
+    id: 'iliopsoas_izquierdo',
+    labelIndex: 12,
+    name: 'Músculo Iliopsoas Izquierdo',
+    latin: 'Musculus iliopsoas sinister',
+    compartment: 'musculos_lumbares',
+    colorHex: '#f87171',
+    defaultOpacity: 0.85,
+    difficulty: 2,
+    huTypical: '35 a 65 UH (músculo esquelético)',
+    explodeOffset: [0.12, 0.02, 0.1],
+    description:
+      'Unidad miotendinosa izquierda formada por psoas mayor e ilíaco, que tapiza la pared abdominal posterior izquierda y la fosa ilíaca homolateral.',
+    ctLandmarks:
+      'Lateral izquierdo a L1–L5, posterior al colon descendente/riñón izquierdo y convergente hacia el trocánter menor izquierdo.',
+    clinicalPearl:
+      'En TAC simple, la asimetría hipodensa del músculo psoas suele indicar edema, colección o necrosis inflamatoria de origen renal, espinal o intestinal.',
+    clue: 'Músculo paravertebral anterior izquierdo que discurre por la fosa ilíaca hacia el fémur izquierdo.',
+  },
+  {
+    id: 'erector_espinal_derecho',
+    labelIndex: 13,
+    name: 'Erector Espinal Derecho',
+    latin: 'Musculus erector spinae dexter',
+    compartment: 'musculos_lumbares',
+    colorHex: '#dc2626',
+    defaultOpacity: 0.72,
+    difficulty: 2,
+    huTypical: '35 a 65 UH (músculo esquelético)',
+    explodeOffset: [-0.1, 0.06, -0.22],
+    description:
+      'Masa muscular paravertebral posterior derecha (iliocostal, longísimo, espinoso y multífido) encargada de la extensión y estabilización del raquis lumbar.',
+    ctLandmarks:
+      'Ocupa el canal paravertebral posterior derecho, lateral a las apófisis espinosas lumbares y dorsal a las apófisis transversas.',
+    clinicalPearl:
+      'En lumbalgia crónica se evalúa en TAC/RM la atrofia con infiltración grasa de los multífidos y erectores espinales en los canales paravertebrales.',
+    clue: 'Masa muscular dorsal paravertebral derecha situada detrás de las vértebras lumbares.',
+  },
+  {
+    id: 'erector_espinal_izquierdo',
+    labelIndex: 14,
+    name: 'Erector Espinal Izquierdo',
+    latin: 'Musculus erector spinae sinister',
+    compartment: 'musculos_lumbares',
+    colorHex: '#fb7185',
+    defaultOpacity: 0.72,
+    difficulty: 2,
+    huTypical: '35 a 65 UH (músculo esquelético)',
+    explodeOffset: [0.1, 0.06, -0.22],
+    description:
+      'Complejo muscular extensor y rotador izquierdo de la columna dorsolumbar, rodeado posteriormente por la fascia toracolumbar.',
+    ctLandmarks:
+      'A la izquierda de las apófisis espinosas de L1–L5 y dorsolateral a las láminas vertebrales y articulaciones facetarias izquierdas.',
+    clinicalPearl:
+      'Su densidad muscular homogénea (40–60 UH) sirve de referencia para detectar hipoatenuación por esteatosis o hematoma postraumático.',
+    clue: 'Masa muscular dorsal paravertebral izquierda flanqueando las apófisis espinosas lumbares.',
+  },
+  {
+    id: 'gluteo_mayor_derecho',
+    labelIndex: 15,
+    name: 'Glúteo Mayor Derecho',
+    latin: 'Musculus gluteus maximus dexter',
+    compartment: 'musculos_gluteos',
+    colorHex: '#ec4899',
+    defaultOpacity: 0.42,
+    difficulty: 1,
+    huTypical: '35 a 65 UH (músculo esquelético)',
+    explodeOffset: [-0.22, -0.1, -0.24],
+    description:
+      'Músculo más grande y superficial de la región glútea derecha; extensor y rotador externo potente del muslo derecho.',
+    ctLandmarks:
+      'Plano más posterior y superficial de la nalga derecha, cubriendo el sacro lateral, ligamento sacrotuberoso, glúteo medio y nervio ciático.',
+    clinicalPearl:
+      'Por su espesor muscular es visible de inmediato bajo el tejido celular subcutáneo glúteo; en su cara profunda discurre el nervio ciático derecho.',
+    clue: 'Músculo más superficial y voluminoso de la región glútea derecha.',
+  },
+  {
+    id: 'gluteo_mayor_izquierdo',
+    labelIndex: 16,
+    name: 'Glúteo Mayor Izquierdo',
+    latin: 'Musculus gluteus maximus sinister',
+    compartment: 'musculos_gluteos',
+    colorHex: '#f472b6',
+    defaultOpacity: 0.42,
+    difficulty: 1,
+    huTypical: '35 a 65 UH (músculo esquelético)',
+    explodeOffset: [0.22, -0.1, -0.24],
+    description:
+      'Músculo glúteo más superficial y grueso del lado izquierdo, extendido desde la cresta ilíaca posterior y el sacro hacia el tracto iliotibial y tuberosidad glútea.',
+    ctLandmarks:
+      'Capa muscular posterolateral superficial izquierda, dorsal al glúteo medio izquierdo y al isquion.',
+    clinicalPearl:
+      'Las inyecciones intramusculares glúteas deben evitar el cuadrante inferomedial del glúteo mayor para proteger el nervio ciático.',
+    clue: 'Músculo glúteo más posterior y superficial del lado izquierdo.',
+  },
+  {
+    id: 'gluteo_medio_derecho',
+    labelIndex: 17,
+    name: 'Glúteo Medio Derecho',
+    latin: 'Musculus gluteus medius dexter',
+    compartment: 'musculos_gluteos',
+    colorHex: '#db2777',
+    defaultOpacity: 0.62,
+    difficulty: 2,
+    huTypical: '35 a 65 UH (músculo esquelético)',
+    explodeOffset: [-0.26, -0.06, -0.1],
+    description:
+      'Principal abductor y estabilizador pélvico de la cadera derecha durante la marcha, situado en el plano intermedio entre glúteo mayor y glúteo menor.',
+    ctLandmarks:
+      'Tapiza la cara glútea externa del ala ilíaca derecha entre las líneas glúteas anterior y posterior, convergiendo hacia el trocánter mayor derecho.',
+    clinicalPearl:
+      'Su rotura tendinosa o denervación (nervio glúteo superior) produce el signo de Trendelenburg con caída pélvica contralateral.',
+    clue: 'Músculo abductor derecho en plano intermedio sobre la cara externa del ala ilíaca.',
+  },
+  {
+    id: 'gluteo_medio_izquierdo',
+    labelIndex: 18,
+    name: 'Glúteo Medio Izquierdo',
+    latin: 'Musculus gluteus medius sinister',
+    compartment: 'musculos_gluteos',
+    colorHex: '#e879f9',
+    defaultOpacity: 0.62,
+    difficulty: 2,
+    huTypical: '35 a 65 UH (músculo esquelético)',
+    explodeOffset: [0.26, -0.06, -0.1],
+    description:
+      'Músculo abductor izquierdo en abanico que se origina en la superficie externa del ilion izquierdo y se inserta en la carilla lateral/superoposterior del trocánter mayor.',
+    ctLandmarks:
+      'Entre la cara lateral del ala ilíaca izquierda / glúteo menor (profundo) y el glúteo mayor / grasa subcutánea (superficial).',
+    clinicalPearl:
+      'Conocido como el "manguito rotador de la cadera", junto al glúteo menor suele afectarse en la tendinopatía del trocánter mayor.',
+    clue: 'Músculo glúteo intermedio izquierdo aplicado lateralmente al ilion y profundo al glúteo mayor.',
+  },
+  {
+    id: 'gluteo_menor_derecho',
+    labelIndex: 19,
+    name: 'Glúteo Menor Derecho',
+    latin: 'Musculus gluteus minimus dexter',
+    compartment: 'musculos_gluteos',
+    colorHex: '#a855f7',
+    defaultOpacity: 0.88,
+    difficulty: 3,
+    huTypical: '35 a 65 UH (músculo esquelético)',
+    explodeOffset: [-0.24, -0.1, -0.02],
+    description:
+      'Músculo más profundo del grupo glúteo derecho, en contacto directo con la tabla externa del ala ilíaca derecha y la cápsula articular coxofemoral.',
+    ctLandmarks:
+      'Adosado directamente a la cortical ósea lateral del ilion derecho, completamente cubierto por el glúteo medio derecho.',
+    clinicalPearl:
+      'Su plano fascial con el glúteo medio aloja el paquete neurovascular glúteo superior; inserta en la carilla anterior del trocánter mayor.',
+    clue: 'Músculo glúteo más profundo del lado derecho, adherido al ala ilíaca bajo el glúteo medio.',
+  },
+  {
+    id: 'gluteo_menor_izquierdo',
+    labelIndex: 20,
+    name: 'Glúteo Menor Izquierdo',
+    latin: 'Musculus gluteus minimus sinister',
+    compartment: 'musculos_gluteos',
+    colorHex: '#c084fc',
+    defaultOpacity: 0.88,
+    difficulty: 3,
+    huTypical: '35 a 65 UH (músculo esquelético)',
+    explodeOffset: [0.24, -0.1, -0.02],
+    description:
+      'Músculo glúteo más profundo izquierdo, abductor y rotador interno de la cadera izquierda situado inmediatamente sobre la cara externa del ilion izquierdo.',
+    ctLandmarks:
+      'Separado del hueso ilíaco izquierdo solo por su inserción perióstica y cubierto lateralmente por el glúteo medio izquierdo.',
+    clinicalPearl:
+      'Las calcificaciones entesopáticas o bursitis en su inserción en el trocánter mayor son causa frecuente de dolor lateral de cadera.',
+    clue: 'Músculo glúteo más profundo del lado izquierdo, directamente sobre la cortical ilíaca.',
+  },
+];
+
 export const REGIONS = Object.freeze({
   abdomen: Object.freeze({
     id: 'abdomen',
@@ -785,6 +1216,24 @@ export const REGIONS = Object.freeze({
     compartments: BRAIN_COMPARTMENTS,
     windows: BRAIN_WINDOWS,
     organs: BRAIN_ORGANS,
+  }),
+  msk: Object.freeze({
+    id: 'msk',
+    label: 'MSK',
+    brandTitle: 'AbdoTAC 3D · MSK',
+    brandSubtitle: 'Correlación PACS 2D + Anatomía 3D musculoesquelética',
+    viewerTitle: 'Visor TAC 2D',
+    intensityLabel: 'HU',
+    detailIntensityPrefix: 'UH',
+    attributionPrefix: 'TAC MSK real: TotalSegmentator',
+    emptyTitle: 'Explora pelvis, columna y músculos',
+    emptyDesc:
+      'Haz clic en las vértebras lumbares (L1–L5), sacro, pelvis, fémures, iliopsoas, erectores espinales o glúteos en el TAC 2D o el modelo 3D.',
+    defaultWindow: 'bone',
+    storageKey: 'abdo_tac_3d_msk_progress_v1',
+    compartments: MSK_COMPARTMENTS,
+    windows: MSK_WINDOWS,
+    organs: MSK_ORGANS,
   }),
 });
 
