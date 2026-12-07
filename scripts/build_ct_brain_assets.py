@@ -134,7 +134,7 @@ def build_brain_case(subject_id: str, case_id: str, assets_dir: Path) -> dict:
     scale_t1 = 1000.0 / max(p995, 1e-4)
     vol_i16 = np.clip(np.rint(img_crop * scale_t1), 0, 1200).astype("<i2")
 
-    ds_z, ds_y, ds_x = 2, 2, 2
+    ds_z, ds_y, ds_x = 1, 1, 1
     ct_ds = vol_i16[::ds_z, ::ds_y, ::ds_x]
     nz, ny, nx = ct_ds.shape
     spacing_mm = [

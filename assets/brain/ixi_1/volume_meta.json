@@ -5,25 +5,25 @@
   "modality": "MRI-T1",
   "source": "IXI Dataset (CC-BY-SA-3.0)",
   "dims": [
-    76,
-    97,
-    87
+    152,
+    193,
+    174
   ],
   "spacingMm": [
-    2.0,
-    2.0,
-    2.0
+    1.0,
+    1.0,
+    1.0
   ],
   "worldBounds": {
     "min": [
-      -0.38372,
+      -0.38405,
       0.16,
-      -0.49116
+      -0.48832
     ],
     "max": [
-      0.38372,
+      0.38405,
       1.04,
-      0.49116
+      0.48832
     ]
   },
   "huRange": [
@@ -50,164 +50,164 @@
   },
   "organSlices": {
     "tercer_ventriculo": {
-      "axial": 42,
-      "coronal": 43,
-      "sagittal": 38,
+      "axial": 85,
+      "coronal": 86,
+      "sagittal": 76,
       "axialRange": [
-        35,
-        47
+        69,
+        94
       ],
-      "voxels": 214
+      "voxels": 1724
     },
     "cuarto_ventriculo": {
-      "axial": 27,
-      "coronal": 63,
-      "sagittal": 38,
+      "axial": 54,
+      "coronal": 128,
+      "sagittal": 77,
       "axialRange": [
-        15,
-        35
+        29,
+        73
       ],
-      "voxels": 196
+      "voxels": 1617
     },
     "amigdala": {
-      "axial": 33,
-      "coronal": 43,
-      "sagittal": 26,
+      "axial": 67,
+      "coronal": 87,
+      "sagittal": 54,
       "axialRange": [
-        27,
-        38
+        54,
+        77
       ],
-      "voxels": 622
+      "voxels": 5059
     },
     "globo_palido": {
-      "axial": 41,
-      "coronal": 42,
-      "sagittal": 27,
+      "axial": 83,
+      "coronal": 84,
+      "sagittal": 54,
       "axialRange": [
-        39,
-        47
+        77,
+        95
       ],
-      "voxels": 575
+      "voxels": 4447
     },
     "hipocampo": {
-      "axial": 32,
-      "coronal": 48,
-      "sagittal": 24,
+      "axial": 68,
+      "coronal": 94,
+      "sagittal": 47,
       "axialRange": [
-        27,
-        46
+        53,
+        93
       ],
-      "voxels": 1592
+      "voxels": 12642
     },
     "nucleo_caudado": {
-      "axial": 50,
-      "coronal": 35,
-      "sagittal": 31,
+      "axial": 95,
+      "coronal": 70,
+      "sagittal": 93,
       "axialRange": [
-        39,
-        55
+        77,
+        111
       ],
-      "voxels": 893
+      "voxels": 7097
     },
     "putamen": {
-      "axial": 42,
-      "coronal": 38,
-      "sagittal": 52,
+      "axial": 83,
+      "coronal": 76,
+      "sagittal": 104,
       "axialRange": [
-        36,
-        50
+        72,
+        100
       ],
-      "voxels": 1378
+      "voxels": 11044
     },
     "talamo": {
-      "axial": 45,
-      "coronal": 52,
-      "sagittal": 43,
+      "axial": 90,
+      "coronal": 103,
+      "sagittal": 88,
       "axialRange": [
-        40,
-        52
+        79,
+        106
       ],
-      "voxels": 2526
+      "voxels": 20307
     },
     "cuerpo_calloso": {
-      "axial": 52,
-      "coronal": 33,
-      "sagittal": 38,
+      "axial": 103,
+      "coronal": 81,
+      "sagittal": 75,
       "axialRange": [
-        43,
-        58
+        85,
+        117
       ],
-      "voxels": 645
+      "voxels": 5170
     },
     "ventriculo_lat_derecho": {
-      "axial": 48,
-      "coronal": 63,
-      "sagittal": 35,
+      "axial": 100,
+      "coronal": 126,
+      "sagittal": 70,
       "axialRange": [
-        30,
-        55
+        58,
+        111
       ],
-      "voxels": 846
+      "voxels": 6659
     },
     "ventriculo_lat_izquierdo": {
-      "axial": 52,
-      "coronal": 37,
-      "sagittal": 42,
+      "axial": 104,
+      "coronal": 75,
+      "sagittal": 84,
       "axialRange": [
-        31,
-        56
+        61,
+        112
       ],
-      "voxels": 1354
+      "voxels": 10757
     },
     "tronco_encefalico": {
-      "axial": 28,
-      "coronal": 54,
-      "sagittal": 40,
+      "axial": 56,
+      "coronal": 108,
+      "sagittal": 72,
       "axialRange": [
-        8,
-        42
+        13,
+        85
       ],
-      "voxels": 3410
+      "voxels": 27212
     },
     "cerebelo_derecho": {
-      "axial": 27,
-      "coronal": 70,
-      "sagittal": 31,
+      "axial": 53,
+      "coronal": 140,
+      "sagittal": 61,
       "axialRange": [
-        11,
-        43
+        22,
+        87
       ],
-      "voxels": 11124
+      "voxels": 88850
     },
     "cerebelo_izquierdo": {
-      "axial": 26,
-      "coronal": 69,
-      "sagittal": 45,
+      "axial": 52,
+      "coronal": 138,
+      "sagittal": 90,
       "axialRange": [
-        12,
-        43
+        22,
+        86
       ],
-      "voxels": 10770
+      "voxels": 86347
     },
     "hemisferio_derecho": {
-      "axial": 54,
-      "coronal": 65,
-      "sagittal": 28,
-      "axialRange": [
-        19,
-        82
-      ],
-      "voxels": 79575
-    },
-    "hemisferio_izquierdo": {
-      "axial": 56,
-      "coronal": 61,
+      "axial": 108,
+      "coronal": 80,
       "sagittal": 56,
       "axialRange": [
-        18,
-        82
+        37,
+        165
       ],
-      "voxels": 80288
+      "voxels": 636175
+    },
+    "hemisferio_izquierdo": {
+      "axial": 113,
+      "coronal": 92,
+      "sagittal": 111,
+      "axialRange": [
+        35,
+        164
+      ],
+      "voxels": 643127
     }
   }
 }

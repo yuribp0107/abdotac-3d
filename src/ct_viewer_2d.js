@@ -86,10 +86,29 @@ export async function createCTViewer2D(
   }
   setOrgansCatalog(organsList);
 
-  // Offscreen clean slice canvas (no edge letters) for 3D slice plane texture & crisp upscaling
+  // Offscreen clean slice canvas (used for 3D slice plane texture)
   const sliceCanvas = document.createElement('canvas');
   const sliceCtx = sliceCanvas.getContext('2d');
   let sliceImageData = null;
+
+  // Reusable high-res display canvas & separable Catmull-Rom buffers for #ctCanvas
+  const displayCanvas = document.createElement('canvas');
+  const displayCtx = displayCanvas.getContext('2d');
+  let displayImageData = null;
+  let grayBuffer = new Uint8Array(0);
+  let enhancedGray = new Uint8Array(0);
+  let labelSlice = new Uint8Array(0);
+  let horizBuf = new Float32Array(0);
+  let colMapCapacity = 0;
+  let colU0 = new Int32Array(0);
+  let colU1 = new Int32Array(0);
+  let colU2 = new Int32Array(0);
+  let colU3 = new Int32Array(0);
+  let colW0 = new Float32Array(0);
+  let colW1 = new Float32Array(0);
+  let colW2 = new Float32Array(0);
+  let colW3 = new Float32Array(0);
+  let colUNear = new Int32Array(0);
 
   // Viewer state
   let currentPlane = 'axial';
@@ -101,6 +120,7 @@ export async function createCTViewer2D(
   let ww = 400;
   let wl = 40;
   let overlayMode = 'contour';
+  let sharpenEnabled = true;
   let zoom = 1.0;
   let panU = 0;
   let panV = 0;
@@ -181,39 +201,82 @@ export async function createCTViewer2D(
     return (z * ny + y) * nx + x;
   }
 
+  function resolveLabelOverlayStyle(lbl) {
+    if (lbl <= 0 || lbl >= maxLabel) return null;
+    const organId = organIdByLabel[lbl];
+    const baseRgb = organRgbByLabel[lbl];
+    if (!organId || !baseRgb) return null;
+
+    const { hoveredId, selectedId, correctSet, wrongId, hintId } = highlightState;
+    const isWrong = wrongId === organId;
+    const isCorrect = correctSet.has(organId);
+    const isSelected = selectedId === organId;
+    const isHovered = hoveredId === organId;
+    const isHint = hintId === organId;
+    const highlighted = isWrong || isCorrect || isSelected || isHovered || isHint;
+
+    let cr = baseRgb[0];
+    let cg = baseRgb[1];
+    let cb = baseRgb[2];
+    if (isWrong) {
+      cr = 248;
+      cg = 80;
+      cb = 80;
+    } else if (isCorrect) {
+      cr = 52;
+      cg = 211;
+      cb = 153;
+    } else if (isHint) {
+      cr = 251;
+      cg = 191;
+      cb = 36;
+    } else if (isSelected) {
+      cr = Math.min(255, Math.round(cr * 0.75 + 75));
+      cg = Math.min(255, Math.round(cg * 0.75 + 75));
+      cb = Math.min(255, Math.round(cb * 0.75 + 75));
+    } else if (isHovered) {
+      cr = Math.min(255, Math.round(cr * 0.8 + 56));
+      cg = Math.min(255, Math.round(cg * 0.8 + 56));
+      cb = Math.min(255, Math.round(cb * 0.8 + 56));
+    }
+
+    let fillAlpha = 0;
+    let edgeAlpha = 0;
+    if (overlayMode === 'fill') {
+      fillAlpha = highlighted ? 0.44 : 0.25;
+      edgeAlpha = highlighted ? 0.96 : 0.88;
+    } else if (overlayMode === 'contour') {
+      fillAlpha = highlighted ? 0.16 : 0;
+      edgeAlpha = highlighted ? 0.96 : 0.78;
+    } else if (isWrong || isCorrect || isHint) {
+      fillAlpha = 0.2;
+      edgeAlpha = 0.92;
+    }
+
+    return { cr, cg, cb, highlighted, fillAlpha, edgeAlpha };
+  }
+
   // Last rendered slice rect in #ctCanvas pixel coords for accurate hit-testing
   const drawRect = { x: 0, y: 0, w: 0, h: 0 };
   const srcRect = { x: 0, y: 0, w: 0, h: 0 };
 
-  function renderOffscreenSlice() {
+  function prepareSliceData() {
     const spec = getPlaneSpec(currentPlane);
     const { sliceW, sliceH } = spec;
     const sliceIdx = sliceIndices[currentPlane];
+    const totalPixels = sliceW * sliceH;
 
-    if (sliceCanvas.width !== sliceW || sliceCanvas.height !== sliceH) {
-      sliceCanvas.width = sliceW;
-      sliceCanvas.height = sliceH;
-      sliceImageData = sliceCtx.createImageData(sliceW, sliceH);
+    if (grayBuffer.length !== totalPixels) {
+      grayBuffer = new Uint8Array(totalPixels);
+      enhancedGray = new Uint8Array(totalPixels);
+      labelSlice = new Uint8Array(totalPixels);
     }
 
-    const pixels = sliceImageData.data;
     const strideZ = ny * nx;
     const strideY = nx;
 
-    const getLabelUV = (u, v) => {
-      if (u < 0 || u >= sliceW || v < 0 || v >= sliceH) return 0;
-      if (currentPlane === 'coronal') {
-        return labelData[(nz - 1 - v) * strideZ + sliceIdx * strideY + u];
-      }
-      if (currentPlane === 'sagittal') {
-        return labelData[(nz - 1 - v) * strideZ + u * strideY + sliceIdx];
-      }
-      return labelData[sliceIdx * strideZ + v * strideY + u];
-    };
-
-    const { hoveredId, selectedId, correctSet, wrongId, hintId } = highlightState;
-
     for (let v = 0; v < sliceH; v++) {
+      const rowOffset = v * sliceW;
       for (let u = 0; u < sliceW; u++) {
         let volIdx;
         if (currentPlane === 'coronal') {
@@ -223,82 +286,130 @@ export async function createCTViewer2D(
         } else {
           volIdx = sliceIdx * strideZ + v * strideY + u;
         }
+        const i = rowOffset + u;
+        grayBuffer[i] = huToGray(ctData[volIdx]);
+        labelSlice[i] = labelData[volIdx];
+      }
+    }
 
-        const gray = huToGray(ctData[volIdx]);
+    if (sharpenEnabled && sliceW >= 3 && sliceH >= 3) {
+      const amount = 0.42;
+      for (let v = 0; v < sliceH; v++) {
+        const vUp = v > 0 ? v - 1 : 0;
+        const vDn = v < sliceH - 1 ? v + 1 : sliceH - 1;
+        const rowUp = vUp * sliceW;
+        const rowMid = v * sliceW;
+        const rowDn = vDn * sliceW;
+
+        if (v > 0 && v < sliceH - 1) {
+          // Fast unrolled bounds-free interior columns
+          for (let u = 1; u < sliceW - 1; u++) {
+            const center = grayBuffer[rowMid + u];
+            const sum9 =
+              grayBuffer[rowUp + u - 1] +
+              grayBuffer[rowUp + u] +
+              grayBuffer[rowUp + u + 1] +
+              grayBuffer[rowMid + u - 1] +
+              center +
+              grayBuffer[rowMid + u + 1] +
+              grayBuffer[rowDn + u - 1] +
+              grayBuffer[rowDn + u] +
+              grayBuffer[rowDn + u + 1];
+            const sharpened = Math.round(center + amount * (center - sum9 / 9));
+            enhancedGray[rowMid + u] = sharpened < 0 ? 0 : sharpened > 255 ? 255 : sharpened;
+          }
+          // Left and right edge columns
+          for (const u of [0, sliceW - 1]) {
+            const uL = u > 0 ? u - 1 : 0;
+            const uR = u < sliceW - 1 ? u + 1 : sliceW - 1;
+            const center = grayBuffer[rowMid + u];
+            const sum9 =
+              grayBuffer[rowUp + uL] +
+              grayBuffer[rowUp + u] +
+              grayBuffer[rowUp + uR] +
+              grayBuffer[rowMid + uL] +
+              center +
+              grayBuffer[rowMid + uR] +
+              grayBuffer[rowDn + uL] +
+              grayBuffer[rowDn + u] +
+              grayBuffer[rowDn + uR];
+            const sharpened = Math.round(center + amount * (center - sum9 / 9));
+            enhancedGray[rowMid + u] = sharpened < 0 ? 0 : sharpened > 255 ? 255 : sharpened;
+          }
+        } else {
+          for (let u = 0; u < sliceW; u++) {
+            const uL = u > 0 ? u - 1 : 0;
+            const uR = u < sliceW - 1 ? u + 1 : sliceW - 1;
+            const center = grayBuffer[rowMid + u];
+            const sum9 =
+              grayBuffer[rowUp + uL] +
+              grayBuffer[rowUp + u] +
+              grayBuffer[rowUp + uR] +
+              grayBuffer[rowMid + uL] +
+              center +
+              grayBuffer[rowMid + uR] +
+              grayBuffer[rowDn + uL] +
+              grayBuffer[rowDn + u] +
+              grayBuffer[rowDn + uR];
+            const sharpened = Math.round(center + amount * (center - sum9 / 9));
+            enhancedGray[rowMid + u] = sharpened < 0 ? 0 : sharpened > 255 ? 255 : sharpened;
+          }
+        }
+      }
+    } else {
+      enhancedGray.set(grayBuffer);
+    }
+
+    return { sliceW, sliceH };
+  }
+
+  function renderOffscreenSlice() {
+    const { sliceW, sliceH } = prepareSliceData();
+
+    if (sliceCanvas.width !== sliceW || sliceCanvas.height !== sliceH) {
+      sliceCanvas.width = sliceW;
+      sliceCanvas.height = sliceH;
+      sliceImageData = sliceCtx.createImageData(sliceW, sliceH);
+    }
+
+    const pixels = sliceImageData.data;
+    const styleByLabel = new Array(maxLabel).fill(null);
+    for (let lbl = 1; lbl < maxLabel; lbl++) {
+      styleByLabel[lbl] = resolveLabelOverlayStyle(lbl);
+    }
+
+    const getLabelUV = (u, v) => {
+      if (u < 0 || u >= sliceW || v < 0 || v >= sliceH) return 0;
+      return labelSlice[v * sliceW + u];
+    };
+
+    for (let v = 0; v < sliceH; v++) {
+      const rowOffset = v * sliceW;
+      for (let u = 0; u < sliceW; u++) {
+        const idx = rowOffset + u;
+        const gray = enhancedGray[idx];
         let r = gray;
         let g = gray;
         let b = gray;
 
-        const lbl = labelData[volIdx];
-        if (lbl > 0 && lbl < maxLabel) {
-          const organId = organIdByLabel[lbl];
-          const baseRgb = organRgbByLabel[lbl];
-          if (organId && baseRgb) {
-            const isWrong = wrongId === organId;
-            const isCorrect = correctSet.has(organId);
-            const isSelected = selectedId === organId;
-            const isHovered = hoveredId === organId;
-            const isHint = hintId === organId;
-
-            let cr = baseRgb[0];
-            let cg = baseRgb[1];
-            let cb = baseRgb[2];
-            if (isWrong) {
-              cr = 248;
-              cg = 80;
-              cb = 80;
-            } else if (isCorrect) {
-              cr = 52;
-              cg = 211;
-              cb = 153;
-            } else if (isHint) {
-              cr = 251;
-              cg = 191;
-              cb = 36;
-            } else if (isSelected) {
-              cr = Math.min(255, Math.round(cr * 0.75 + 75));
-              cg = Math.min(255, Math.round(cg * 0.75 + 75));
-              cb = Math.min(255, Math.round(cb * 0.75 + 75));
-            } else if (isHovered) {
-              cr = Math.min(255, Math.round(cr * 0.8 + 56));
-              cg = Math.min(255, Math.round(cg * 0.8 + 56));
-              cb = Math.min(255, Math.round(cb * 0.8 + 56));
-            }
-
-            const isEdge =
-              getLabelUV(u - 1, v) !== lbl ||
-              getLabelUV(u + 1, v) !== lbl ||
-              getLabelUV(u, v - 1) !== lbl ||
-              getLabelUV(u, v + 1) !== lbl;
-
-            let alpha = 0;
-            if (overlayMode === 'fill') {
-              const highlighted = isWrong || isCorrect || isSelected || isHovered || isHint;
-              alpha = isEdge ? 0.92 : highlighted ? 0.48 : 0.28;
-            } else if (overlayMode === 'contour') {
-              const highlighted = isWrong || isCorrect || isSelected || isHovered || isHint;
-              if (isEdge) {
-                alpha = highlighted ? 0.96 : 0.8;
-              } else if (highlighted) {
-                alpha = 0.18;
-              }
-            } else {
-              // 'off': keep pure CT grayscale without spoiling quiz target; show only explicit quiz feedback/hint
-              if (isWrong || isCorrect || isHint) {
-                alpha = isEdge ? 0.92 : 0.22;
-              }
-            }
-
-            if (alpha > 0) {
-              const inv = 1 - alpha;
-              r = Math.round(gray * inv + cr * alpha);
-              g = Math.round(gray * inv + cg * alpha);
-              b = Math.round(gray * inv + cb * alpha);
-            }
+        const lbl = labelSlice[idx];
+        const st = lbl > 0 && lbl < maxLabel ? styleByLabel[lbl] : null;
+        if (st && (st.fillAlpha > 0 || st.edgeAlpha > 0)) {
+          const isEdge =
+            getLabelUV(u - 1, v) !== lbl ||
+            getLabelUV(u + 1, v) !== lbl ||
+            getLabelUV(u, v - 1) !== lbl ||
+            getLabelUV(u, v + 1) !== lbl;
+          const alpha = isEdge ? st.edgeAlpha : st.fillAlpha;
+          if (alpha > 0) {
+            const inv = 1 - alpha;
+            r = Math.round(gray * inv + st.cr * alpha);
+            g = Math.round(gray * inv + st.cg * alpha);
+            b = Math.round(gray * inv + st.cb * alpha);
           }
         }
 
-        const p = (v * sliceW + u) * 4;
+        const p = idx * 4;
         pixels[p] = r;
         pixels[p + 1] = g;
         pixels[p + 2] = b;
@@ -307,6 +418,220 @@ export async function createCTViewer2D(
     }
 
     sliceCtx.putImageData(sliceImageData, 0, 0);
+  }
+
+  function renderDisplayBicubicSlice(sliceW, sliceH, dispW, dispH, styleByLabel) {
+    if (displayCanvas.width !== dispW || displayCanvas.height !== dispH) {
+      displayCanvas.width = dispW;
+      displayCanvas.height = dispH;
+      displayImageData = displayCtx.createImageData(dispW, dispH);
+    }
+
+    if (colMapCapacity < dispW) {
+      colMapCapacity = dispW;
+      colU0 = new Int32Array(dispW);
+      colU1 = new Int32Array(dispW);
+      colU2 = new Int32Array(dispW);
+      colU3 = new Int32Array(dispW);
+      colW0 = new Float32Array(dispW);
+      colW1 = new Float32Array(dispW);
+      colW2 = new Float32Array(dispW);
+      colW3 = new Float32Array(dispW);
+      colUNear = new Int32Array(dispW);
+    }
+
+    const maxU = Math.max(0, sliceW - 1);
+    const maxV = Math.max(0, sliceH - 1);
+    const xStep = srcRect.w / dispW;
+    const xStart = srcRect.x + 0.5 * xStep;
+
+    for (let dx = 0; dx < dispW; dx++) {
+      const su = xStart + dx * xStep;
+      const sxCoord = su - 0.5;
+      const baseU = Math.floor(sxCoord);
+      const t = sxCoord - baseU;
+      const t2 = t * t;
+      const t3 = t2 * t;
+
+      colU0[dx] = Math.min(Math.max(baseU - 1, 0), maxU);
+      colU1[dx] = Math.min(Math.max(baseU, 0), maxU);
+      colU2[dx] = Math.min(Math.max(baseU + 1, 0), maxU);
+      colU3[dx] = Math.min(Math.max(baseU + 2, 0), maxU);
+
+      colW0[dx] = -0.5 * t + t2 - 0.5 * t3;
+      colW1[dx] = 1 - 2.5 * t2 + 1.5 * t3;
+      colW2[dx] = 0.5 * t + 2 * t2 - 1.5 * t3;
+      colW3[dx] = -0.5 * t2 + 0.5 * t3;
+
+      const uNear = Math.floor(su);
+      colUNear[dx] = uNear < 0 ? 0 : uNear > maxU ? maxU : uNear;
+    }
+
+    const yStep = srcRect.h / dispH;
+    const yStart = srcRect.y + 0.5 * yStep;
+    const vMin = Math.max(0, Math.floor(yStart - 0.5) - 1);
+    const vMax = Math.min(maxV, Math.floor(yStart + (dispH - 1) * yStep - 0.5) + 2);
+    const horizRows = vMax - vMin + 1;
+    const neededHoriz = horizRows * dispW;
+    if (horizBuf.length < neededHoriz) {
+      horizBuf = new Float32Array(neededHoriz);
+    }
+
+    for (let v = vMin; v <= vMax; v++) {
+      const srcRow = v * sliceW;
+      const dstRow = (v - vMin) * dispW;
+      for (let dx = 0; dx < dispW; dx++) {
+        horizBuf[dstRow + dx] =
+          enhancedGray[srcRow + colU0[dx]] * colW0[dx] +
+          enhancedGray[srcRow + colU1[dx]] * colW1[dx] +
+          enhancedGray[srcRow + colU2[dx]] * colW2[dx] +
+          enhancedGray[srcRow + colU3[dx]] * colW3[dx];
+      }
+    }
+
+    const out = displayImageData.data;
+    for (let dy = 0; dy < dispH; dy++) {
+      const sv = yStart + dy * yStep;
+      const syCoord = sv - 0.5;
+      const baseV = Math.floor(syCoord);
+      const t = syCoord - baseV;
+      const t2 = t * t;
+      const t3 = t2 * t;
+
+      const v0 = (Math.min(Math.max(baseV - 1, 0), maxV) - vMin) * dispW;
+      const v1 = (Math.min(Math.max(baseV, 0), maxV) - vMin) * dispW;
+      const v2 = (Math.min(Math.max(baseV + 1, 0), maxV) - vMin) * dispW;
+      const v3 = (Math.min(Math.max(baseV + 2, 0), maxV) - vMin) * dispW;
+
+      const wy0 = -0.5 * t + t2 - 0.5 * t3;
+      const wy1 = 1 - 2.5 * t2 + 1.5 * t3;
+      const wy2 = 0.5 * t + 2 * t2 - 1.5 * t3;
+      const wy3 = -0.5 * t2 + 0.5 * t3;
+
+      const rawVNear = Math.floor(sv);
+      const vNear = rawVNear < 0 ? 0 : rawVNear > maxV ? maxV : rawVNear;
+      const lblRowOffset = vNear * sliceW;
+      const pixRowOffset = dy * dispW * 4;
+
+      for (let dx = 0; dx < dispW; dx++) {
+        const gVal =
+          horizBuf[v0 + dx] * wy0 +
+          horizBuf[v1 + dx] * wy1 +
+          horizBuf[v2 + dx] * wy2 +
+          horizBuf[v3 + dx] * wy3;
+        const gray = gVal <= 0 ? 0 : gVal >= 255 ? 255 : Math.round(gVal);
+        let r = gray;
+        let g = gray;
+        let b = gray;
+
+        const lbl = labelSlice[lblRowOffset + colUNear[dx]];
+        const st = lbl > 0 && lbl < maxLabel ? styleByLabel[lbl] : null;
+        if (st && st.fillAlpha > 0) {
+          const a = st.fillAlpha;
+          const inv = 1 - a;
+          r = Math.round(gray * inv + st.cr * a);
+          g = Math.round(gray * inv + st.cg * a);
+          b = Math.round(gray * inv + st.cb * a);
+        }
+
+        const p = pixRowOffset + dx * 4;
+        out[p] = r;
+        out[p + 1] = g;
+        out[p + 2] = b;
+        out[p + 3] = 255;
+      }
+    }
+
+    displayCtx.putImageData(displayImageData, 0, 0);
+  }
+
+  function drawVectorContours(ctx, sliceW, sliceH, dpr, styleByLabel) {
+    if (drawRect.w <= 0 || drawRect.h <= 0 || srcRect.w <= 0 || srcRect.h <= 0) return;
+
+    const uStart = Math.max(0, Math.floor(srcRect.x) - 1);
+    const uEnd = Math.min(sliceW - 1, Math.ceil(srcRect.x + srcRect.w));
+    const vStart = Math.max(0, Math.floor(srcRect.y) - 1);
+    const vEnd = Math.min(sliceH - 1, Math.ceil(srcRect.y + srcRect.h));
+
+    const scaleX = drawRect.w / srcRect.w;
+    const scaleY = drawRect.h / srcRect.h;
+    const ox = drawRect.x - srcRect.x * scaleX;
+    const oy = drawRect.y - srcRect.y * scaleY;
+
+    const getLabelUV = (u, v) => {
+      if (u < 0 || u >= sliceW || v < 0 || v >= sliceH) return 0;
+      return labelSlice[v * sliceW + u];
+    };
+
+    const normalBuckets = new Map();
+    const highlightBuckets = new Map();
+
+    const addSeg = (buckets, lbl, x1, y1, x2, y2) => {
+      let arr = buckets.get(lbl);
+      if (!arr) {
+        arr = [];
+        buckets.set(lbl, arr);
+      }
+      arr.push(x1, y1, x2, y2);
+    };
+
+    for (let v = vStart; v <= vEnd; v++) {
+      const yTop = oy + v * scaleY;
+      const yBot = oy + (v + 1) * scaleY;
+      const rowOffset = v * sliceW;
+
+      for (let u = uStart; u <= uEnd; u++) {
+        const lbl = labelSlice[rowOffset + u];
+        if (lbl <= 0 || lbl >= maxLabel) continue;
+        const st = styleByLabel[lbl];
+        if (!st || st.edgeAlpha <= 0) continue;
+
+        const targetBuckets = st.highlighted ? highlightBuckets : normalBuckets;
+        const xLeft = ox + u * scaleX;
+        const xRight = ox + (u + 1) * scaleX;
+
+        if (getLabelUV(u - 1, v) !== lbl) {
+          addSeg(targetBuckets, lbl, xLeft, yTop, xLeft, yBot);
+        }
+        if (getLabelUV(u + 1, v) !== lbl) {
+          addSeg(targetBuckets, lbl, xRight, yTop, xRight, yBot);
+        }
+        if (getLabelUV(u, v - 1) !== lbl) {
+          addSeg(targetBuckets, lbl, xLeft, yTop, xRight, yTop);
+        }
+        if (getLabelUV(u, v + 1) !== lbl) {
+          addSeg(targetBuckets, lbl, xLeft, yBot, xRight, yBot);
+        }
+      }
+    }
+
+    if (normalBuckets.size === 0 && highlightBuckets.size === 0) return;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(drawRect.x, drawRect.y, drawRect.w, drawRect.h);
+    ctx.clip();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const strokeBuckets = (buckets) => {
+      for (const [lbl, segs] of buckets.entries()) {
+        const st = styleByLabel[lbl];
+        if (!st) continue;
+        ctx.strokeStyle = `rgba(${st.cr}, ${st.cg}, ${st.cb}, ${st.edgeAlpha})`;
+        ctx.lineWidth = (st.highlighted ? 1.85 : 1.15) * dpr;
+        ctx.beginPath();
+        for (let i = 0; i < segs.length; i += 4) {
+          ctx.moveTo(segs[i], segs[i + 1]);
+          ctx.lineTo(segs[i + 2], segs[i + 3]);
+        }
+        ctx.stroke();
+      }
+    };
+
+    strokeBuckets(normalBuckets);
+    strokeBuckets(highlightBuckets);
+    ctx.restore();
   }
 
   function render() {
@@ -372,19 +697,31 @@ export async function createCTViewer2D(
     drawRect.w = Math.round(drawW);
     drawRect.h = Math.round(drawH);
 
+    const styleByLabel = new Array(maxLabel).fill(null);
+    for (let lbl = 1; lbl < maxLabel; lbl++) {
+      styleByLabel[lbl] = resolveLabelOverlayStyle(lbl);
+    }
+
+    const dispScale = dpr > 1.25 ? dpr / 1.25 : 1;
+    const dispW = Math.max(1, Math.round(drawRect.w / dispScale));
+    const dispH = Math.max(1, Math.round(drawRect.h / dispScale));
+    renderDisplayBicubicSlice(spec.sliceW, spec.sliceH, dispW, dispH, styleByLabel);
+
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
-      sliceCanvas,
-      srcRect.x,
-      srcRect.y,
-      srcRect.w,
-      srcRect.h,
+      displayCanvas,
+      0,
+      0,
+      dispW,
+      dispH,
       drawRect.x,
       drawRect.y,
       drawRect.w,
       drawRect.h
     );
+
+    drawVectorContours(ctx, spec.sliceW, spec.sliceH, dpr, styleByLabel);
 
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
     ctx.lineWidth = Math.max(1, dpr);
@@ -430,6 +767,7 @@ export async function createCTViewer2D(
       ww,
       wl,
       overlayMode,
+      sharpenEnabled,
       zoom,
       dims: { nx, ny, nz },
     };
@@ -480,6 +818,16 @@ export async function createCTViewer2D(
       render();
     }
     return overlayMode;
+  }
+
+  function setSharpen(enabled) {
+    sharpenEnabled = Boolean(enabled);
+    render();
+    return sharpenEnabled;
+  }
+
+  function getSharpen() {
+    return sharpenEnabled;
   }
 
   function setHighlight({
@@ -693,6 +1041,8 @@ export async function createCTViewer2D(
     stepSlice,
     setWindow,
     setOverlayMode,
+    setSharpen,
+    getSharpen,
     setHighlight,
     jumpToOrgan,
     sampleAtClientPos,

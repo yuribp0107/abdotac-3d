@@ -515,13 +515,44 @@ def build_case(case_id: str, assets_dir: Path) -> dict:
         org_crop = org_crop[:, ::-1, :, :]
         card_crop = card_crop[:, ::-1, :, :]
 
+    # Recorte XY ajustado al contorno corporal + órganos para eliminar aire periférico del gantry
+    fg_body = ct_crop > -450
+    for spec in ORGAN_SPECS:
+        fg_body |= raw_mask(spec["id"])
+    fg_xy = fg_body.any(axis=0)
+    ys_fg, xs_fg = np.where(fg_xy)
+    if ys_fg.size > 0 and xs_fg.size > 0:
+        y_lo = max(0, int(ys_fg.min()) - 12)
+        y_hi = min(ct_crop.shape[1], int(ys_fg.max()) + 13)
+        x_lo = max(0, int(xs_fg.min()) - 12)
+        x_hi = min(ct_crop.shape[2], int(xs_fg.max()) + 13)
+        ct_crop = ct_crop[:, y_lo:y_hi, x_lo:x_hi]
+        org_crop = org_crop[:, :, y_lo:y_hi, x_lo:x_hi]
+        card_crop = card_crop[:, :, y_lo:y_hi, x_lo:x_hi]
+
     sx_raw, sy_raw, sz_raw = raw_spacing
     nz_c, ny_c, nx_c = ct_crop.shape
-    ds_x = choose_stride(nx_c, sx_raw, max_dim=168, target_mm=3.0)
-    ds_y = choose_stride(ny_c, sy_raw, max_dim=140, target_mm=3.0)
+    ds_x = choose_stride(nx_c, sx_raw, max_dim=320, target_mm=1.5)
+    ds_y = choose_stride(ny_c, sy_raw, max_dim=280, target_mm=1.5)
     ds_z = choose_stride(nz_c, sz_raw, max_dim=176, target_mm=3.0)
 
-    ct_ds = np.clip(ct_crop[::ds_z, ::ds_y, ::ds_x], -2048, 4096).astype("<i2")
+    mesh_base_x = choose_stride(nx_c, sx_raw, max_dim=168, target_mm=3.0)
+    mesh_base_y = choose_stride(ny_c, sy_raw, max_dim=140, target_mm=3.0)
+    mesh_base_z = choose_stride(nz_c, sz_raw, max_dim=176, target_mm=3.0)
+
+    ct_xy = ct_crop[:, ::ds_y, ::ds_x]
+    if ds_z > 1:
+        slabs = [
+            ct_xy[z0 : min(z0 + ds_z, ct_xy.shape[0])].mean(axis=0)
+            for z0 in range(0, ct_xy.shape[0], ds_z)
+        ]
+        ct_ds = np.clip(np.rint(np.stack(slabs, axis=0)), -2048, 4096).astype("<i2")
+    else:
+        ct_ds = np.clip(ct_xy, -2048, 4096).astype("<i2")
+
+    ct_ds = (np.rint(ct_ds / 2.0) * 2).astype("<i2")
+    ct_ds[ct_ds <= -960] = -1000
+
     nz, ny, nx = ct_ds.shape
     spacing_mm = [
         round(sx_raw * ds_x, 3),
@@ -591,12 +622,12 @@ def build_case(case_id: str, assets_dir: Path) -> dict:
     }
 
     def mesh_strides_for_step(step: int) -> tuple[int, int, int]:
-        if ds_x == 2 and ds_y == 2 and ds_z == 2:
+        if mesh_base_x == 2 and mesh_base_y == 2 and mesh_base_z == 2:
             return (step, step, step)
         return (
-            max(1, int(round(ds_z * step / 2.0))),
-            max(1, int(round(ds_y * step / 2.0))),
-            max(1, int(round(ds_x * step / 2.0))),
+            max(1, int(round(mesh_base_z * step / 2.0))),
+            max(1, int(round(mesh_base_y * step / 2.0))),
+            max(1, int(round(mesh_base_x * step / 2.0))),
         )
 
     glb_path = assets_dir / "organs_abdomen.glb"

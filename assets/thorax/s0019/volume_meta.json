@@ -3,30 +3,30 @@
   "region": "thorax",
   "source": "TotalSegmentator (CC-BY-4.0)",
   "dims": [
-    111,
-    111,
+    221,
+    219,
     79
   ],
   "spacingMm": [
-    3.0,
-    3.0,
+    1.5,
+    1.5,
     3.0
   ],
   "worldBounds": {
     "min": [
       -0.74038,
       0.1,
-      -0.74038
+      -0.73365
     ],
     "max": [
       0.74038,
       1.15,
-      0.74038
+      0.73365
     ]
   },
   "huRange": [
-    -1450,
-    3299
+    -1000,
+    3360
   ],
   "labelToId": {
     "6": "traquea",
@@ -47,154 +47,154 @@
   },
   "organSlices": {
     "traquea": {
-      "axial": 47,
-      "coronal": 66,
-      "sagittal": 54,
+      "axial": 72,
+      "coronal": 131,
+      "sagittal": 110,
       "axialRange": [
         45,
         75
       ],
-      "voxels": 994
+      "voxels": 3960
     },
     "esofago": {
       "axial": 18,
-      "coronal": 73,
-      "sagittal": 55,
+      "coronal": 144,
+      "sagittal": 110,
       "axialRange": [
         14,
         76
       ],
-      "voxels": 1547
+      "voxels": 6209
     },
     "vena_cava_inf_toracica": {
       "axial": 24,
-      "coronal": 62,
-      "sagittal": 49,
+      "coronal": 121,
+      "sagittal": 99,
       "axialRange": [
         0,
         30
       ],
-      "voxels": 804
+      "voxels": 3265
     },
     "arteria_pulmonar": {
       "axial": 46,
-      "coronal": 61,
-      "sagittal": 66,
+      "coronal": 120,
+      "sagittal": 132,
       "axialRange": [
         40,
         53
       ],
-      "voxels": 1807
+      "voxels": 7267
     },
     "aorta_toracica": {
       "axial": 56,
-      "coronal": 77,
-      "sagittal": 61,
+      "coronal": 152,
+      "sagittal": 121,
       "axialRange": [
         0,
         62
       ],
-      "voxels": 7240
+      "voxels": 28950
     },
     "miocardio": {
       "axial": 22,
-      "coronal": 50,
-      "sagittal": 85,
+      "coronal": 98,
+      "sagittal": 171,
       "axialRange": [
         16,
         40
       ],
-      "voxels": 4852
+      "voxels": 19481
     },
     "auricula_izquierda": {
       "axial": 36,
-      "coronal": 65,
-      "sagittal": 62,
+      "coronal": 127,
+      "sagittal": 124,
       "axialRange": [
         27,
         43
       ],
-      "voxels": 3341
+      "voxels": 13431
     },
     "auricula_derecha": {
       "axial": 30,
-      "coronal": 51,
-      "sagittal": 52,
+      "coronal": 101,
+      "sagittal": 104,
       "axialRange": [
         24,
         40
       ],
-      "voxels": 1875
+      "voxels": 7543
     },
     "ventriculo_izquierdo": {
       "axial": 27,
-      "coronal": 56,
-      "sagittal": 79,
+      "coronal": 110,
+      "sagittal": 157,
       "axialRange": [
         18,
         37
       ],
-      "voxels": 4343
+      "voxels": 17356
     },
     "ventriculo_derecho": {
       "axial": 25,
-      "coronal": 38,
-      "sagittal": 66,
+      "coronal": 74,
+      "sagittal": 132,
       "axialRange": [
         19,
         44
       ],
-      "voxels": 5246
+      "voxels": 20921
     },
     "pulmon_med_der": {
       "axial": 36,
-      "coronal": 33,
-      "sagittal": 41,
+      "coronal": 64,
+      "sagittal": 83,
       "axialRange": [
         23,
         41
       ],
-      "voxels": 6406
+      "voxels": 25524
     },
     "pulmon_sup_der": {
       "axial": 52,
-      "coronal": 69,
-      "sagittal": 40,
+      "coronal": 136,
+      "sagittal": 80,
       "axialRange": [
         36,
         73
       ],
-      "voxels": 20871
+      "voxels": 83442
     },
     "pulmon_inf_der": {
       "axial": 29,
-      "coronal": 86,
-      "sagittal": 41,
+      "coronal": 170,
+      "sagittal": 82,
       "axialRange": [
         8,
         60
       ],
-      "voxels": 21199
+      "voxels": 84894
     },
     "pulmon_sup_izq": {
       "axial": 55,
-      "coronal": 68,
-      "sagittal": 76,
+      "coronal": 133,
+      "sagittal": 151,
       "axialRange": [
         23,
         72
       ],
-      "voxels": 14097
+      "voxels": 56419
     },
     "pulmon_inf_izq": {
       "axial": 23,
-      "coronal": 87,
-      "sagittal": 75,
+      "coronal": 171,
+      "sagittal": 150,
       "axialRange": [
         3,
         64
       ],
-      "voxels": 16939
+      "voxels": 67683
     }
   }
 }

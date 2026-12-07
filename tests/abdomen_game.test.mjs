@@ -1090,11 +1090,35 @@ test('cases_manifest.json brain cases have valid MRI T1/label volumes, 16 struct
   }
 });
 
-test('index.html includes Brain region selector and ctPanelTitle header', async () => {
+test('index.html includes Brain region selector, ctPanelTitle header, and PACS sharpen toggle', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const html = await fs.readFile(path.resolve(testDir, '../index.html'), 'utf8');
   assert.match(html, /data-region="brain"/);
   assert.match(html, /id="ctPanelTitle"/);
+  assert.match(html, /id="btnCtSharpen"/);
+});
+
+test('Generated volume_meta.json assets have native 1.0mm brain spacing and <=1.6mm axial abdomen/thorax spacing', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const rootDir = path.resolve(testDir, '..');
+  const manifest = JSON.parse(
+    await fs.readFile(path.join(rootDir, 'assets/cases_manifest.json'), 'utf8')
+  );
+
+  for (const entry of manifest.regions.brain.cases) {
+    const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
+    assert.ok(Array.isArray(meta.spacingMm) && meta.spacingMm.length === 3);
+    for (const sp of meta.spacingMm) {
+      assert.ok(sp <= 1.05, `${entry.id} brain spacing ${sp}mm exceeds 1.05mm`);
+    }
+  }
+
+  for (const entry of [...manifest.regions.abdomen.cases, ...manifest.regions.thorax.cases]) {
+    const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
+    assert.ok(meta.spacingMm[0] <= 1.6, `${entry.id} X spacing ${meta.spacingMm[0]}mm exceeds 1.6mm`);
+    assert.ok(meta.spacingMm[1] <= 1.6, `${entry.id} Y spacing ${meta.spacingMm[1]}mm exceeds 1.6mm`);
+    assert.ok(meta.spacingMm[2] <= 3.1, `${entry.id} Z spacing ${meta.spacingMm[2]}mm exceeds 3.1mm`);
+  }
 });
 
 

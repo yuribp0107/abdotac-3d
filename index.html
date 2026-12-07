@@ -429,6 +429,19 @@
       gap: 5px 6px;
     }
 
+    .ct-overlay-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: nowrap;
+    }
+
+    .ct-mini-toggle {
+      padding: 3px 7px;
+      font-size: 10.5px;
+      border-radius: 6px;
+    }
+
     .ct-readout {
       position: absolute;
       left: 8px;
@@ -1431,10 +1444,15 @@
               <button type="button" class="seg-btn" data-window="bone" title="Ventana Hueso (1800/400)">Hueso</button>
               <button type="button" class="seg-btn" data-window="lung" title="Ventana Pulmón (1500/-600)">Pulmón</button>
             </div>
-            <div class="seg-group compact" aria-label="Segmentación 2D">
-              <button type="button" class="seg-btn" data-overlay="off" title="Sin máscara de segmentación">Sin máscara</button>
-              <button type="button" class="seg-btn active" data-overlay="contour" title="Mostrar contornos">Contorno</button>
-              <button type="button" class="seg-btn" data-overlay="fill" title="Mostrar relleno">Relleno</button>
+            <div class="ct-overlay-row">
+              <div class="seg-group compact" aria-label="Segmentación 2D">
+                <button type="button" class="seg-btn" data-overlay="off" title="Sin máscara de segmentación">Sin máscara</button>
+                <button type="button" class="seg-btn active" data-overlay="contour" title="Mostrar contornos">Contorno</button>
+                <button type="button" class="seg-btn" data-overlay="fill" title="Mostrar relleno">Relleno</button>
+              </div>
+              <button type="button" id="btnCtSharpen" class="hud-btn active ct-mini-toggle" aria-pressed="true" title="Activar o desactivar filtro de nitidez PACS">
+                Nitidez
+              </button>
             </div>
           </div>
         </div>

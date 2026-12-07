@@ -246,6 +246,7 @@ async function initApp() {
   const windowBtnGroup = document.getElementById('windowBtnGroup');
   let windowBtns = Array.from(document.querySelectorAll('[data-window]'));
   const overlayBtns = Array.from(document.querySelectorAll('[data-overlay]'));
+  const btnCtSharpen = document.getElementById('btnCtSharpen');
   const btnCtZoomOut = document.getElementById('btnCtZoomOut');
   const btnCtZoomReset = document.getElementById('btnCtZoomReset');
   const btnCtZoomIn = document.getElementById('btnCtZoomIn');
@@ -792,6 +793,11 @@ async function initApp() {
     overlayBtns.forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.overlay === activeOverlayMode);
     });
+    if (btnCtSharpen) {
+      const sharp = typeof ctViewer.getSharpen === 'function' ? ctViewer.getSharpen() : true;
+      btnCtSharpen.classList.toggle('active', sharp);
+      btnCtSharpen.setAttribute('aria-pressed', sharp ? 'true' : 'false');
+    }
 
     const ctZoom = typeof ctViewer.getZoom === 'function' ? ctViewer.getZoom() : 1;
     if (btnCtZoomReset) {
@@ -1570,6 +1576,20 @@ async function initApp() {
     });
   });
 
+  if (btnCtSharpen) {
+    btnCtSharpen.addEventListener('click', () => {
+      sound.unlock();
+      sound.playToggle();
+      const nextSharp =
+        typeof ctViewer.getSharpen === 'function' ? !ctViewer.getSharpen() : false;
+      if (typeof ctViewer.setSharpen === 'function') {
+        ctViewer.setSharpen(nextSharp);
+      }
+      syncSlicePlane();
+      syncUI();
+    });
+  }
+
   if (btnCtZoomOut) {
     btnCtZoomOut.addEventListener('click', () => {
       sound.unlock();
@@ -2063,6 +2083,8 @@ async function initApp() {
         ...sliceInfo,
         windowKey: currentWindowKey,
         overlayMode: activeOverlayMode,
+        sharpenEnabled:
+          typeof ctViewer.getSharpen === 'function' ? ctViewer.getSharpen() : true,
         volumeStats,
       };
     },
@@ -2098,6 +2120,13 @@ async function initApp() {
     },
     setOverlayMode(mode) {
       return setOverlayMode(mode);
+    },
+    setSharpen(enabled) {
+      const next =
+        typeof ctViewer.setSharpen === 'function' ? ctViewer.setSharpen(enabled) : true;
+      syncSlicePlane();
+      syncUI();
+      return next;
     },
     setZoom(z) {
       const next = typeof ctViewer.setZoom === 'function' ? ctViewer.setZoom(z) : 1;
