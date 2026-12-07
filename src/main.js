@@ -111,6 +111,8 @@ async function initApp() {
     skull: { defaultCaseId: '', cases: [] },
     upper_limb: { defaultCaseId: '', cases: [] },
     lower_limb: { defaultCaseId: '', cases: [] },
+    lumbar_mri: { defaultCaseId: '', cases: [] },
+    abdomen_mri: { defaultCaseId: '', cases: [] },
   };
   let defaultRegion = 'abdomen';
 
@@ -425,7 +427,7 @@ async function initApp() {
       if (ctOrganReadout) {
         ctOrganReadout.textContent =
           cfg.hoverPrompt ||
-          (currentRegion === 'brain' ? 'Pasa el cursor por la RM' : 'Pasa el cursor por el TAC');
+          (cfg.modality === 'mri' ? 'Pasa el cursor por la RM' : 'Pasa el cursor por el TAC');
       }
     }
     regionTabs.forEach((tab) => {
@@ -485,7 +487,7 @@ async function initApp() {
     ctHuReadout.textContent = `${intensityLbl}: —`;
     ctOrganReadout.textContent =
       cfg.hoverPrompt ||
-      (currentRegion === 'brain' ? 'Pasa el cursor por la RM' : 'Pasa el cursor por el TAC');
+      (cfg.modality === 'mri' ? 'Pasa el cursor por la RM' : 'Pasa el cursor por el TAC');
     if (refreshHighlights && hadHover) {
       syncHighlights();
     }
@@ -564,6 +566,17 @@ async function initApp() {
       if (/hiperintensa.*intermedia|folias|arbor vitae/i.test(raw)) return 'T1 ↑/Iso';
       if (/ligeramente alta/i.test(raw)) return 'T1 Iso-↑';
       return 'T1 Iso';
+    }
+    if (/^T2:/i.test(raw)) {
+      if (/muy hiperintenso|\bLCR\b/i.test(raw)) return 'T2 ↑↑ LCR';
+      if (/hiperintenso|núcleo pulposo/i.test(raw)) return 'T2 ↑ Disco';
+      if (/hipointenso|deshidratación/i.test(raw)) return 'T2 ↓';
+      return 'T2 Iso';
+    }
+    if (/^RM(\s*T1)?:/i.test(raw)) {
+      if (/hiperintenso|realce|grasa|médula/i.test(raw)) return 'RM T1 ↑';
+      if (/hipointenso|líquido|bilis|luz|vacío/i.test(raw)) return 'RM T1 ↓';
+      return 'RM T1 Iso';
     }
     const compact = raw
       .split('(')[0]
@@ -1290,6 +1303,7 @@ async function initApp() {
           ww,
           wl,
           overlayMode: targetOverlayMode,
+          plane: isRegionSwitch ? regionCfg.defaultPlane || 'axial' : null,
           signal,
         }),
       ]);
@@ -1843,7 +1857,7 @@ async function initApp() {
     ctHuReadout.textContent = `${intensityLbl}: —`;
     ctOrganReadout.textContent =
       cfg.hoverPrompt ||
-      (currentRegion === 'brain' ? 'Pasa el cursor por la RM' : 'Pasa el cursor por el TAC');
+      (cfg.modality === 'mri' ? 'Pasa el cursor por la RM' : 'Pasa el cursor por el TAC');
     if (hoveredOrganId !== null) {
       hoveredOrganId = null;
       syncHighlights();
@@ -2290,6 +2304,9 @@ async function initApp() {
   organs.setVisualPreset(VISUAL_PRESETS[0].id);
   setWindow(initialRegionConfig.defaultWindow || Object.keys(initialRegionConfig.windows)[0]);
   setOverlayMode('contour');
+  if (initialRegionConfig.defaultPlane && initialRegionConfig.defaultPlane !== ctViewer.getPlane()) {
+    ctViewer.setPlane(initialRegionConfig.defaultPlane);
+  }
   clearHover();
   syncAll();
 

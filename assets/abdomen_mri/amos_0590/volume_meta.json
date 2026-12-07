@@ -1,0 +1,179 @@
+{
+  "caseId": "amos_0590",
+  "region": "abdomen_mri",
+  "modality": "MRI-T1",
+  "source": "AMOS22 Dataset (CC-BY-4.0)",
+  "dims": [
+    253,
+    168,
+    249
+  ],
+  "spacingMm": [
+    1.641,
+    1.1,
+    1.641
+  ],
+  "worldBounds": {
+    "min": [
+      -0.48774,
+      0.14,
+      -0.21667
+    ],
+    "max": [
+      0.48774,
+      1.1,
+      0.21667
+    ]
+  },
+  "huRange": [
+    0,
+    1200
+  ],
+  "labelToId": {
+    "1": "higado",
+    "2": "vesicula",
+    "3": "bazo",
+    "4": "estomago",
+    "5": "esofago",
+    "6": "pancreas",
+    "7": "duodeno",
+    "8": "rinon_derecho",
+    "9": "rinon_izquierdo",
+    "10": "suprarrenal_derecha",
+    "11": "suprarrenal_izquierda",
+    "12": "aorta",
+    "13": "vena_cava"
+  },
+  "organSlices": {
+    "higado": {
+      "axial": 140,
+      "coronal": 104,
+      "sagittal": 55,
+      "axialRange": [
+        66,
+        168
+      ],
+      "voxels": 453986
+    },
+    "vesicula": {
+      "axial": 120,
+      "coronal": 83,
+      "sagittal": 46,
+      "axialRange": [
+        107,
+        132
+      ],
+      "voxels": 25300
+    },
+    "bazo": {
+      "axial": 118,
+      "coronal": 134,
+      "sagittal": 188,
+      "axialRange": [
+        82,
+        157
+      ],
+      "voxels": 151357
+    },
+    "estomago": {
+      "axial": 131,
+      "coronal": 49,
+      "sagittal": 152,
+      "axialRange": [
+        108,
+        146
+      ],
+      "voxels": 61327
+    },
+    "esofago": {
+      "axial": 138,
+      "coronal": 122,
+      "sagittal": 119,
+      "axialRange": [
+        134,
+        234
+      ],
+      "voxels": 3529
+    },
+    "pancreas": {
+      "axial": 111,
+      "coronal": 64,
+      "sagittal": 102,
+      "axialRange": [
+        73,
+        120
+      ],
+      "voxels": 32024
+    },
+    "duodeno": {
+      "axial": 72,
+      "coronal": 68,
+      "sagittal": 87,
+      "axialRange": [
+        64,
+        118
+      ],
+      "voxels": 11957
+    },
+    "rinon_derecho": {
+      "axial": 66,
+      "coronal": 125,
+      "sagittal": 69,
+      "axialRange": [
+        38,
+        97
+      ],
+      "voxels": 45861
+    },
+    "rinon_izquierdo": {
+      "axial": 92,
+      "coronal": 129,
+      "sagittal": 160,
+      "axialRange": [
+        51,
+        117
+      ],
+      "voxels": 50495
+    },
+    "suprarrenal_derecha": {
+      "axial": 101,
+      "coronal": 115,
+      "sagittal": 91,
+      "axialRange": [
+        96,
+        107
+      ],
+      "voxels": 676
+    },
+    "suprarrenal_izquierda": {
+      "axial": 96,
+      "coronal": 91,
+      "sagittal": 137,
+      "axialRange": [
+        89,
+        113
+      ],
+      "voxels": 1313
+    },
+    "aorta": {
+      "axial": 237,
+      "coronal": 126,
+      "sagittal": 126,
+      "axialRange": [
+        10,
+        241
+      ],
+      "voxels": 60668
+    },
+    "vena_cava": {
+      "axial": 154,
+      "coronal": 83,
+      "sagittal": 99,
+      "axialRange": [
+        7,
+        164
+      ],
+      "voxels": 22037
+    }
+  }
+}

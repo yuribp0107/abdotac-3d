@@ -1,5 +1,5 @@
 /**
- * Definición multi-región (Abdomen, Tórax, Cerebro, MSK, Cráneo, Ext. Sup. y Ext. Inf.) para AbdoTAC 3D.
+ * Definición multi-región (Abdomen, Tórax, Cerebro, MSK, Cráneo, Ext. Sup., Ext. Inf., RM Lumbar y RM Abdomen) para AbdoTAC 3D.
  * Módulo ES puro sin dependencias de Three.js (compatible con node --test).
  */
 
@@ -11,7 +11,17 @@ import {
   computeMasteryStats,
 } from './abdomen_data.js';
 
-export const VALID_REGIONS = Object.freeze(['abdomen', 'thorax', 'brain', 'msk', 'skull', 'upper_limb', 'lower_limb']);
+export const VALID_REGIONS = Object.freeze([
+  'abdomen',
+  'thorax',
+  'brain',
+  'msk',
+  'skull',
+  'upper_limb',
+  'lower_limb',
+  'lumbar_mri',
+  'abdomen_mri',
+]);
 
 export const THORAX_COMPARTMENTS = Object.freeze({
   pulmonar: Object.freeze({
@@ -2769,10 +2779,655 @@ export const UPPER_LIMB_ORGANS = Object.freeze([
   }),
 ]);
 
+export const LUMBAR_MRI_COMPARTMENTS = Object.freeze({
+  vertebras_lumbares: Object.freeze({
+    id: 'vertebras_lumbares',
+    name: 'Vértebras T11–L5',
+    color: '#38bdf8',
+    accent: '#7dd3fc',
+  }),
+  discos_intervertebrales: Object.freeze({
+    id: 'discos_intervertebrales',
+    name: 'Discos Intervertebrales',
+    color: '#f59e0b',
+    accent: '#fcd34d',
+  }),
+  canal_espinal: Object.freeze({
+    id: 'canal_espinal',
+    name: 'Canal Espinal y LCR',
+    color: '#22d3ee',
+    accent: '#67e8f9',
+  }),
+});
+
+export const LUMBAR_MRI_WINDOWS = Object.freeze({
+  spine_t2: Object.freeze({
+    id: 'spine_t2',
+    label: 'Columna T2',
+    shortLabel: 'Columna T2',
+    ww: 700,
+    wl: 340,
+  }),
+  discs: Object.freeze({
+    id: 'discs',
+    label: 'Discos / Médula',
+    shortLabel: 'Discos',
+    ww: 360,
+    wl: 180,
+  }),
+  csf_canal: Object.freeze({
+    id: 'csf_canal',
+    label: 'LCR / Saco Tecal',
+    shortLabel: 'LCR',
+    ww: 550,
+    wl: 520,
+  }),
+  wide: Object.freeze({
+    id: 'wide',
+    label: 'Rango Amplio',
+    shortLabel: 'Amplia',
+    ww: 1050,
+    wl: 480,
+  }),
+});
+
+export const LUMBAR_MRI_ORGANS = Object.freeze([
+  Object.freeze({
+    labelIndex: 1,
+    id: 'vertebra_t11',
+    name: 'Vértebra Torácica T11',
+    latin: 'Vertebra thoracica XI',
+    compartment: 'vertebras_lumbares',
+    colorHex: '#0284c7',
+    difficulty: 2,
+    huTypical: 'T2: señal trabecular intermedia con margen cortical hipointenso',
+    explodeOffset: Object.freeze([0.0, 0.24, -0.06]),
+    cameraOffset: Object.freeze([0.45, 0.20, 0.36]),
+    description:
+      'Undécima vértebra torácica situada en el extremo craneal de la transición toracolumbar, inmediatamente superior a T12.',
+    ctLandmarks:
+      'Cuerpo vertebral más superior del campo sagital lumbar T2-SPACE, por encima del disco T11–T12 y dorsal al segmento torácico inferior.',
+    clinicalPearl:
+      'La transición T11–L1 concentra el mayor porcentaje de fracturas por estallido y aplastamiento vertebral en trauma axial.',
+    clue: 'Vértebra más superior visible en la serie lumbar, justo encima de T12.',
+  }),
+  Object.freeze({
+    labelIndex: 2,
+    id: 'vertebra_t12',
+    name: 'Vértebra Torácica T12',
+    latin: 'Vertebra thoracica XII',
+    compartment: 'vertebras_lumbares',
+    colorHex: '#0ea5e9',
+    difficulty: 2,
+    huTypical: 'T2: señal trabecular intermedia con margen cortical hipointenso',
+    explodeOffset: Object.freeze([0.0, 0.18, -0.06]),
+    cameraOffset: Object.freeze([0.45, 0.16, 0.36]),
+    description:
+      'Duodécima vértebra torácica; actúa como vértebra bisagra entre la cifosis dorsal rígida y la lordosis lumbar móvil.',
+    ctLandmarks:
+      'Situada entre T11 y L1; a nivel de T12–L1 suele localizarse la porción distal del cono medular en el adulto.',
+    clinicalPearl:
+      'Un cambio de señal hiperintenso en T2/STIR del cuerpo vertebral con edema trabecular diferencia fracturas agudas de aplastamientos crónicos.',
+    clue: 'Última vértebra torácica, inmediatamente superior a L1 y al nivel típico del cono medular.',
+  }),
+  Object.freeze({
+    labelIndex: 3,
+    id: 'vertebra_l1',
+    name: 'Vértebra Lumbar L1',
+    latin: 'Vertebra lumbalis I',
+    compartment: 'vertebras_lumbares',
+    colorHex: '#38bdf8',
+    difficulty: 1,
+    huTypical: 'T2: señal trabecular intermedia con margen cortical hipointenso',
+    explodeOffset: Object.freeze([0.0, 0.12, -0.04]),
+    cameraOffset: Object.freeze([0.44, 0.12, 0.36]),
+    description:
+      'Primera vértebra lumbar, con cuerpo vertebral amplio y reniforme adaptado a la carga axial del tronco.',
+    ctLandmarks:
+      'Inmediatamente inferior a T12; su cara posterior delimita la pared anterior del conducto vertebral a la altura de la transición cono–cauda equina.',
+    clinicalPearl:
+      'El cono medular termina normalmente entre el borde inferior de T12 y el cuerpo de L1–L2; un cono por debajo de L2 sugiere médula anclada.',
+    clue: 'Primera vértebra lumbar, justo debajo de T12.',
+  }),
+  Object.freeze({
+    labelIndex: 4,
+    id: 'vertebra_l2',
+    name: 'Vértebra Lumbar L2',
+    latin: 'Vertebra lumbalis II',
+    compartment: 'vertebras_lumbares',
+    colorHex: '#60a5fa',
+    difficulty: 2,
+    huTypical: 'T2: señal trabecular intermedia con margen cortical hipointenso',
+    explodeOffset: Object.freeze([0.0, 0.06, -0.04]),
+    cameraOffset: Object.freeze([0.44, 0.08, 0.36]),
+    description:
+      'Segunda vértebra lumbar, localizada en la mitad superior de la lordosis lumbar entre L1 y L3.',
+    ctLandmarks:
+      'Cuerpo vertebral entre los discos L1–L2 y L2–L3; en su pared posterior converge el plexo venoso basivertebral.',
+    clinicalPearl:
+      'En secuencias T2 sagitales suele observarse un foco lineal hiperintenso posterior medio que corresponde a la entrada de la vena basivertebral.',
+    clue: 'Segunda vértebra lumbar, entre L1 y L3.',
+  }),
+  Object.freeze({
+    labelIndex: 5,
+    id: 'vertebra_l3',
+    name: 'Vértebra Lumbar L3',
+    latin: 'Vertebra lumbalis III',
+    compartment: 'vertebras_lumbares',
+    colorHex: '#818cf8',
+    difficulty: 1,
+    huTypical: 'T2: señal trabecular intermedia con margen cortical hipointenso',
+    explodeOffset: Object.freeze([0.0, 0.0, -0.02]),
+    cameraOffset: Object.freeze([0.44, 0.04, 0.36]),
+    description:
+      'Tercera vértebra lumbar, situada en el vértice anterior de la lordosis lumbar fisiológica.',
+    ctLandmarks:
+      'Vértebra lumbar central flanqueada por L2 arriba y L4 abajo; platillos vertebrales paralelos al plano axial.',
+    clinicalPearl:
+      'Los cambios Modic tipo I (edema hiperintenso en T2 e hipointenso en T1) en los platillos adyacentes se asocian a lumbalgia inflamatoria activa.',
+    clue: 'Vértebra central (L3) en el punto más anterior de la curvatura lordótica lumbar.',
+  }),
+  Object.freeze({
+    labelIndex: 6,
+    id: 'vertebra_l4',
+    name: 'Vértebra Lumbar L4',
+    latin: 'Vertebra lumbalis IV',
+    compartment: 'vertebras_lumbares',
+    colorHex: '#a78bfa',
+    difficulty: 1,
+    huTypical: 'T2: señal trabecular intermedia con margen cortical hipointenso',
+    explodeOffset: Object.freeze([0.0, -0.06, -0.02]),
+    cameraOffset: Object.freeze([0.44, -0.02, 0.36]),
+    description:
+      'Cuarta vértebra lumbar, penúltimo cuerpo vertebral presacro y referencia anatómica de la línea intercrestal.',
+    ctLandmarks:
+      'Entre los discos L3–L4 y L4–L5; el espacio L4–L5 es uno de los más afectados por espondilolistesis degenerativa.',
+    clinicalPearl:
+      'Un desplazamiento anterior de L4 sobre L5 sin defecto de la pars interarticularis define la espondilolistesis degenerativa clásica.',
+    clue: 'Penúltima vértebra lumbar, justo por encima de L5.',
+  }),
+  Object.freeze({
+    labelIndex: 7,
+    id: 'vertebra_l5',
+    name: 'Vértebra Lumbar L5',
+    latin: 'Vertebra lumbalis V',
+    compartment: 'vertebras_lumbares',
+    colorHex: '#c084fc',
+    difficulty: 1,
+    huTypical: 'T2: señal trabecular intermedia con margen cortical hipointenso',
+    explodeOffset: Object.freeze([0.0, -0.14, 0.0]),
+    cameraOffset: Object.freeze([0.44, -0.08, 0.36]),
+    description:
+      'Quinta y última vértebra lumbar; presenta cuerpo cuneiforme más alto anteriormente para articularse con el promontorio sacro en L5–S1.',
+    ctLandmarks:
+      'Vértebra más inferior de la columna móvil, inmediatamente craneal al disco oblicuo L5–S1 y al sacro.',
+    clinicalPearl:
+      'La lisis ístmica bilateral de la pars interarticularis en L5 causa espondilolistesis ístmica con alargamiento aparente del canal sagital.',
+    clue: 'Última vértebra lumbar, apoyada sobre el disco L5–S1.',
+  }),
+  Object.freeze({
+    labelIndex: 8,
+    id: 'disco_t11_t12',
+    name: 'Disco Intervertebral T11–T12',
+    latin: 'Discus intervertebralis T11–T12',
+    compartment: 'discos_intervertebrales',
+    colorHex: '#d97706',
+    difficulty: 3,
+    huTypical: 'T2: núcleo pulposo hiperintenso rodeado de anillo fibroso hipointenso',
+    explodeOffset: Object.freeze([0.0, 0.21, 0.14]),
+    cameraOffset: Object.freeze([0.38, 0.18, 0.32]),
+    description:
+      'Disco fibrocartilaginoso entre T11 y T12 formado por un núcleo pulposo rico en agua y proteoglicanos y un anillo fibroso periférico laminar.',
+    ctLandmarks:
+      'Espacio intervertebral más craneal de la serie, interpuesto entre los cuerpos de T11 y T12.',
+    clinicalPearl:
+      'Las hernias discales torácicas inferiores como T11–T12 son infrecuentes pero pueden comprimir directamente el cono medular.',
+    clue: 'Disco intervertebral más superior de la serie, situado entre T11 y T12.',
+  }),
+  Object.freeze({
+    labelIndex: 9,
+    id: 'disco_t12_l1',
+    name: 'Disco Intervertebral T12–L1',
+    latin: 'Discus intervertebralis T12–L1',
+    compartment: 'discos_intervertebrales',
+    colorHex: '#f59e0b',
+    difficulty: 2,
+    huTypical: 'T2: núcleo pulposo hiperintenso / deshidratado hipointenso',
+    explodeOffset: Object.freeze([0.0, 0.15, 0.14]),
+    cameraOffset: Object.freeze([0.38, 0.14, 0.32]),
+    description:
+      'Disco de la unión toracolumbar entre T12 y L1, sometido a transición biomecánica entre rotación torácica y flexo-extensión lumbar.',
+    ctLandmarks:
+      'Localizado entre T12 y L1, inmediatamente anterior al extremo distal del cono medular.',
+    clinicalPearl:
+      'En secuencias T2 los nódulos de Schmorl aparecen como herniaciones focales del núcleo pulposo hacia los platillos vertebrales adyacentes.',
+    clue: 'Disco situado en la bisagra toracolumbar entre T12 y L1.',
+  }),
+  Object.freeze({
+    labelIndex: 10,
+    id: 'disco_l1_l2',
+    name: 'Disco Intervertebral L1–L2',
+    latin: 'Discus intervertebralis L1–L2',
+    compartment: 'discos_intervertebrales',
+    colorHex: '#fbbf24',
+    difficulty: 2,
+    huTypical: 'T2: núcleo pulposo hiperintenso cuando está hidratado',
+    explodeOffset: Object.freeze([0.0, 0.09, 0.14]),
+    cameraOffset: Object.freeze([0.38, 0.10, 0.32]),
+    description:
+      'Primer disco estrictamente lumbar entre los cuerpos vertebrales L1 y L2.',
+    ctLandmarks:
+      'Espacio intervertebral entre L1 y L2, anterior al origen proximal de las raíces de la cola de caballo.',
+    clinicalPearl:
+      'En la clasificación de Pfirrmann en RM T2, un disco grado I–II mantiene señal blanca homogénea, mientras que un grado IV–V se vuelve oscuro y colapsado.',
+    clue: 'Disco lumbar superior situado entre L1 y L2.',
+  }),
+  Object.freeze({
+    labelIndex: 11,
+    id: 'disco_l2_l3',
+    name: 'Disco Intervertebral L2–L3',
+    latin: 'Discus intervertebralis L2–L3',
+    compartment: 'discos_intervertebrales',
+    colorHex: '#fcd34d',
+    difficulty: 2,
+    huTypical: 'T2: núcleo pulposo hiperintenso / anillo fibroso oscuro',
+    explodeOffset: Object.freeze([0.0, 0.03, 0.14]),
+    cameraOffset: Object.freeze([0.38, 0.05, 0.32]),
+    description:
+      'Disco intervertebral lumbar situado entre L2 y L3, amortiguador de cargas en la lordosis media.',
+    ctLandmarks:
+      'Interespacio horizontal entre los cuerpos de L2 y L3, anterior al saco tecal con raíces de cauda equina.',
+    clinicalPearl:
+      'Un foco hiperintenso focal en la porción posterior del anillo fibroso en T2 (HIZ, High Intensity Zone) sugiere fisura anular dolorosa.',
+    clue: 'Disco intervertebral entre las vértebras L2 y L3.',
+  }),
+  Object.freeze({
+    labelIndex: 12,
+    id: 'disco_l3_l4',
+    name: 'Disco Intervertebral L3–L4',
+    latin: 'Discus intervertebralis L3–L4',
+    compartment: 'discos_intervertebrales',
+    colorHex: '#fb923c',
+    difficulty: 2,
+    huTypical: 'T2: núcleo pulposo hiperintenso / hipointenso en degeneración',
+    explodeOffset: Object.freeze([0.0, -0.03, 0.14]),
+    cameraOffset: Object.freeze([0.38, 0.0, 0.32]),
+    description:
+      'Disco intervertebral situado entre L3 y L4, inmediatamente inferior al vértice lordótico de L3.',
+    ctLandmarks:
+      'Entre L3 y L4; las hernias posterolaterales en este nivel suelen comprimir la raíz descendente L4.',
+    clinicalPearl:
+      'La protrusión concéntrica de L3–L4 combinada con hipertrofia del ligamento amarillo produce estenosis central del canal lumbar.',
+    clue: 'Disco situado entre L3 y L4, por debajo de la vértebra lumbar central.',
+  }),
+  Object.freeze({
+    labelIndex: 13,
+    id: 'disco_l4_l5',
+    name: 'Disco Intervertebral L4–L5',
+    latin: 'Discus intervertebralis L4–L5',
+    compartment: 'discos_intervertebrales',
+    colorHex: '#f97316',
+    difficulty: 1,
+    huTypical: 'T2: hipointenso frecuente por deshidratación discal (Pfirrmann III–V)',
+    explodeOffset: Object.freeze([0.0, -0.09, 0.14]),
+    cameraOffset: Object.freeze([0.38, -0.06, 0.32]),
+    description:
+      'Penúltimo disco lumbar entre L4 y L5; soporta máxima movilidad en flexo-extensión junto con L5–S1.',
+    ctLandmarks:
+      'Entre L4 y L5; sitio clásico de pérdida de altura e hipointensidad en T2 por deshidratación.',
+    clinicalPearl:
+      'Junto con L5–S1, L4–L5 representa > 90 % de las hernias discales lumbares sintomáticas (típica radiculopatía L5 en hernia paracentral).',
+    clue: 'Penúltimo disco lumbar entre L4 y L5, sitio muy frecuente de hernia discal.',
+  }),
+  Object.freeze({
+    labelIndex: 14,
+    id: 'disco_l5_s1',
+    name: 'Disco Intervertebral L5–S1',
+    latin: 'Discus intervertebralis L5–S1',
+    compartment: 'discos_intervertebrales',
+    colorHex: '#ea580c',
+    difficulty: 1,
+    huTypical: 'T2: disco lumbosacro frecuentemente hipointenso en adultos',
+    explodeOffset: Object.freeze([0.0, -0.17, 0.14]),
+    cameraOffset: Object.freeze([0.38, -0.12, 0.32]),
+    description:
+      'Disco lumbosacro más caudal e inclinado oblicuamente entre L5 y el platillo superior del sacro (S1).',
+    ctLandmarks:
+      'Espacio discal más inferior y de orientación más oblicua de la columna lumbar, justo bajo el cuerpo de L5.',
+    clinicalPearl:
+      'Una hernia paracentral en L5–S1 comprime habitualmente la raíz S1 descendente (ciatalgia hacia pantorrilla y borde lateral del pie).',
+    clue: 'Disco más inferior y oblicuo, situado debajo de L5 en la unión lumbosacra.',
+  }),
+  Object.freeze({
+    labelIndex: 15,
+    id: 'canal_espinal',
+    name: 'Canal Espinal y Saco Tecal (LCR)',
+    latin: 'Canalis vertebralis et saccus duralis',
+    compartment: 'canal_espinal',
+    colorHex: '#22d3ee',
+    defaultOpacity: 0.72,
+    difficulty: 1,
+    huTypical: 'T2: muy hiperintenso (LCR brillante rodeando las raíces de la cauda equina)',
+    explodeOffset: Object.freeze([0.0, 0.0, -0.18]),
+    cameraOffset: Object.freeze([0.46, 0.04, -0.34]),
+    description:
+      'Conducto raquídeo lumbar ocupado por el saco dural repleto de líquido cefalorraquídeo, el cono medular (hasta T12–L1) y las raíces nerviosas de la cauda equina.',
+    ctLandmarks:
+      'Columna continua brillante en T2 inmediatamente posterior a los cuerpos vertebrales y discos, y anterior a los arcos posteriores.',
+    clinicalPearl:
+      'En secuencias T2 el LCR se comporta como un mielograma natural brillante: la obliteración del espacio de LCR perirradicular define estenosis de canal.',
+    clue: 'Columna longitudinal brillante en T2 (LCR) inmediatamente detrás de los cuerpos vertebrales y discos.',
+  }),
+]);
+
+export const ABDOMEN_MRI_COMPARTMENTS = Object.freeze({
+  supramesocolico: Object.freeze({
+    id: 'supramesocolico',
+    name: 'Supramesocólico',
+    color: '#f59e0b',
+    accent: '#fcd34d',
+  }),
+  retroperitoneal: Object.freeze({
+    id: 'retroperitoneal',
+    name: 'Retroperitoneal',
+    color: '#34d399',
+    accent: '#6ee7b7',
+  }),
+  vascular: Object.freeze({
+    id: 'vascular',
+    name: 'Sistema Vascular',
+    color: '#f43f5e',
+    accent: '#fda4af',
+  }),
+});
+
+export const ABDOMEN_MRI_WINDOWS = Object.freeze({
+  abdomen_mri: Object.freeze({
+    id: 'abdomen_mri',
+    label: 'Abdomen RM',
+    shortLabel: 'Abdomen RM',
+    ww: 850,
+    wl: 450,
+  }),
+  liver_mri: Object.freeze({
+    id: 'liver_mri',
+    label: 'Hígado / Bazo',
+    shortLabel: 'Hígado',
+    ww: 450,
+    wl: 550,
+  }),
+  vascular_mri: Object.freeze({
+    id: 'vascular_mri',
+    label: 'Vascular / Contraste',
+    shortLabel: 'Vascular',
+    ww: 600,
+    wl: 620,
+  }),
+  wide: Object.freeze({
+    id: 'wide',
+    label: 'Rango Amplio',
+    shortLabel: 'Amplia',
+    ww: 1100,
+    wl: 520,
+  }),
+});
+
+export const ABDOMEN_MRI_ORGANS = Object.freeze([
+  Object.freeze({
+    labelIndex: 1,
+    id: 'higado',
+    name: 'Hígado',
+    latin: 'Hepar',
+    compartment: 'supramesocolico',
+    colorHex: '#9f3a34',
+    difficulty: 1,
+    huTypical: 'RM T1: parénquima homogéneo hiperintenso respecto al bazo',
+    explodeOffset: Object.freeze([-0.22, 0.08, 0.06]),
+    cameraOffset: Object.freeze([-0.36, 0.14, 0.62]),
+    description:
+      'Víscera parenquimatosa más voluminosa del abdomen, situada bajo el hemidiafragma derecho, con alta intensidad relativa en T1 por su riqueza proteica y vascularización dual.',
+    ctLandmarks:
+      'Ocupa el hipocondrio derecho y epigastrio; las venas suprahepáticas y ramas portales se distinguen como estructuras tubulares que convergen en la cava o el hilio.',
+    clinicalPearl:
+      'En RM T1 sin contraste el hígado sano siempre es más brillante que el bazo; la inversión de esta relación indica sobrecarga férrica (hemocromatosis) o esteatosis en fase opuesta.',
+    clue: 'Gran víscera sólida del hipocondrio derecho, más brillante que el bazo en T1.',
+  }),
+  Object.freeze({
+    labelIndex: 2,
+    id: 'vesicula',
+    name: 'Vesícula Biliar',
+    latin: 'Vesica biliaris',
+    compartment: 'supramesocolico',
+    colorHex: '#4d9b56',
+    difficulty: 2,
+    huTypical: 'RM T1: bilis hipointensa (variable según concentración)',
+    explodeOffset: Object.freeze([-0.18, -0.04, 0.18]),
+    cameraOffset: Object.freeze([-0.28, 0.10, 0.52]),
+    description:
+      'Reservorio piriforme de bilis alojado en la fosa cística inferior del hígado, entre los segmentos IVb y V.',
+    ctLandmarks:
+      'Estructura ovalada adherida a la cara visceral del lóbulo hepático derecho, anterior al duodeno y medial al ángulo cólico derecho.',
+    clinicalPearl:
+      'La bilis diluida es oscura en T1 y brillante en T2, pero en ayuno prolongado la bilis concentrada puede volverse hiperintensa en T1 por sales biliares y colesterol.',
+    clue: 'Saco ovalado bajo el borde inferior del hígado, típicamente hipointenso en T1.',
+  }),
+  Object.freeze({
+    labelIndex: 3,
+    id: 'bazo',
+    name: 'Bazo',
+    latin: 'Splen / Lien',
+    compartment: 'supramesocolico',
+    colorHex: '#7c2d50',
+    difficulty: 1,
+    huTypical: 'RM T1: señal intermedia ligeramente menor que el hígado',
+    explodeOffset: Object.freeze([0.24, 0.08, -0.04]),
+    cameraOffset: Object.freeze([0.42, 0.14, 0.54]),
+    description:
+      'Órgano linfoide intraperitoneal en el hipocondrio izquierdo, posterior al fundus gástrico y superior al riñón izquierdo.',
+    ctLandmarks:
+      'Cuadrante superior izquierdo bajo la cúpula diafragmática izquierda; en fase arterial con gadolinio muestra el característico patrón atigrado transitorio.',
+    clinicalPearl:
+      'El patrón heterogéneo "en cebra" o atigrado del bazo en T1 con gadolinio arterial es fisiológico por flujos distintos entre pulpa roja y blanca.',
+    clue: 'Víscera semicircular del hipocondrio izquierdo, posterior al estómago.',
+  }),
+  Object.freeze({
+    labelIndex: 4,
+    id: 'estomago',
+    name: 'Estómago',
+    latin: 'Gaster',
+    compartment: 'supramesocolico',
+    colorHex: '#d4746a',
+    difficulty: 1,
+    huTypical: 'RM T1: luz hipointensa (gas/líquido) con pared de señal intermedia',
+    explodeOffset: Object.freeze([0.12, 0.05, 0.18]),
+    cameraOffset: Object.freeze([0.28, 0.14, 0.58]),
+    description:
+      'Segmento dilatado en «J» del tubo digestivo entre el esófago abdominal y el duodeno, situado en el epigastrio e hipocondrio izquierdo.',
+    ctLandmarks:
+      'Anterior al páncreas y medial al bazo; en RM la pared gástrica realza tras gadolinio rodeando una luz oscura por aire o fluido.',
+    clinicalPearl:
+      'El gas intraluminal produce ausencia de señal (negro puro) en todas las secuencias de RM debido a la baja densidad protónica y susceptibilidad magnética.',
+    clue: 'Víscera hueca del cuadrante superior izquierdo con luz muy oscura y pliegues parietales.',
+  }),
+  Object.freeze({
+    labelIndex: 5,
+    id: 'esofago',
+    name: 'Esófago Distal / Unión Gastroesofágica',
+    latin: 'Oesophagus (pars abdominalis)',
+    compartment: 'supramesocolico',
+    colorHex: '#e11d48',
+    difficulty: 2,
+    huTypical: 'RM T1: pared muscular de señal intermedia alrededor de luz colapsada',
+    explodeOffset: Object.freeze([0.02, 0.22, -0.04]),
+    cameraOffset: Object.freeze([0.26, 0.20, 0.48]),
+    description:
+      'Segmento distal del esófago que atraviesa el hiato esofágico del diafragma a la altura de T10–T11 para continuarse con el cardias gástrico.',
+    ctLandmarks:
+      'Estructura tubular vertical en línea media posterior al lóbulo hepático izquierdo y anterior a la aorta toracoabdominal.',
+    clinicalPearl:
+      'El estudio sagital y axial de la unión gastroesofágica permite valorar hernias hiatales por deslizamiento y engrosamiento mural neoplásico.',
+    clue: 'Conducto vertical craneal en la línea media justo antes de entrar al cardias gástrico.',
+  }),
+  Object.freeze({
+    labelIndex: 6,
+    id: 'pancreas',
+    name: 'Páncreas',
+    latin: 'Pancreas',
+    compartment: 'retroperitoneal',
+    colorHex: '#e2b96f',
+    difficulty: 2,
+    huTypical: 'RM T1: hiperintenso fisiológico por alto contenido proteico acinar',
+    explodeOffset: Object.freeze([0.0, 0.02, 0.14]),
+    cameraOffset: Object.freeze([0.18, 0.14, 0.54]),
+    description:
+      'Glándula mixta retroperitoneal que se extiende oblicuamente desde el marco duodenal hasta el hilio esplénico.',
+    ctLandmarks:
+      'Cruza la línea media por delante de la aorta y la confluencia esplenoportal; en RM T1 con supresión grasa es el órgano sólido más brillante del abdomen.',
+    clinicalPearl:
+      'En RM T1 con saturación grasa el páncreas normal es marcadamente hiperintenso; la pérdida focal de esta señal sugiere pancreatitis o adenocarcinoma ductal.',
+    clue: 'Glándula alargada retroperitoneal y brillante en T1 situada delante de la vena esplénica.',
+  }),
+  Object.freeze({
+    labelIndex: 7,
+    id: 'duodeno',
+    name: 'Duodeno',
+    latin: 'Duodenum',
+    compartment: 'retroperitoneal',
+    colorHex: '#c9855a',
+    difficulty: 2,
+    huTypical: 'RM T1: contenido intraluminal hipointenso con pared intermedia',
+    explodeOffset: Object.freeze([-0.08, -0.04, 0.12]),
+    cameraOffset: Object.freeze([-0.22, 0.12, 0.52]),
+    description:
+      'Segmento inicial en «C» del intestino delgado mayoritariamente retroperitoneal que rodea la cabeza del páncreas.',
+    ctLandmarks:
+      'Se sitúa medial al riñón derecho y vesícula biliar, cruzando la línea media por delante de la aorta en su tercera porción.',
+    clinicalPearl:
+      'La relación íntima entre la segunda porción duodenal y la cabeza pancreática permite localizar el colédoco distal y la ampolla de Vater.',
+    clue: 'Asa en forma de «C» que abraza la cabeza del páncreas a la derecha de la línea media.',
+  }),
+  Object.freeze({
+    labelIndex: 8,
+    id: 'rinon_derecho',
+    name: 'Riñón Derecho',
+    latin: 'Ren dexter',
+    compartment: 'retroperitoneal',
+    colorHex: '#a14449',
+    difficulty: 1,
+    huTypical: 'RM T1: corteza ligeramente más hiperintensa que la médula renal',
+    explodeOffset: Object.freeze([-0.20, -0.02, -0.14]),
+    cameraOffset: Object.freeze([-0.42, 0.14, 0.48]),
+    description:
+      'Órgano retroperitoneal par derecho en forma de haba alojado en la fosa renal derecha, por debajo del lóbulo hepático derecho.',
+    ctLandmarks:
+      'Posterior al hígado y lateral al psoas derecho; en T1 sin o con contraste permite apreciar la diferenciación corticomedular y la grasa del seno renal.',
+    clinicalPearl:
+      'La pérdida de diferenciación corticomedular en T1 es un signo sensible y precoz de nefropatía parenquimatosa o insuficiencia renal.',
+    clue: 'Órgano retroperitoneal derecho situado inmediatamente debajo del hígado.',
+  }),
+  Object.freeze({
+    labelIndex: 9,
+    id: 'rinon_izquierdo',
+    name: 'Riñón Izquierdo',
+    latin: 'Ren sinister',
+    compartment: 'retroperitoneal',
+    colorHex: '#963d44',
+    difficulty: 1,
+    huTypical: 'RM T1: corteza > médula en señal (sin contraste o corticomedular)',
+    explodeOffset: Object.freeze([0.20, 0.02, -0.14]),
+    cameraOffset: Object.freeze([0.42, 0.14, 0.48]),
+    description:
+      'Órgano retroperitoneal izquierdo ligeramente más elevado que el derecho, relacionado superiormente con el bazo y anteriormente con la cola del páncreas.',
+    ctLandmarks:
+      'Celda renal izquierda, posterior al estómago/páncreas y lateral a la aorta abdominal.',
+    clinicalPearl:
+      'Los quistes renales simples muestran señal muy baja en T1 y muy alta en T2 sin realce posgadolinio; los quistes hiperintensos en T1 sugieren contenido hemorrágico o proteico.',
+    clue: 'Órgano retroperitoneal izquierdo inferior al bazo y lateral a la aorta.',
+  }),
+  Object.freeze({
+    labelIndex: 10,
+    id: 'suprarrenal_derecha',
+    name: 'Glándula Suprarrenal Derecha',
+    latin: 'Glandula suprarenalis dextra',
+    compartment: 'retroperitoneal',
+    colorHex: '#eab308',
+    difficulty: 3,
+    huTypical: 'RM T1: señal parenquimatosa intermedia (caída de señal en fase opuesta)',
+    explodeOffset: Object.freeze([-0.14, 0.12, -0.14]),
+    cameraOffset: Object.freeze([-0.30, 0.10, 0.42]),
+    description:
+      'Glándula endocrina suprarrenal derecha en forma de «Y» invertida sobre el polo superior del riñón derecho, detrás de la vena cava inferior.',
+    ctLandmarks:
+      'Visible entre el lóbulo derecho del hígado, el pilar diafragmático derecho y la cara posterior de la vena cava inferior.',
+    clinicalPearl:
+      'La RM con desplazamiento químico (T1 en fase y fase opuesta) detecta lípidos intracitoplasmáticos en adenomas suprarrenales mediante caída de señal en fuera de fase.',
+    clue: 'Pequeña glándula triangular detrás de la vena cava inferior, sobre el polo superior del riñón derecho.',
+  }),
+  Object.freeze({
+    labelIndex: 11,
+    id: 'suprarrenal_izquierda',
+    name: 'Glándula Suprarrenal Izquierda',
+    latin: 'Glandula suprarenalis sinistra',
+    compartment: 'retroperitoneal',
+    colorHex: '#facc15',
+    difficulty: 3,
+    huTypical: 'RM T1: señal parenquimatosa intermedia',
+    explodeOffset: Object.freeze([0.14, 0.12, -0.14]),
+    cameraOffset: Object.freeze([0.30, 0.10, 0.42]),
+    description:
+      'Glándula endocrina suprarrenal izquierda dispuesta anteromedialmente al polo superior del riñón izquierdo y posterior al cuerpo/cola del páncreas.',
+    ctLandmarks:
+      'Pequeña estructura en «Y» invertida entre el polo renal superior izquierdo, el pilar diafragmático izquierdo y el bazo.',
+    clinicalPearl:
+      'El feocromocitoma suprarrenal presenta de forma clásica un patrón marcadamente hiperintenso ("signo de la bombilla") en T2.',
+    clue: 'Pequeña glándula sobre el polo superior del riñón izquierdo, detrás del páncreas.',
+  }),
+  Object.freeze({
+    labelIndex: 12,
+    id: 'aorta',
+    name: 'Aorta Abdominal',
+    latin: 'Aorta abdominalis',
+    compartment: 'vascular',
+    colorHex: '#dc2626',
+    difficulty: 1,
+    huTypical: 'RM T1: vacío de flujo oscuro sin contraste / brillante con gadolinio',
+    explodeOffset: Object.freeze([0.04, 0.0, -0.14]),
+    cameraOffset: Object.freeze([0.22, 0.12, 0.62]),
+    description:
+      'Principal tronco arterial del abdomen, descendiendo por delante y ligeramente a la izquierda de los cuerpos vertebrales desde el hiato aórtico.',
+    ctLandmarks:
+      'Conducto tubular retroperitoneal izquierdo respecto a la línea media vertebral, originando el tronco celíaco, la arteria mesentérica superior y las arterias renales.',
+    clinicalPearl:
+      'En secuencias spin-echo T1 sin contraste la sangre de flujo rápido aparece negra ("flow void"), facilitando la detección de trombos murales o disección sin contraste.',
+    clue: 'Gran vaso arterial vertical retroperitoneal ligeramente a la izquierda de la columna.',
+  }),
+  Object.freeze({
+    labelIndex: 13,
+    id: 'vena_cava',
+    name: 'Vena Cava Inferior',
+    latin: 'Vena cava inferior',
+    compartment: 'vascular',
+    colorHex: '#2563eb',
+    difficulty: 1,
+    huTypical: 'RM T1: señal baja por flujo o intermedia tras contraste venoso',
+    explodeOffset: Object.freeze([-0.06, 0.0, -0.12]),
+    cameraOffset: Object.freeze([-0.26, 0.12, 0.62]),
+    description:
+      'Gran colector venoso retroperitoneal situado a la derecha de la aorta que recibe las venas renales y suprahepáticas antes de entrar en la aurícula derecha.',
+    ctLandmarks:
+      'Discurre por el margen posterior del lóbulo caudado hepático, a la derecha de la aorta y anterior al pilar diafragmático derecho.',
+    clinicalPearl:
+      'La RM abdominal es el método de elección para estadificar el trombo tumoral en cava inferior en carcinomas de células renales sin radiación.',
+    clue: 'Gran vaso venoso paralelo a la aorta a la derecha de la línea media, surcando el hígado.',
+  }),
+]);
+
 export const REGIONS = Object.freeze({
   abdomen: Object.freeze({
     id: 'abdomen',
     label: 'Abdomen',
+    modality: 'ct',
+    defaultPlane: 'axial',
     brandTitle: 'AbdoTAC 3D',
     brandSubtitle: 'Correlación PACS 2D + Anatomía 3D abdominal',
     pageTitle: 'AbdoTAC 3D — Atlas Radiológico Abdominal PACS + 3D',
@@ -2800,6 +3455,8 @@ export const REGIONS = Object.freeze({
   thorax: Object.freeze({
     id: 'thorax',
     label: 'Tórax',
+    modality: 'ct',
+    defaultPlane: 'axial',
     brandTitle: 'AbdoTAC 3D · Tórax',
     brandSubtitle: 'Correlación PACS 2D + Anatomía 3D torácica y cardíaca',
     pageTitle: 'AbdoTAC 3D · Tórax — Atlas Radiológico PACS + 3D',
@@ -2827,6 +3484,8 @@ export const REGIONS = Object.freeze({
   brain: Object.freeze({
     id: 'brain',
     label: 'Cerebro',
+    modality: 'mri',
+    defaultPlane: 'axial',
     brandTitle: 'AbdoTAC 3D · Cerebro',
     brandSubtitle: 'Correlación RM T1 2D + Neuroanatomía 3D',
     pageTitle: 'AbdoTAC 3D · Cerebro — Atlas Neuroanatómico RM T1 + 3D',
@@ -2854,6 +3513,8 @@ export const REGIONS = Object.freeze({
   msk: Object.freeze({
     id: 'msk',
     label: 'MSK',
+    modality: 'ct',
+    defaultPlane: 'axial',
     brandTitle: 'AbdoTAC 3D · MSK',
     brandSubtitle: 'Correlación PACS 2D + Anatomía 3D MSK (Tórax, Abdomen y Pelvis)',
     pageTitle: 'AbdoTAC 3D · MSK — Atlas Musculoesquelético PACS + 3D',
@@ -2881,6 +3542,8 @@ export const REGIONS = Object.freeze({
   skull: Object.freeze({
     id: 'skull',
     label: 'Cráneo',
+    modality: 'ct',
+    defaultPlane: 'axial',
     brandTitle: 'AbdoTAC 3D · Cráneo',
     brandSubtitle: 'Correlación PACS 2D + Osteología 3D Craneocervical',
     pageTitle: 'AbdoTAC 3D · Cráneo — Atlas Osteológico PACS + 3D',
@@ -2908,6 +3571,8 @@ export const REGIONS = Object.freeze({
   upper_limb: Object.freeze({
     id: 'upper_limb',
     label: 'Ext. Sup.',
+    modality: 'ct',
+    defaultPlane: 'axial',
     brandTitle: 'AbdoTAC 3D · Ext. Sup.',
     brandSubtitle: 'Correlación PACS 2D + Osteología 3D de Extremidad Superior',
     pageTitle: 'AbdoTAC 3D · Ext. Sup. — Atlas Osteológico PACS + 3D',
@@ -2935,6 +3600,8 @@ export const REGIONS = Object.freeze({
   lower_limb: Object.freeze({
     id: 'lower_limb',
     label: 'Ext. Inf.',
+    modality: 'ct',
+    defaultPlane: 'axial',
     brandTitle: 'AbdoTAC 3D · Ext. Inf.',
     brandSubtitle: 'Correlación PACS 2D + Osteología 3D de Extremidad Inferior',
     pageTitle: 'AbdoTAC 3D · Ext. Inf. — Atlas Osteológico PACS + 3D',
@@ -2958,6 +3625,64 @@ export const REGIONS = Object.freeze({
     compartments: LOWER_LIMB_COMPARTMENTS,
     windows: LOWER_LIMB_WINDOWS,
     organs: LOWER_LIMB_ORGANS,
+  }),
+  lumbar_mri: Object.freeze({
+    id: 'lumbar_mri',
+    label: 'RM Lumbar',
+    modality: 'mri',
+    defaultPlane: 'sagittal',
+    brandTitle: 'AbdoTAC 3D · RM Lumbar',
+    brandSubtitle: 'Correlación RM T2-SPACE 2D + Columna Lumbar 3D',
+    pageTitle: 'AbdoTAC 3D · RM Lumbar — Atlas Espinal RM T2 + 3D',
+    viewerTitle: 'Visor RM 2D (T2)',
+    intensityLabel: 'RM T2',
+    detailIntensityPrefix: 'Señal T2',
+    landmarksLabel: 'Referencias en RM T2',
+    listTitle: 'Estructuras lumbares',
+    searchPlaceholder: 'Buscar vértebra, disco, canal o latín...',
+    focusButtonLabel: 'Sincronizar corte RM y cámara 3D',
+    hoverPrompt: 'Pasa el cursor por la RM',
+    attributionPrefix: 'RM Columna Lumbar real (T2-SPACE): SPIDER Dataset',
+    attributionSource: 'RM Columna Lumbar real (T2-SPACE): SPIDER Dataset',
+    attributionCaseSeparator: ' · ',
+    attributionLicense: 'CC-BY-4.0',
+    emptyTitle: 'Explora columna lumbar en RM T2',
+    emptyDesc:
+      'Haz clic en las vértebras T11–L5, discos intervertebrales o el canal espinal con LCR brillante en la RM 2D o el modelo 3D.',
+    defaultWindow: 'spine_t2',
+    storageKey: 'abdo_tac_3d_lumbar_mri_progress_v1',
+    compartments: LUMBAR_MRI_COMPARTMENTS,
+    windows: LUMBAR_MRI_WINDOWS,
+    organs: LUMBAR_MRI_ORGANS,
+  }),
+  abdomen_mri: Object.freeze({
+    id: 'abdomen_mri',
+    label: 'RM Abdomen',
+    modality: 'mri',
+    defaultPlane: 'axial',
+    brandTitle: 'AbdoTAC 3D · RM Abdomen',
+    brandSubtitle: 'Correlación RM T1 2D + Anatomía Abdominal 3D',
+    pageTitle: 'AbdoTAC 3D · RM Abdomen — Atlas Abdominal RM T1 + 3D',
+    viewerTitle: 'Visor RM 2D (T1)',
+    intensityLabel: 'RM T1',
+    detailIntensityPrefix: 'Señal RM',
+    landmarksLabel: 'Referencias en RM',
+    listTitle: 'Órganos en RM',
+    searchPlaceholder: 'Buscar órgano abdominal en RM o latín...',
+    focusButtonLabel: 'Sincronizar corte RM y cámara 3D',
+    hoverPrompt: 'Pasa el cursor por la RM',
+    attributionPrefix: 'RM Abdomen real: AMOS22 Dataset',
+    attributionSource: 'RM Abdomen real: AMOS22 Dataset',
+    attributionCaseSeparator: ' · ',
+    attributionLicense: 'CC-BY-4.0',
+    emptyTitle: 'Explora abdomen en RM T1',
+    emptyDesc:
+      'Haz clic en los 13 órganos abdominales y grandes vasos en la RM 2D o el modelo 3D para correlacionar su intensidad de señal.',
+    defaultWindow: 'abdomen_mri',
+    storageKey: 'abdo_tac_3d_abdomen_mri_progress_v1',
+    compartments: ABDOMEN_MRI_COMPARTMENTS,
+    windows: ABDOMEN_MRI_WINDOWS,
+    organs: ABDOMEN_MRI_ORGANS,
   }),
 });
 

@@ -962,6 +962,7 @@ export async function createCTViewer2D(
     ww: nextWw = null,
     wl: nextWl = null,
     overlayMode: nextOverlayMode = null,
+    plane: nextPlane = null,
     signal = null,
   } = {}) {
     const loadToken = ++volumeLoadToken;
@@ -1056,6 +1057,9 @@ export async function createCTViewer2D(
     }
     if (typeof nextOverlayMode === 'string' && OVERLAY_MODES.includes(nextOverlayMode)) {
       overlayMode = nextOverlayMode;
+    }
+    if (typeof nextPlane === 'string' && PLANES.includes(nextPlane)) {
+      currentPlane = nextPlane;
     }
 
     render();

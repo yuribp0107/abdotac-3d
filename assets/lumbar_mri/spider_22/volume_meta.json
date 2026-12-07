@@ -1,0 +1,202 @@
+{
+  "caseId": "spider_22",
+  "subjectId": "22_t2_SPACE",
+  "region": "lumbar_mri",
+  "modality": "MRI-T2-SPACE",
+  "source": "SPIDER Dataset (CC-BY-4.0)",
+  "dims": [
+    120,
+    187,
+    279
+  ],
+  "spacingMm": [
+    0.9,
+    0.938,
+    0.938
+  ],
+  "worldBounds": {
+    "min": [
+      -0.20947,
+      0.12,
+      -0.34122
+    ],
+    "max": [
+      0.20947,
+      1.14,
+      0.34122
+    ]
+  },
+  "huRange": [
+    0,
+    1200
+  ],
+  "labelToId": {
+    "1": "vertebra_t11",
+    "2": "vertebra_t12",
+    "3": "vertebra_l1",
+    "4": "vertebra_l2",
+    "5": "vertebra_l3",
+    "6": "vertebra_l4",
+    "7": "vertebra_l5",
+    "8": "disco_t11_t12",
+    "9": "disco_t12_l1",
+    "10": "disco_l1_l2",
+    "11": "disco_l2_l3",
+    "12": "disco_l3_l4",
+    "13": "disco_l4_l5",
+    "14": "disco_l5_s1",
+    "15": "canal_espinal"
+  },
+  "organSlices": {
+    "vertebra_t11": {
+      "axial": 247,
+      "coronal": 104,
+      "sagittal": 60,
+      "axialRange": [
+        222,
+        263
+      ],
+      "voxels": 23465
+    },
+    "vertebra_t12": {
+      "axial": 215,
+      "coronal": 94,
+      "sagittal": 59,
+      "axialRange": [
+        187,
+        235
+      ],
+      "voxels": 28116
+    },
+    "vertebra_l1": {
+      "axial": 180,
+      "coronal": 73,
+      "sagittal": 60,
+      "axialRange": [
+        149,
+        204
+      ],
+      "voxels": 34494
+    },
+    "vertebra_l2": {
+      "axial": 152,
+      "coronal": 64,
+      "sagittal": 60,
+      "axialRange": [
+        117,
+        169
+      ],
+      "voxels": 36018
+    },
+    "vertebra_l3": {
+      "axial": 115,
+      "coronal": 55,
+      "sagittal": 63,
+      "axialRange": [
+        82,
+        131
+      ],
+      "voxels": 37720
+    },
+    "vertebra_l4": {
+      "axial": 65,
+      "coronal": 55,
+      "sagittal": 62,
+      "axialRange": [
+        51,
+        93
+      ],
+      "voxels": 37205
+    },
+    "vertebra_l5": {
+      "axial": 45,
+      "coronal": 65,
+      "sagittal": 63,
+      "axialRange": [
+        19,
+        65
+      ],
+      "voxels": 35046
+    },
+    "disco_t11_t12": {
+      "axial": 235,
+      "coronal": 93,
+      "sagittal": 52,
+      "axialRange": [
+        230,
+        240
+      ],
+      "voxels": 5334
+    },
+    "disco_t12_l1": {
+      "axial": 203,
+      "coronal": 79,
+      "sagittal": 55,
+      "axialRange": [
+        196,
+        214
+      ],
+      "voxels": 8768
+    },
+    "disco_l1_l2": {
+      "axial": 170,
+      "coronal": 70,
+      "sagittal": 57,
+      "axialRange": [
+        163,
+        178
+      ],
+      "voxels": 11652
+    },
+    "disco_l2_l3": {
+      "axial": 132,
+      "coronal": 59,
+      "sagittal": 66,
+      "axialRange": [
+        126,
+        140
+      ],
+      "voxels": 14850
+    },
+    "disco_l3_l4": {
+      "axial": 94,
+      "coronal": 59,
+      "sagittal": 70,
+      "axialRange": [
+        87,
+        102
+      ],
+      "voxels": 16952
+    },
+    "disco_l4_l5": {
+      "axial": 56,
+      "coronal": 53,
+      "sagittal": 65,
+      "axialRange": [
+        47,
+        63
+      ],
+      "voxels": 14229
+    },
+    "disco_l5_s1": {
+      "axial": 21,
+      "coronal": 60,
+      "sagittal": 57,
+      "axialRange": [
+        7,
+        32
+      ],
+      "voxels": 10185
+    },
+    "canal_espinal": {
+      "axial": 206,
+      "coronal": 83,
+      "sagittal": 63,
+      "axialRange": [
+        30,
+        278
+      ],
+      "voxels": 43320
+    }
+  }
+}

@@ -200,6 +200,52 @@
           "glbUrl": "./assets/lower_limb/vh_female/organs_lower_limb.glb"
         }
       ]
+    },
+    "lumbar_mri": {
+      "defaultCaseId": "spider_5",
+      "cases": [
+        {
+          "id": "spider_5",
+          "label": "RM Lumbar 1 · SPIDER-5",
+          "description": "RM 3D T2-SPACE columna lumbar masculina: T11–L5, discos intervertebrales y canal espinal (15 estructuras)",
+          "metaUrl": "./assets/lumbar_mri/spider_5/volume_meta.json",
+          "ctUrl": "./assets/lumbar_mri/spider_5/ct_volume.i16.gz",
+          "labelUrl": "./assets/lumbar_mri/spider_5/label_volume.u8.gz",
+          "glbUrl": "./assets/lumbar_mri/spider_5/organs_lumbar_mri.glb"
+        },
+        {
+          "id": "spider_22",
+          "label": "RM Lumbar 2 · SPIDER-22",
+          "description": "RM 3D T2-SPACE columna lumbar femenina: T11–L5, discos y saco tecal con cambios degenerativos inferiores (15 estructuras)",
+          "metaUrl": "./assets/lumbar_mri/spider_22/volume_meta.json",
+          "ctUrl": "./assets/lumbar_mri/spider_22/ct_volume.i16.gz",
+          "labelUrl": "./assets/lumbar_mri/spider_22/label_volume.u8.gz",
+          "glbUrl": "./assets/lumbar_mri/spider_22/organs_lumbar_mri.glb"
+        }
+      ]
+    },
+    "abdomen_mri": {
+      "defaultCaseId": "amos_0554",
+      "cases": [
+        {
+          "id": "amos_0554",
+          "label": "RM Abdomen 1 · AMOS-0554",
+          "description": "RM abdominal 3D T1 multi-órgano: vísceras sólidas, tubo digestivo alto y grandes vasos (13 estructuras)",
+          "metaUrl": "./assets/abdomen_mri/amos_0554/volume_meta.json",
+          "ctUrl": "./assets/abdomen_mri/amos_0554/ct_volume.i16.gz",
+          "labelUrl": "./assets/abdomen_mri/amos_0554/label_volume.u8.gz",
+          "glbUrl": "./assets/abdomen_mri/amos_0554/organs_abdomen_mri.glb"
+        },
+        {
+          "id": "amos_0590",
+          "label": "RM Abdomen 2 · AMOS-0590",
+          "description": "RM abdominal 3D T1 poscontraste multi-órgano: hígado, páncreas, riñones, suprarrenales y vasos (13 estructuras)",
+          "metaUrl": "./assets/abdomen_mri/amos_0590/volume_meta.json",
+          "ctUrl": "./assets/abdomen_mri/amos_0590/ct_volume.i16.gz",
+          "labelUrl": "./assets/abdomen_mri/amos_0590/label_volume.u8.gz",
+          "glbUrl": "./assets/abdomen_mri/amos_0590/organs_abdomen_mri.glb"
+        }
+      ]
     }
   }
 }

@@ -229,7 +229,9 @@ function createOrganController({
       entry.organ.compartment === 'cintura_brazo' ||
       entry.organ.compartment === 'carpo' ||
       entry.organ.compartment === 'cadera_muslo' ||
-      entry.organ.compartment === 'tarso';
+      entry.organ.compartment === 'tarso' ||
+      entry.organ.compartment === 'discos_intervertebrales' ||
+      entry.organ.compartment === 'canal_espinal';
 
     let opacity =
       cfg.xray && isProminentInXray && cfg.vesselOpacity
