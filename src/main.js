@@ -175,8 +175,11 @@ async function initApp() {
   const sliceCounter = document.getElementById('sliceCounter');
   const btnSlicePrev = document.getElementById('btnSlicePrev');
   const btnSliceNext = document.getElementById('btnSliceNext');
-  const windowSelect = document.getElementById('windowSelect');
-  const overlaySelect = document.getElementById('overlaySelect');
+  const windowBtns = Array.from(document.querySelectorAll('[data-window]'));
+  const overlayBtns = Array.from(document.querySelectorAll('[data-overlay]'));
+  const btnCtZoomOut = document.getElementById('btnCtZoomOut');
+  const btnCtZoomReset = document.getElementById('btnCtZoomReset');
+  const btnCtZoomIn = document.getElementById('btnCtZoomIn');
   const ctHuReadout = document.getElementById('ctHuReadout');
   const ctOrganReadout = document.getElementById('ctOrganReadout');
 
@@ -537,8 +540,27 @@ async function initApp() {
     });
 
     compartmentFilter.value = state.compartment;
-    windowSelect.value = currentWindowKey;
-    overlaySelect.value = activeOverlayMode;
+    windowBtns.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.window === currentWindowKey);
+    });
+    overlayBtns.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.overlay === activeOverlayMode);
+    });
+
+    const ctZoom = typeof ctViewer.getZoom === 'function' ? ctViewer.getZoom() : 1;
+    if (btnCtZoomReset) {
+      btnCtZoomReset.textContent = `${Math.round(ctZoom * 100)}%`;
+      btnCtZoomReset.classList.toggle('active', ctZoom > 1.001);
+    }
+    if (btnCtZoomOut) {
+      btnCtZoomOut.disabled = ctZoom <= 1.001;
+    }
+    if (btnCtZoomIn) {
+      btnCtZoomIn.disabled = ctZoom >= 2.999;
+    }
+    if (ctCanvas) {
+      ctCanvas.style.cursor = ctZoom > 1.001 ? 'grab' : 'crosshair';
+    }
 
     btnExplode.classList.toggle('active', exploded);
     btnSkeletonRef.classList.toggle('active', skeletonRefVisible);
@@ -1152,15 +1174,48 @@ async function initApp() {
     syncSlicePlane();
   });
 
-  windowSelect.addEventListener('change', () => {
-    sound.unlock();
-    setWindow(windowSelect.value);
+  windowBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.unlock();
+      sound.playToggle();
+      setWindow(btn.dataset.window);
+    });
   });
 
-  overlaySelect.addEventListener('change', () => {
-    sound.unlock();
-    setOverlayMode(overlaySelect.value);
+  overlayBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.unlock();
+      sound.playToggle();
+      setOverlayMode(btn.dataset.overlay);
+    });
   });
+
+  if (btnCtZoomOut) {
+    btnCtZoomOut.addEventListener('click', () => {
+      sound.unlock();
+      sound.playToggle();
+      if (typeof ctViewer.stepZoom === 'function') ctViewer.stepZoom(-0.25);
+      syncUI();
+    });
+  }
+
+  if (btnCtZoomReset) {
+    btnCtZoomReset.addEventListener('click', () => {
+      sound.unlock();
+      sound.playToggle();
+      if (typeof ctViewer.resetZoom === 'function') ctViewer.resetZoom();
+      syncUI();
+    });
+  }
+
+  if (btnCtZoomIn) {
+    btnCtZoomIn.addEventListener('click', () => {
+      sound.unlock();
+      sound.playToggle();
+      if (typeof ctViewer.stepZoom === 'function') ctViewer.stepZoom(0.25);
+      syncUI();
+    });
+  }
 
   btnHint.addEventListener('click', () => {
     sound.unlock();
@@ -1223,7 +1278,48 @@ async function initApp() {
   btnExpandPanel.addEventListener('click', () => setPanelCollapsed(false));
 
   // 2D CT Canvas interactions
+  let ctPanState = null;
+  let suppressCtClick = false;
+
+  ctCanvas.addEventListener('pointerdown', (e) => {
+    suppressCtClick = false;
+    const z = typeof ctViewer.getZoom === 'function' ? ctViewer.getZoom() : 1;
+    if (e.button === 0 && z > 1.001) {
+      ctPanState = {
+        startX: e.clientX,
+        startY: e.clientY,
+        lastX: e.clientX,
+        lastY: e.clientY,
+        moved: false,
+      };
+    } else {
+      ctPanState = null;
+    }
+  });
+
   ctCanvas.addEventListener('pointermove', (e) => {
+    if (ctPanState) {
+      if ((e.buttons & 1) === 0) {
+        ctPanState = null;
+      } else {
+        const dx = e.clientX - ctPanState.lastX;
+        const dy = e.clientY - ctPanState.lastY;
+        ctPanState.lastX = e.clientX;
+        ctPanState.lastY = e.clientY;
+        if (!ctPanState.moved && Math.hypot(e.clientX - ctPanState.startX, e.clientY - ctPanState.startY) >= 5) {
+          ctPanState.moved = true;
+          suppressCtClick = true;
+        }
+        if (ctPanState.moved) {
+          ctCanvas.style.cursor = 'grabbing';
+          if (typeof ctViewer.panByClientDelta === 'function') {
+            ctViewer.panByClientDelta(dx, dy);
+          }
+          return;
+        }
+      }
+    }
+
     const sample = ctViewer.sampleAtClientPos(e.clientX, e.clientY);
     if (!sample || !sample.inBounds) {
       ctHuReadout.textContent = 'HU: —';
@@ -1253,6 +1349,16 @@ async function initApp() {
     }
   });
 
+  const endCtPan = () => {
+    ctPanState = null;
+    const z = typeof ctViewer.getZoom === 'function' ? ctViewer.getZoom() : 1;
+    ctCanvas.style.cursor = z > 1.001 ? 'grab' : 'crosshair';
+  };
+
+  ctCanvas.addEventListener('pointerup', endCtPan);
+  ctCanvas.addEventListener('pointercancel', endCtPan);
+  window.addEventListener('pointerup', endCtPan);
+
   ctCanvas.addEventListener('pointerleave', () => {
     ctHuReadout.textContent = 'HU: —';
     ctOrganReadout.textContent = 'Pasa el cursor por el TAC';
@@ -1263,6 +1369,10 @@ async function initApp() {
   });
 
   ctCanvas.addEventListener('click', (e) => {
+    if (suppressCtClick) {
+      suppressCtClick = false;
+      return;
+    }
     sound.unlock();
     const sample = ctViewer.sampleAtClientPos(e.clientX, e.clientY);
     if (sample && sample.organId) {
@@ -1275,8 +1385,13 @@ async function initApp() {
     (e) => {
       e.preventDefault();
       sound.unlock();
-      ctViewer.stepSlice(e.deltaY > 0 ? 1 : -1);
-      syncSlicePlane();
+      if (e.ctrlKey && typeof ctViewer.stepZoom === 'function') {
+        ctViewer.stepZoom(e.deltaY < 0 ? 0.25 : -0.25);
+        syncUI();
+      } else {
+        ctViewer.stepSlice(e.deltaY > 0 ? 1 : -1);
+        syncSlicePlane();
+      }
     },
     { passive: false }
   );
@@ -1575,6 +1690,11 @@ async function initApp() {
     },
     setOverlayMode(mode) {
       return setOverlayMode(mode);
+    },
+    setZoom(z) {
+      const next = typeof ctViewer.setZoom === 'function' ? ctViewer.setZoom(z) : 1;
+      syncUI();
+      return next;
     },
     cyclePreset() {
       return cyclePreset();

@@ -547,6 +547,19 @@ test('index.html prevents CT canvas clipping, includes fullscreen/case/skip cont
   assert.match(html, /id="btnNextCase"/);
   assert.match(html, /id="btnSkipTarget"/);
   assert.match(html, /id="loadingBadge"/);
+  assert.match(html, /data-window="abdomen"/);
+  assert.match(html, /data-overlay="contour"/);
+  assert.match(html, /id="btnCtZoomIn"/);
+  assert.match(html, /id="btnCtZoomOut"/);
+  assert.match(html, /id="btnCtZoomReset"/);
+
+  const canvasWrapMatch = html.match(/<div class="ct-canvas-wrap">([\s\S]*?)<div class="ct-slice-row">/);
+  assert.ok(canvasWrapMatch, 'Missing .ct-canvas-wrap container');
+  assert.equal(
+    canvasWrapMatch[1].includes('class="ct-readout"'),
+    true,
+    '.ct-readout must live inside .ct-canvas-wrap so it does not consume vertical space below the CT image'
+  );
 
   const viewportMatch = html.match(/<section class="viewport-wrap"[\s\S]*?<\/section>/);
   assert.ok(viewportMatch, 'Missing .viewport-wrap section');

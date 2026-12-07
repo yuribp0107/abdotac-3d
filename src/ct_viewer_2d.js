@@ -84,6 +84,9 @@ export async function createCTViewer2D(
   let ww = 400;
   let wl = 40;
   let overlayMode = 'contour';
+  let zoom = 1.0;
+  let panU = 0;
+  let panV = 0;
   let highlightState = {
     hoveredId: null,
     selectedId: null,
@@ -163,6 +166,7 @@ export async function createCTViewer2D(
 
   // Last rendered slice rect in #ctCanvas pixel coords for accurate hit-testing
   const drawRect = { x: 0, y: 0, w: 0, h: 0 };
+  const srcRect = { x: 0, y: 0, w: 0, h: 0 };
 
   function renderOffscreenSlice() {
     const spec = getPlaneSpec(currentPlane);
@@ -323,17 +327,28 @@ export async function createCTViewer2D(
     ctx.fillRect(0, 0, targetW, targetH);
 
     const spec = getPlaneSpec(currentPlane);
-    const pad = Math.round(18 * dpr);
+    const pad = Math.round(13 * dpr);
     const availW = Math.max(targetW - pad * 2, 16);
     const availH = Math.max(targetH - pad * 2, 16);
 
-    const physAspect = spec.physW / spec.physH;
-    let drawW = availW;
-    let drawH = drawW / physAspect;
-    if (drawH > availH) {
-      drawH = availH;
-      drawW = drawH * physAspect;
-    }
+    const baseScale = Math.min(availW / spec.physW, availH / spec.physH);
+    const effScale = baseScale * zoom;
+    const visPhysW = Math.min(spec.physW, availW / effScale);
+    const visPhysH = Math.min(spec.physH, availH / effScale);
+    const drawW = visPhysW * effScale;
+    const drawH = visPhysH * effScale;
+
+    const srcW = (visPhysW / spec.physW) * spec.sliceW;
+    const srcH = (visPhysH / spec.physH) * spec.sliceH;
+    const maxPanU = Math.max(0, (spec.sliceW - srcW) * 0.5);
+    const maxPanV = Math.max(0, (spec.sliceH - srcH) * 0.5);
+    panU = Math.min(Math.max(panU, -maxPanU), maxPanU);
+    panV = Math.min(Math.max(panV, -maxPanV), maxPanV);
+
+    srcRect.w = srcW;
+    srcRect.h = srcH;
+    srcRect.x = (spec.sliceW - srcW) * 0.5 + panU;
+    srcRect.y = (spec.sliceH - srcH) * 0.5 + panV;
 
     drawRect.x = Math.round((targetW - drawW) * 0.5);
     drawRect.y = Math.round((targetH - drawH) * 0.5);
@@ -342,14 +357,24 @@ export async function createCTViewer2D(
 
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(sliceCanvas, drawRect.x, drawRect.y, drawRect.w, drawRect.h);
+    ctx.drawImage(
+      sliceCanvas,
+      srcRect.x,
+      srcRect.y,
+      srcRect.w,
+      srcRect.h,
+      drawRect.x,
+      drawRect.y,
+      drawRect.w,
+      drawRect.h
+    );
 
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
     ctx.lineWidth = Math.max(1, dpr);
     ctx.strokeRect(drawRect.x, drawRect.y, drawRect.w, drawRect.h);
 
     // Radiological orientation edge markers (D, I, A, P, S, Inf)
-    const fontSize = Math.max(11, Math.round(12 * dpr));
+    const fontSize = Math.max(10, Math.round(11 * dpr));
     ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -365,7 +390,7 @@ export async function createCTViewer2D(
 
     const cx = drawRect.x + drawRect.w * 0.5;
     const cy = drawRect.y + drawRect.h * 0.5;
-    const offset = Math.round(9 * dpr);
+    const offset = Math.round(7 * dpr);
 
     drawEdgeLabel(labels.left, Math.max(offset, drawRect.x - offset), cy);
     drawEdgeLabel(labels.right, Math.min(targetW - offset, drawRect.x + drawRect.w + offset), cy);
@@ -388,6 +413,7 @@ export async function createCTViewer2D(
       ww,
       wl,
       overlayMode,
+      zoom,
       dims: { nx, ny, nz },
     };
   }
@@ -395,6 +421,8 @@ export async function createCTViewer2D(
   function setPlane(plane) {
     if (PLANES.includes(plane)) {
       currentPlane = plane;
+      panU = 0;
+      panV = 0;
       render();
     }
     return getSliceInfo();
@@ -485,8 +513,10 @@ export async function createCTViewer2D(
     const spec = getPlaneSpec(currentPlane);
     const uNorm = (px - drawRect.x) / drawRect.w;
     const vNorm = (py - drawRect.y) / drawRect.h;
-    const u = Math.min(Math.max(Math.floor(uNorm * spec.sliceW), 0), spec.sliceW - 1);
-    const v = Math.min(Math.max(Math.floor(vNorm * spec.sliceH), 0), spec.sliceH - 1);
+    const srcW = srcRect.w > 0 ? srcRect.w : spec.sliceW;
+    const srcH = srcRect.h > 0 ? srcRect.h : spec.sliceH;
+    const u = Math.min(Math.max(Math.floor(srcRect.x + uNorm * srcW), 0), spec.sliceW - 1);
+    const v = Math.min(Math.max(Math.floor(srcRect.y + vNorm * srcH), 0), spec.sliceH - 1);
 
     const [vx, vy, vz] = uvToVoxel(currentPlane, sliceIndices[currentPlane], u, v);
     const idx = voxelIndex(vx, vy, vz);
@@ -501,6 +531,43 @@ export async function createCTViewer2D(
       voxel: [vx, vy, vz],
       inBounds: true,
     };
+  }
+
+  function getZoom() {
+    return zoom;
+  }
+
+  function setZoom(nextZoom) {
+    const val = Number(nextZoom);
+    if (!Number.isFinite(val)) return zoom;
+    const clamped = Math.round(Math.min(Math.max(val, 1.0), 3.0) * 100) / 100;
+    zoom = clamped <= 1.001 ? 1.0 : clamped;
+    if (zoom === 1.0) {
+      panU = 0;
+      panV = 0;
+    }
+    render();
+    return zoom;
+  }
+
+  function stepZoom(delta) {
+    return setZoom(zoom + (Number(delta) || 0));
+  }
+
+  function resetZoom() {
+    return setZoom(1.0);
+  }
+
+  function panByClientDelta(dxCss, dyCss) {
+    if (zoom <= 1.001 || !canvas || typeof canvas.getBoundingClientRect !== 'function') return;
+    if (drawRect.w <= 0 || drawRect.h <= 0 || srcRect.w <= 0 || srcRect.h <= 0) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const dxCanvas = (Number(dxCss) || 0) * (canvas.width / rect.width);
+    const dyCanvas = (Number(dyCss) || 0) * (canvas.height / rect.height);
+    panU -= dxCanvas * (srcRect.w / drawRect.w);
+    panV -= dyCanvas * (srcRect.h / drawRect.h);
+    render();
   }
 
   function getSliceCanvas() {
@@ -569,6 +636,9 @@ export async function createCTViewer2D(
     sliceIndices.axial = Math.floor(nz / 2);
     sliceIndices.coronal = Math.floor(ny / 2);
     sliceIndices.sagittal = Math.floor(nx / 2);
+    zoom = 1.0;
+    panU = 0;
+    panV = 0;
 
     render();
     return getSliceInfo();
@@ -604,6 +674,11 @@ export async function createCTViewer2D(
     setHighlight,
     jumpToOrgan,
     sampleAtClientPos,
+    getZoom,
+    setZoom,
+    stepZoom,
+    resetZoom,
+    panByClientDelta,
     getSliceCanvas,
     render,
     loadVolume,
