@@ -221,7 +221,8 @@ function createOrganController({
       entry.organ.compartment === 'cardiaco' ||
       entry.organ.compartment === 'sistema_ventricular' ||
       entry.organ.compartment === 'nucleos_profundos' ||
-      entry.organ.compartment === 'columna_lumbar' ||
+      entry.organ.compartment === 'cintura_escapular_torax' ||
+      entry.organ.compartment === 'columna_vertebral' ||
       entry.organ.compartment === 'pelvis_cadera';
 
     let opacity =

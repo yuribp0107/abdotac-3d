@@ -115,20 +115,20 @@
         {
           "id": "s0004",
           "label": "MSK 1 · s0004",
-          "description": "Columna lumbar, pelvis, cadera y musculatura glútea/lumbar (20 estructuras)",
+          "description": "Tórax, abdomen y pelvis MSK completo: cintura escapular, costillas, columna T1–S5, pelvis y músculos (31 estructuras)",
           "metaUrl": "./assets/msk/s0004/volume_meta.json",
           "ctUrl": "./assets/msk/s0004/ct_volume.i16.gz",
           "labelUrl": "./assets/msk/s0004/label_volume.u8.gz",
           "glbUrl": "./assets/msk/s0004/organs_msk.glb"
         },
         {
-          "id": "s0010",
-          "label": "MSK 2 · s0010",
-          "description": "Columna lumbar, pelvis, cadera y musculatura glútea/lumbar (20 estructuras)",
-          "metaUrl": "./assets/msk/s0010/volume_meta.json",
-          "ctUrl": "./assets/msk/s0010/ct_volume.i16.gz",
-          "labelUrl": "./assets/msk/s0010/label_volume.u8.gz",
-          "glbUrl": "./assets/msk/s0010/organs_msk.glb"
+          "id": "s0019",
+          "label": "MSK 2 · s0019",
+          "description": "Tórax, abdomen y pelvis MSK completo: cintura escapular, costillas, columna T1–S5, pelvis y músculos (31 estructuras)",
+          "metaUrl": "./assets/msk/s0019/volume_meta.json",
+          "ctUrl": "./assets/msk/s0019/ct_volume.i16.gz",
+          "labelUrl": "./assets/msk/s0019/label_volume.u8.gz",
+          "glbUrl": "./assets/msk/s0019/organs_msk.glb"
         }
       ]
     }

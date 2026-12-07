@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Construye los activos reales de TAC musculoesquelético y mallas 3D para AbdoTAC 3D (región MSK)
+Construye los activos reales de TAC musculoesquelético de cuerpo completo
+(tórax, abdomen y pelvis) y mallas 3D para AbdoTAC 3D (región MSK)
 a partir de un caso de MedOtter/totalsegmentator-organs (CC-BY-4.0).
 
 Uso:
@@ -38,37 +39,42 @@ from build_ct_abdomen_assets import (  # noqa: E402
     taubin_smooth,
 )
 
-MSK_FILES = ("ct.nii.gz", "muscles_label.nii.gz", "vertebrae_label.nii.gz")
+MSK_FILES = ("ct.nii.gz", "muscles_label.nii.gz", "vertebrae_label.nii.gz", "ribs_label.nii.gz")
 
-# Prioridad de solapamiento: huesos individuales > musculatura profunda > intermedia > superficial
+# Prioridad de solapamiento: huesos individuales/cinturas > parrilla costal > musculatura profunda > intermedia > superficial
 MSK_ORGAN_SPECS = [
-    {"label": 1, "id": "vertebra_l1", "src": ("vert", (8,)), "step": 2, "iso": 0.40, "sigma": 0.8},
-    {"label": 2, "id": "vertebra_l2", "src": ("vert", (9,)), "step": 2, "iso": 0.40, "sigma": 0.8},
-    {"label": 3, "id": "vertebra_l3", "src": ("vert", (10,)), "step": 2, "iso": 0.40, "sigma": 0.8},
-    {"label": 4, "id": "vertebra_l4", "src": ("vert", (11,)), "step": 2, "iso": 0.40, "sigma": 0.8},
-    {"label": 5, "id": "vertebra_l5", "src": ("vert", (12,)), "step": 2, "iso": 0.40, "sigma": 0.8},
-    {"label": 6, "id": "sacro", "src": ("vert", (0,)), "step": 2, "iso": 0.40, "sigma": 0.85},
-    {"label": 7, "id": "coxal_derecho", "src": ("musc", (14,)), "step": 3, "iso": 0.42, "sigma": 0.85},
-    {"label": 8, "id": "coxal_izquierdo", "src": ("musc", (13,)), "step": 3, "iso": 0.42, "sigma": 0.85},
-    {"label": 9, "id": "femur_derecho", "src": ("musc", (6,)), "step": 2, "iso": 0.42, "sigma": 0.85},
-    {"label": 10, "id": "femur_izquierdo", "src": ("musc", (5,)), "step": 2, "iso": 0.42, "sigma": 0.85},
-    {"label": 11, "id": "iliopsoas_derecho", "src": ("musc", (18,)), "step": 3, "iso": 0.40, "sigma": 0.85},
-    {"label": 12, "id": "iliopsoas_izquierdo", "src": ("musc", (17,)), "step": 3, "iso": 0.40, "sigma": 0.85},
-    {"label": 19, "id": "gluteo_menor_derecho", "src": ("musc", (12,)), "step": 2, "iso": 0.38, "sigma": 0.85},
-    {"label": 20, "id": "gluteo_menor_izquierdo", "src": ("musc", (11,)), "step": 2, "iso": 0.38, "sigma": 0.85},
-    {"label": 17, "id": "gluteo_medio_derecho", "src": ("musc", (10,)), "step": 3, "iso": 0.40, "sigma": 0.85},
-    {"label": 18, "id": "gluteo_medio_izquierdo", "src": ("musc", (9,)), "step": 3, "iso": 0.40, "sigma": 0.85},
-    {"label": 13, "id": "erector_espinal_derecho", "src": ("musc", (1,)), "step": 3, "iso": 0.40, "sigma": 0.85},
-    {"label": 14, "id": "erector_espinal_izquierdo", "src": ("musc", (0,)), "step": 3, "iso": 0.40, "sigma": 0.85},
-    {"label": 15, "id": "gluteo_mayor_derecho", "src": ("musc", (8,)), "step": 3, "iso": 0.42, "sigma": 0.85},
-    {"label": 16, "id": "gluteo_mayor_izquierdo", "src": ("musc", (7,)), "step": 3, "iso": 0.42, "sigma": 0.85},
+    {"label": 1, "id": "clavicula_derecha", "src": ("musc", (4,)), "step": 2, "iso": 0.36, "sigma": 0.8},
+    {"label": 2, "id": "clavicula_izquierda", "src": ("musc", (3,)), "step": 2, "iso": 0.36, "sigma": 0.8},
+    {"label": 3, "id": "escapula_derecha", "src": ("musc", (20,)), "step": 3, "iso": 0.36, "sigma": 0.85},
+    {"label": 4, "id": "escapula_izquierda", "src": ("musc", (19,)), "step": 3, "iso": 0.36, "sigma": 0.85},
+    {"label": 5, "id": "humero_derecho", "src": ("musc", (16,)), "step": 2, "iso": 0.40, "sigma": 0.85},
+    {"label": 6, "id": "humero_izquierdo", "src": ("musc", (15,)), "step": 2, "iso": 0.40, "sigma": 0.85},
+    {"label": 7, "id": "costillas_derechas", "src": ("ribs", (12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23)), "step": 3, "iso": 0.34, "sigma": 0.8},
+    {"label": 8, "id": "costillas_izquierdas", "src": ("ribs", (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)), "step": 3, "iso": 0.34, "sigma": 0.8},
+    {"label": 9, "id": "columna_toracica_sup", "src": ("vert", (13, 17, 18, 19)), "step": 3, "iso": 0.40, "sigma": 0.8},
+    {"label": 10, "id": "columna_toracica_med", "src": ("vert", (20, 21, 22, 23)), "step": 3, "iso": 0.40, "sigma": 0.8},
+    {"label": 11, "id": "columna_toracica_inf", "src": ("vert", (24, 14, 15, 16)), "step": 3, "iso": 0.40, "sigma": 0.8},
+    {"label": 12, "id": "vertebra_l1", "src": ("vert", (8,)), "step": 2, "iso": 0.40, "sigma": 0.8},
+    {"label": 13, "id": "vertebra_l2", "src": ("vert", (9,)), "step": 2, "iso": 0.40, "sigma": 0.8},
+    {"label": 14, "id": "vertebra_l3", "src": ("vert", (10,)), "step": 2, "iso": 0.40, "sigma": 0.8},
+    {"label": 15, "id": "vertebra_l4", "src": ("vert", (11,)), "step": 2, "iso": 0.40, "sigma": 0.8},
+    {"label": 16, "id": "vertebra_l5", "src": ("vert", (12,)), "step": 2, "iso": 0.40, "sigma": 0.8},
+    {"label": 17, "id": "sacro", "src": ("vert", (0,)), "step": 3, "iso": 0.40, "sigma": 0.85},
+    {"label": 18, "id": "coxal_derecho", "src": ("musc", (14,)), "step": 3, "iso": 0.42, "sigma": 0.85},
+    {"label": 19, "id": "coxal_izquierdo", "src": ("musc", (13,)), "step": 3, "iso": 0.42, "sigma": 0.85},
+    {"label": 20, "id": "femur_derecho", "src": ("musc", (6,)), "step": 2, "iso": 0.42, "sigma": 0.85},
+    {"label": 21, "id": "femur_izquierdo", "src": ("musc", (5,)), "step": 2, "iso": 0.42, "sigma": 0.85},
+    {"label": 22, "id": "erector_espinal_derecho", "src": ("musc", (1,)), "step": 3, "iso": 0.40, "sigma": 0.85},
+    {"label": 23, "id": "erector_espinal_izquierdo", "src": ("musc", (0,)), "step": 3, "iso": 0.40, "sigma": 0.85},
+    {"label": 24, "id": "iliopsoas_derecho", "src": ("musc", (18,)), "step": 3, "iso": 0.40, "sigma": 0.85},
+    {"label": 25, "id": "iliopsoas_izquierdo", "src": ("musc", (17,)), "step": 3, "iso": 0.40, "sigma": 0.85},
+    {"label": 30, "id": "gluteo_menor_derecho", "src": ("musc", (12,)), "step": 2, "iso": 0.38, "sigma": 0.85},
+    {"label": 31, "id": "gluteo_menor_izquierdo", "src": ("musc", (11,)), "step": 2, "iso": 0.38, "sigma": 0.85},
+    {"label": 28, "id": "gluteo_medio_derecho", "src": ("musc", (10,)), "step": 3, "iso": 0.40, "sigma": 0.85},
+    {"label": 29, "id": "gluteo_medio_izquierdo", "src": ("musc", (9,)), "step": 3, "iso": 0.40, "sigma": 0.85},
+    {"label": 26, "id": "gluteo_mayor_derecho", "src": ("musc", (8,)), "step": 3, "iso": 0.42, "sigma": 0.85},
+    {"label": 27, "id": "gluteo_mayor_izquierdo", "src": ("musc", (7,)), "step": 3, "iso": 0.42, "sigma": 0.85},
 ]
-
-MSK_Z_BOUND_IDS = {
-    spec["id"]
-    for spec in MSK_ORGAN_SPECS
-    if spec["id"] not in ("erector_espinal_derecho", "erector_espinal_izquierdo")
-}
 
 
 def write_msk_attribution(
@@ -82,9 +88,9 @@ def write_msk_attribution(
   - Texto de la licencia: https://creativecommons.org/licenses/by/4.0/deed.es
 
 ## Activos Generados para AbdoTAC 3D · MSK
-- `ct_volume.i16.gz`: Volumen TAC lumbo-pélvico real en Unidades Hounsfield (`int16` little-endian, `[Z, Y, X] = [{meta['dims'][2]}, {meta['dims'][1]}, {meta['dims'][0]}]`, {ct_bytes / 1024:.1f} KB).
-- `label_volume.u8.gz`: Máscara anatómica multi-estructura (`uint8`, etiquetas `0..20`, {lbl_bytes / 1024:.1f} KB).
-- `organs_msk.glb`: Mallas 3D suavizadas de 20 estructuras óseas y musculares lumbo-pélvicas + esqueleto de referencia ({glb_bytes / (1024 * 1024):.2f} MB).
+- `ct_volume.i16.gz`: Volumen TAC tóraco-abdomino-pélvico real en Unidades Hounsfield (`int16` little-endian, `[Z, Y, X] = [{meta['dims'][2]}, {meta['dims'][1]}, {meta['dims'][0]}]`, {ct_bytes / 1024:.1f} KB).
+- `label_volume.u8.gz`: Máscara anatómica multi-estructura (`uint8`, etiquetas `0..31`, {lbl_bytes / 1024:.1f} KB).
+- `organs_msk.glb`: Mallas 3D suavizadas de 31 estructuras óseas y musculares de tórax, abdomen y pelvis + esqueleto de referencia ({glb_bytes / (1024 * 1024):.2f} MB).
 """
     dest.write_text(content, encoding="utf-8")
 
@@ -101,29 +107,31 @@ def build_msk_case(case_id: str, assets_dir: Path) -> dict:
     ct_raw, raw_spacing = load_nifti(cache_dir / "ct.nii.gz", np.int32, apply_scaling=True)
     musc_raw, _ = load_nifti(cache_dir / "muscles_label.nii.gz", np.uint8)
     vert_raw, _ = load_nifti(cache_dir / "vertebrae_label.nii.gz", np.uint8)
+    ribs_raw, _ = load_nifti(cache_dir / "ribs_label.nii.gz", np.uint8)
 
+    src_raw_map = {"musc": musc_raw, "vert": vert_raw, "ribs": ribs_raw}
     union_z = np.zeros(ct_raw.shape[2], dtype=bool)
     for spec in MSK_ORGAN_SPECS:
-        src_arr = vert_raw if spec["src"][0] == "vert" else musc_raw
+        src_arr = src_raw_map[spec["src"][0]]
         m = np.zeros(ct_raw.shape, dtype=bool)
         for ch in spec["src"][1]:
             m |= src_arr[ch] > 127
         if not np.any(m):
             raise RuntimeError(f"[{case_id}:msk] Estructura faltante en bruto: {spec['id']}")
-        if spec["id"] in MSK_Z_BOUND_IDS:
-            union_z |= m.any(axis=(0, 1))
+        union_z |= m.any(axis=(0, 1))
 
     z_idx = np.where(union_z)[0]
-    z_lo = max(0, int(z_idx.min()) - 6)
-    z_hi = min(ct_raw.shape[2], int(z_idx.max()) + 14)
+    z_lo = max(0, int(z_idx.min()) - 4)
+    z_hi = min(ct_raw.shape[2], int(z_idx.max()) + 4)
 
     ct_crop = np.transpose(ct_raw[:, :, z_lo:z_hi], (2, 1, 0))
     musc_crop = np.transpose(musc_raw[:, :, :, z_lo:z_hi], (0, 3, 2, 1))
     vert_crop = np.transpose(vert_raw[:, :, :, z_lo:z_hi], (0, 3, 2, 1))
+    ribs_crop = np.transpose(ribs_raw[:, :, :, z_lo:z_hi], (0, 3, 2, 1))
 
     def raw_mask(oid: str) -> np.ndarray:
         spec = next(s for s in MSK_ORGAN_SPECS if s["id"] == oid)
-        src_arr = vert_crop if spec["src"][0] == "vert" else musc_crop
+        src_arr = {"musc": musc_crop, "vert": vert_crop, "ribs": ribs_crop}[spec["src"][0]]
         m = np.zeros(ct_crop.shape, dtype=bool)
         for ch in spec["src"][1]:
             m |= src_arr[ch] > 127
@@ -138,43 +146,47 @@ def build_msk_case(case_id: str, assets_dir: Path) -> dict:
         ct_crop = ct_crop[:, :, ::-1]
         musc_crop = musc_crop[:, :, :, ::-1]
         vert_crop = vert_crop[:, :, :, ::-1]
+        ribs_crop = ribs_crop[:, :, :, ::-1]
 
     # Y: Anterior ('A', arriba) < Posterior ('P', abajo) => iliopsoas_derecho < gluteo_mayor_derecho
     if centroid_axis(raw_mask("iliopsoas_derecho"), 1) > centroid_axis(raw_mask("gluteo_mayor_derecho"), 1):
         ct_crop = ct_crop[:, ::-1, :]
         musc_crop = musc_crop[:, :, ::-1, :]
         vert_crop = vert_crop[:, :, ::-1, :]
+        ribs_crop = ribs_crop[:, :, ::-1, :]
 
-    # Z: Inferior ('Inf', 0) -> Superior ('S', nz-1) => vertebra_l1 > femur_derecho
-    if centroid_axis(raw_mask("vertebra_l1"), 0) < centroid_axis(raw_mask("femur_derecho"), 0):
+    # Z: Inferior ('Inf', 0) -> Superior ('S', nz-1) => clavicula_derecha > femur_derecho
+    if centroid_axis(raw_mask("clavicula_derecha"), 0) < centroid_axis(raw_mask("femur_derecho"), 0):
         ct_crop = ct_crop[::-1, :, :]
         musc_crop = musc_crop[:, ::-1, :, :]
         vert_crop = vert_crop[:, ::-1, :, :]
+        ribs_crop = ribs_crop[:, ::-1, :, :]
 
-    # Recorte XY ajustado al contorno corporal + estructuras MSK
+    # Recorte XY ajustado al contorno corporal + todas las estructuras MSK
     fg_body = ct_crop > -450
     for spec in MSK_ORGAN_SPECS:
         fg_body |= raw_mask(spec["id"])
     fg_xy = fg_body.any(axis=0)
     ys_fg, xs_fg = np.where(fg_xy)
     if ys_fg.size > 0 and xs_fg.size > 0:
-        y_lo = max(0, int(ys_fg.min()) - 12)
-        y_hi = min(ct_crop.shape[1], int(ys_fg.max()) + 13)
-        x_lo = max(0, int(xs_fg.min()) - 12)
-        x_hi = min(ct_crop.shape[2], int(xs_fg.max()) + 13)
+        y_lo = max(0, int(ys_fg.min()) - 10)
+        y_hi = min(ct_crop.shape[1], int(ys_fg.max()) + 11)
+        x_lo = max(0, int(xs_fg.min()) - 10)
+        x_hi = min(ct_crop.shape[2], int(xs_fg.max()) + 11)
         ct_crop = ct_crop[:, y_lo:y_hi, x_lo:x_hi]
         musc_crop = musc_crop[:, :, y_lo:y_hi, x_lo:x_hi]
         vert_crop = vert_crop[:, :, y_lo:y_hi, x_lo:x_hi]
+        ribs_crop = ribs_crop[:, :, y_lo:y_hi, x_lo:x_hi]
 
     sx_raw, sy_raw, sz_raw = raw_spacing
     nz_c, ny_c, nx_c = ct_crop.shape
     ds_x = choose_stride(nx_c, sx_raw, max_dim=320, target_mm=1.5)
     ds_y = choose_stride(ny_c, sy_raw, max_dim=280, target_mm=1.5)
-    ds_z = choose_stride(nz_c, sz_raw, max_dim=176, target_mm=3.0)
+    ds_z = choose_stride(nz_c, sz_raw, max_dim=230, target_mm=3.0)
 
     mesh_base_x = choose_stride(nx_c, sx_raw, max_dim=168, target_mm=3.0)
     mesh_base_y = choose_stride(ny_c, sy_raw, max_dim=140, target_mm=3.0)
-    mesh_base_z = choose_stride(nz_c, sz_raw, max_dim=176, target_mm=3.0)
+    mesh_base_z = choose_stride(nz_c, sz_raw, max_dim=230, target_mm=3.0)
 
     ct_xy = ct_crop[:, ::ds_y, ::ds_x]
     if ds_z > 1:
@@ -202,7 +214,7 @@ def build_msk_case(case_id: str, assets_dir: Path) -> dict:
 
     def build_mask(spec: dict, strides_zyx: tuple[int, int, int]) -> np.ndarray:
         sz_s, sy_s, sx_s = strides_zyx
-        src_arr = vert_crop if spec["src"][0] == "vert" else musc_crop
+        src_arr = {"musc": musc_crop, "vert": vert_crop, "ribs": ribs_crop}[spec["src"][0]]
         if sz_s > 1 or sy_s > 1 or sx_s > 1:
             src_arr = src_arr[:, ::sz_s, ::sy_s, ::sx_s]
         m = np.zeros(src_arr.shape[1:], dtype=bool)
@@ -233,24 +245,35 @@ def build_msk_case(case_id: str, assets_dir: Path) -> dict:
         }
         label_to_id[str(lbl_idx)] = oid
 
+    assert organ_slices["clavicula_derecha"]["sagittal"] < organ_slices["clavicula_izquierda"]["sagittal"], (
+        f"[{case_id}:msk] Orientación X inválida en clavículas"
+    )
+    assert organ_slices["costillas_derechas"]["sagittal"] < organ_slices["costillas_izquierdas"]["sagittal"], (
+        f"[{case_id}:msk] Orientación X inválida en costillas"
+    )
     assert organ_slices["coxal_derecho"]["sagittal"] < organ_slices["coxal_izquierdo"]["sagittal"], (
         f"[{case_id}:msk] Orientación X inválida en coxales"
     )
     assert organ_slices["femur_derecho"]["sagittal"] < organ_slices["femur_izquierdo"]["sagittal"], (
         f"[{case_id}:msk] Orientación X inválida en fémures"
     )
+    assert organ_slices["clavicula_derecha"]["coronal"] < organ_slices["escapula_derecha"]["coronal"], (
+        f"[{case_id}:msk] Orientación Y inválida: clavícula vs escápula"
+    )
     assert organ_slices["iliopsoas_derecho"]["coronal"] < organ_slices["gluteo_mayor_derecho"]["coronal"], (
         f"[{case_id}:msk] Orientación Y inválida: iliopsoas vs glúteo mayor"
     )
     assert (
-        organ_slices["vertebra_l1"]["axial"]
+        organ_slices["clavicula_derecha"]["axial"]
+        > organ_slices["columna_toracica_med"]["axial"]
+        > organ_slices["vertebra_l1"]["axial"]
         > organ_slices["vertebra_l5"]["axial"]
         > organ_slices["sacro"]["axial"]
         > organ_slices["femur_derecho"]["axial"]
-    ), f"[{case_id}:msk] Orientación Z inválida en columna/sacro/fémur"
+    ), f"[{case_id}:msk] Orientación Z inválida en tronco completo MSK"
 
-    target_height = 1.05
-    y_base = 0.08
+    target_height = 1.18
+    y_base = 0.06
     sx_mm, sy_mm, sz_mm = spacing_mm
     phys_height_mm = max((nz - 1) * sz_mm, 1e-6)
     scale_m_per_mm = target_height / phys_height_mm
@@ -270,12 +293,21 @@ def build_msk_case(case_id: str, assets_dir: Path) -> dict:
             max(1, int(round(mesh_base_x * step / 2.0))),
         )
 
-    bone_spec_ids = {spec["id"] for spec in MSK_ORGAN_SPECS if spec["label"] <= 10}
+    bone_spec_ids = {spec["id"] for spec in MSK_ORGAN_SPECS if spec["label"] <= 21}
     glb_path = assets_dir / "organs_msk.glb"
     glb_bytes = 0
-    thin_structures = {"gluteo_menor_derecho", "gluteo_menor_izquierdo", "sacro"}
+    thin_structures = {
+        "clavicula_derecha",
+        "clavicula_izquierda",
+        "costillas_derechas",
+        "costillas_izquierdas",
+        "escapula_derecha",
+        "escapula_izquierda",
+        "gluteo_menor_derecho",
+        "gluteo_menor_izquierdo",
+    }
 
-    for boost in (0, 1, 2, 3):
+    for boost in (0, 1, 2, 3, 4):
         nodes_data = []
         for spec in MSK_ORGAN_SPECS:
             eff_step = spec["step"] + (boost if spec["step"] >= 2 else (boost // 2))
@@ -376,7 +408,7 @@ def build_msk_case(case_id: str, assets_dir: Path) -> dict:
 def main() -> None:
     root = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(
-        description="Construir activos TAC musculoesquelético 2D y 3D desde TotalSegmentator"
+        description="Construir activos TAC musculoesquelético de tórax, abdomen y pelvis desde TotalSegmentator"
     )
     parser.add_argument("--case", default="s0004", help="ID del caso en MedOtter/totalsegmentator-organs")
     parser.add_argument("--out-dir", default="", help="Directorio de salida (por defecto assets/msk/<case>)")

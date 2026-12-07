@@ -58,8 +58,8 @@ export async function createCTViewer2D(
   let sy = 3;
   let sz = 3;
 
-  // Organ lookup table for labels 1..31 (updated per anatomical region)
-  const maxLabel = 32;
+  // Organ lookup table for labels 1..63 (updated per anatomical region)
+  const maxLabel = 64;
   const organIdByLabel = new Array(maxLabel).fill(null);
   const organRgbByLabel = new Array(maxLabel).fill(null);
 

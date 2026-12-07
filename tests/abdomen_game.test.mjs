@@ -1129,11 +1129,11 @@ test('Generated volume_meta.json assets have native 1.0mm brain spacing and <=1.
   }
 });
 
-test('MSK_ORGANS defines 20 musculoskeletal structures (1..20) and passes validateRegionDataset + MSK_WINDOWS', () => {
-  assert.equal(MSK_ORGANS.length, 20);
+test('MSK_ORGANS defines 31 full-trunk musculoskeletal structures (1..31) and passes validateRegionDataset + MSK_WINDOWS', () => {
+  assert.equal(MSK_ORGANS.length, 31);
   assert.deepEqual(
     MSK_ORGANS.map((o) => o.labelIndex),
-    Array.from({ length: 20 }, (_, i) => i + 1)
+    Array.from({ length: 31 }, (_, i) => i + 1)
   );
   const res = validateRegionDataset(MSK_ORGANS, MSK_COMPARTMENTS);
   assert.equal(res.valid, true, `MSK validation errors: ${res.errors.join('; ')}`);
@@ -1144,16 +1144,19 @@ test('MSK_ORGANS defines 20 musculoskeletal structures (1..20) and passes valida
   assert.equal(MSK_WINDOWS.muscle.ww, 300);
   assert.equal(MSK_WINDOWS.muscle.wl, 50);
 
-  assert.equal(getRegionOrganById('msk', 'vertebra_l4')?.labelIndex, 4);
+  assert.equal(getRegionOrganById('msk', 'clavicula_derecha')?.labelIndex, 1);
+  assert.equal(getRegionOrganById('msk', 'vertebra_l4')?.labelIndex, 15);
+  assert.equal(getRegionOrganById('msk', 'costillas_derechas')?.defaultOpacity, 0.72);
   assert.equal(getRegionOrganById('msk', 'gluteo_mayor_derecho')?.defaultOpacity, 0.42);
-  assert.equal(getRegionOrgansByCompartment('msk', 'columna_lumbar').length, 6);
+  assert.equal(getRegionOrgansByCompartment('msk', 'cintura_escapular_torax').length, 8);
+  assert.equal(getRegionOrgansByCompartment('msk', 'columna_vertebral').length, 9);
   assert.equal(getRegionOrgansByCompartment('msk', 'pelvis_cadera').length, 4);
-  assert.equal(getRegionOrgansByCompartment('msk', 'musculos_lumbares').length, 4);
+  assert.equal(getRegionOrgansByCompartment('msk', 'musculos_tronco').length, 4);
   assert.equal(getRegionOrgansByCompartment('msk', 'musculos_gluteos').length, 6);
   assert.equal(REGIONS.msk.defaultWindow, 'bone');
 });
 
-test('GameEngine setRegion("msk") tracks 20 structures in isolated MSK storage', () => {
+test('GameEngine setRegion("msk") tracks 31 structures in isolated MSK storage', () => {
   const storage = createMemoryStorage();
   const engine = createGameEngine({ storage });
 
@@ -1163,7 +1166,7 @@ test('GameEngine setRegion("msk") tracks 20 structures in isolated MSK storage',
 
   const mskState = engine.setRegion('msk');
   assert.equal(mskState.region, 'msk');
-  assert.equal(mskState.mastery.totalCount, 20);
+  assert.equal(mskState.mastery.totalCount, 31);
   assert.deepEqual(mskState.discoveredIds, []);
 
   engine.setCompartment('pelvis_cadera');
@@ -1178,7 +1181,7 @@ test('GameEngine setRegion("msk") tracks 20 structures in isolated MSK storage',
   assert.ok(storage.getItem('abdo_tac_3d_msk_progress_v1'));
 });
 
-test('cases_manifest.json MSK cases have valid CT/label volumes, 20 structures > 0 voxels, orientation, and GLB < 3 MB', async () => {
+test('cases_manifest.json MSK cases have valid full-trunk CT/label volumes, 31 structures > 0 voxels, orientation, and GLB < 3 MB', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const rootDir = path.resolve(testDir, '..');
   const manifest = JSON.parse(
@@ -1187,6 +1190,10 @@ test('cases_manifest.json MSK cases have valid CT/label volumes, 20 structures >
 
   assert.ok(manifest.regions?.msk?.cases?.length >= 2);
   assert.equal(manifest.regions.msk.defaultCaseId, 's0004');
+  assert.deepEqual(
+    manifest.regions.msk.cases.map((c) => c.id),
+    ['s0004', 's0019']
+  );
 
   const expectedMskIds = MSK_ORGANS.map((o) => o.id);
 
@@ -1196,7 +1203,7 @@ test('cases_manifest.json MSK cases have valid CT/label volumes, 20 structures >
     assert.equal(meta.region, 'msk');
     const [nx, ny, nz] = meta.dims;
     const voxelCount = nx * ny * nz;
-    assert.ok(voxelCount > 1000000, `${entry.id} MSK voxelCount too small`);
+    assert.ok(voxelCount > 2000000, `${entry.id} full-trunk MSK voxelCount too small`);
 
     const ctBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.ctUrl)));
     assert.equal(ctBuf.byteLength, voxelCount * 2, `${entry.id} MSK CT size mismatch`);
@@ -1212,10 +1219,10 @@ test('cases_manifest.json MSK cases have valid CT/label volumes, 20 structures >
 
     const labelBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.labelUrl)));
     assert.equal(labelBuf.byteLength, voxelCount, `${entry.id} MSK label size mismatch`);
-    const counts = new Uint32Array(21);
+    const counts = new Uint32Array(32);
     for (let i = 0; i < labelBuf.length; i += 1) {
       const lbl = labelBuf[i];
-      assert.ok(lbl <= 20, `${entry.id} unexpected MSK label ${lbl} > 20`);
+      assert.ok(lbl <= 31, `${entry.id} unexpected MSK label ${lbl} > 31`);
       counts[lbl] += 1;
     }
 
@@ -1226,6 +1233,14 @@ test('cases_manifest.json MSK cases have valid CT/label volumes, 20 structures >
     }
 
     assert.ok(
+      meta.organSlices.clavicula_derecha.sagittal < meta.organSlices.clavicula_izquierda.sagittal,
+      `${entry.id}: invalid MSK clavicle X orientation`
+    );
+    assert.ok(
+      meta.organSlices.costillas_derechas.sagittal < meta.organSlices.costillas_izquierdas.sagittal,
+      `${entry.id}: invalid MSK ribs X orientation`
+    );
+    assert.ok(
       meta.organSlices.coxal_derecho.sagittal < meta.organSlices.coxal_izquierdo.sagittal,
       `${entry.id}: invalid MSK pelvis X orientation`
     );
@@ -1234,11 +1249,14 @@ test('cases_manifest.json MSK cases have valid CT/label volumes, 20 structures >
       `${entry.id}: invalid MSK femur X orientation`
     );
     assert.ok(
-      meta.organSlices.iliopsoas_derecho.coronal < meta.organSlices.gluteo_mayor_derecho.coronal,
+      meta.organSlices.clavicula_derecha.coronal < meta.organSlices.escapula_derecha.coronal &&
+        meta.organSlices.iliopsoas_derecho.coronal < meta.organSlices.gluteo_mayor_derecho.coronal,
       `${entry.id}: invalid MSK Y orientation`
     );
     assert.ok(
-      meta.organSlices.vertebra_l1.axial > meta.organSlices.vertebra_l5.axial &&
+      meta.organSlices.clavicula_derecha.axial > meta.organSlices.columna_toracica_med.axial &&
+        meta.organSlices.columna_toracica_med.axial > meta.organSlices.vertebra_l1.axial &&
+        meta.organSlices.vertebra_l1.axial > meta.organSlices.vertebra_l5.axial &&
         meta.organSlices.vertebra_l5.axial > meta.organSlices.sacro.axial &&
         meta.organSlices.sacro.axial > meta.organSlices.femur_derecho.axial,
       `${entry.id}: invalid MSK Z orientation`
