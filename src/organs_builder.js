@@ -218,7 +218,9 @@ function createOrganController({
     const isProminentInXray =
       entry.organ.compartment === 'vascular' ||
       entry.organ.compartment === 'vascular_toracico' ||
-      entry.organ.compartment === 'cardiaco';
+      entry.organ.compartment === 'cardiaco' ||
+      entry.organ.compartment === 'sistema_ventricular' ||
+      entry.organ.compartment === 'nucleos_profundos';
 
     let opacity =
       cfg.xray && isProminentInXray && cfg.vesselOpacity
@@ -509,6 +511,22 @@ function createProceduralFallback(meta, organsList = ORGANS, compartments = COMP
     aorta_toracica: [0.02, 0.72, -0.02, 0.02, 0.20, 0.02],
     arteria_pulmonar: [0.01, 0.70, 0.04, 0.035, 0.035, 0.035],
     vena_cava_inf_toracica: [-0.03, 0.50, -0.02, 0.018, 0.06, 0.018],
+    hemisferio_derecho: [-0.09, 0.66, 0.0, 0.09, 0.14, 0.16],
+    hemisferio_izquierdo: [0.09, 0.66, 0.0, 0.09, 0.14, 0.16],
+    cuerpo_calloso: [0.0, 0.68, 0.01, 0.035, 0.025, 0.09],
+    ventriculo_lat_derecho: [-0.035, 0.64, 0.01, 0.025, 0.045, 0.07],
+    ventriculo_lat_izquierdo: [0.035, 0.64, 0.01, 0.025, 0.045, 0.07],
+    tercer_ventriculo: [0.0, 0.58, 0.01, 0.012, 0.028, 0.03],
+    cuarto_ventriculo: [0.0, 0.42, -0.06, 0.018, 0.028, 0.02],
+    talamo: [0.0, 0.59, -0.01, 0.045, 0.028, 0.038],
+    nucleo_caudado: [0.0, 0.65, 0.05, 0.048, 0.025, 0.045],
+    putamen: [0.0, 0.60, 0.02, 0.075, 0.028, 0.04],
+    globo_palido: [0.0, 0.58, 0.015, 0.055, 0.02, 0.028],
+    hipocampo: [0.0, 0.52, -0.02, 0.065, 0.02, 0.042],
+    amigdala: [0.0, 0.51, 0.04, 0.058, 0.02, 0.022],
+    tronco_encefalico: [0.0, 0.42, -0.02, 0.03, 0.11, 0.03],
+    cerebelo_derecho: [-0.06, 0.36, -0.09, 0.055, 0.055, 0.055],
+    cerebelo_izquierdo: [0.06, 0.36, -0.09, 0.055, 0.055, 0.055],
   };
 
   for (const organ of catalog) {

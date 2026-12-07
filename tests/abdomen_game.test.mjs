@@ -22,6 +22,9 @@ import {
   THORAX_COMPARTMENTS,
   THORAX_WINDOWS,
   THORAX_ORGANS,
+  BRAIN_COMPARTMENTS,
+  BRAIN_WINDOWS,
+  BRAIN_ORGANS,
   REGIONS,
   getRegionOrganById,
   getRegionOrgansByCompartment,
@@ -957,6 +960,143 @@ test('cases_manifest.json thorax cases have valid CT/label volumes, 15 structure
     }
   }
 });
+
+test('BRAIN_ORGANS defines 16 neuroanatomical structures (1..16) and passes validateRegionDataset + BRAIN_WINDOWS', () => {
+  assert.equal(BRAIN_ORGANS.length, 16);
+  assert.deepEqual(
+    BRAIN_ORGANS.map((o) => o.labelIndex),
+    Array.from({ length: 16 }, (_, i) => i + 1)
+  );
+  const res = validateRegionDataset(BRAIN_ORGANS, BRAIN_COMPARTMENTS);
+  assert.equal(res.valid, true, `Brain validation errors: ${res.errors.join('; ')}`);
+
+  assert.deepEqual(Object.keys(BRAIN_WINDOWS), ['brain_t1', 'grey_white', 'ventricles', 'wide']);
+  assert.equal(BRAIN_WINDOWS.brain_t1.ww, 850);
+  assert.equal(BRAIN_WINDOWS.brain_t1.wl, 450);
+
+  assert.equal(getRegionOrganById('brain', 'cuerpo_calloso')?.labelIndex, 3);
+  assert.equal(getRegionOrganById('brain', 'hipocampo')?.labelIndex, 12);
+  assert.equal(getRegionOrgansByCompartment('brain', 'sistema_ventricular').length, 4);
+  assert.equal(getRegionOrgansByCompartment('brain', 'nucleos_profundos').length, 6);
+  assert.equal(getRegionOrgansByCompartment('brain', 'fosa_posterior').length, 3);
+  assert.equal(REGIONS.brain.defaultWindow, 'brain_t1');
+});
+
+test('GameEngine setRegion("brain") tracks 16 structures in isolated brain storage', () => {
+  const storage = createMemoryStorage();
+  const engine = createGameEngine({ storage });
+
+  // Discover one organ in abdomen and one in thorax
+  engine.handleOrganClick('higado');
+  engine.setRegion('thorax');
+  engine.handleOrganClick('traquea');
+
+  // Switch to brain
+  const brState = engine.setRegion('brain');
+  assert.equal(brState.region, 'brain');
+  assert.equal(brState.mastery.totalCount, 16);
+  assert.deepEqual(brState.discoveredIds, []);
+
+  engine.setCompartment('fosa_posterior');
+  const bq = engine.startQuiz({ seed: 5 });
+  assert.equal(bq.region, 'brain');
+  assert.equal(bq.totalQuestions, 3);
+  const hit = engine.handleOrganClick(bq.targetOrganId);
+  assert.equal(hit.outcome, 'correct');
+
+  // Abdomen and thorax discoveries remain isolated and intact
+  assert.deepEqual(engine.setRegion('abdomen').discoveredIds, ['higado']);
+  assert.deepEqual(engine.setRegion('thorax').discoveredIds, ['traquea']);
+  assert.ok(storage.getItem('abdo_tac_3d_brain_progress_v1'));
+});
+
+test('cases_manifest.json brain cases have valid MRI T1/label volumes, 16 structures > 0 voxels, orientation, and GLB < 3 MB', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const rootDir = path.resolve(testDir, '..');
+  const manifest = JSON.parse(
+    await fs.readFile(path.join(rootDir, 'assets/cases_manifest.json'), 'utf8')
+  );
+
+  assert.ok(manifest.regions?.brain?.cases?.length >= 2);
+  assert.equal(manifest.regions.brain.defaultCaseId, 'ixi_0');
+
+  const expectedBrainIds = BRAIN_ORGANS.map((o) => o.id);
+
+  for (const entry of manifest.regions.brain.cases) {
+    const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
+    assert.equal(meta.caseId, entry.id);
+    assert.equal(meta.region, 'brain');
+    const [nx, ny, nz] = meta.dims;
+    const voxelCount = nx * ny * nz;
+    assert.ok(voxelCount > 300000, `${entry.id} brain voxelCount too small`);
+
+    const volBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.ctUrl)));
+    assert.equal(volBuf.byteLength, voxelCount * 2, `${entry.id} MRI volume size mismatch`);
+    const volInt16 = new Int16Array(volBuf.buffer, volBuf.byteOffset, voxelCount);
+    let minVal = Infinity;
+    let maxVal = -Infinity;
+    for (let i = 0; i < volInt16.length; i += 1) {
+      if (volInt16[i] < minVal) minVal = volInt16[i];
+      if (volInt16[i] > maxVal) maxVal = volInt16[i];
+    }
+    assert.ok(minVal >= 0 && maxVal >= 900, `${entry.id} unexpected MRI T1 range [${minVal}, ${maxVal}]`);
+    assert.deepEqual([minVal, maxVal], meta.huRange);
+
+    const labelBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.labelUrl)));
+    assert.equal(labelBuf.byteLength, voxelCount, `${entry.id} label size mismatch`);
+    const counts = new Uint32Array(17);
+    for (let i = 0; i < labelBuf.length; i += 1) {
+      const lbl = labelBuf[i];
+      assert.ok(lbl <= 16, `${entry.id} unexpected brain label ${lbl} > 16`);
+      counts[lbl] += 1;
+    }
+
+    for (const organ of BRAIN_ORGANS) {
+      assert.ok(counts[organ.labelIndex] > 0, `${entry.id}: label ${organ.labelIndex} (${organ.id}) = 0`);
+      assert.equal(meta.labelToId[String(organ.labelIndex)], organ.id);
+      assert.equal(meta.organSlices[organ.id]?.voxels, counts[organ.labelIndex]);
+    }
+
+    assert.ok(
+      meta.organSlices.hemisferio_derecho.sagittal < meta.organSlices.hemisferio_izquierdo.sagittal,
+      `${entry.id}: invalid brain hemisphere X orientation`
+    );
+    assert.ok(
+      meta.organSlices.cerebelo_derecho.sagittal < meta.organSlices.cerebelo_izquierdo.sagittal,
+      `${entry.id}: invalid brain cerebellum X orientation`
+    );
+    assert.ok(
+      meta.organSlices.nucleo_caudado.coronal < meta.organSlices.cerebelo_derecho.coronal,
+      `${entry.id}: invalid brain Y orientation`
+    );
+    assert.ok(
+      meta.organSlices.cuerpo_calloso.axial > meta.organSlices.tronco_encefalico.axial,
+      `${entry.id}: invalid brain Z orientation`
+    );
+
+    const glbBuf = await fs.readFile(path.resolve(rootDir, entry.glbUrl));
+    assert.ok(glbBuf.byteLength > 100000, `${entry.id}: brain GLB empty`);
+    assert.ok(glbBuf.byteLength < 3 * 1024 * 1024, `${entry.id}: brain GLB >= 3 MB`);
+    assert.equal(glbBuf.readUInt32LE(0), 0x46546c67);
+    assert.equal(glbBuf.readUInt32LE(4), 2);
+    const chunk0Length = glbBuf.readUInt32LE(12);
+    const gltf = JSON.parse(glbBuf.toString('utf8', 20, 20 + chunk0Length).trimEnd());
+    const nodeByName = new Map((gltf.nodes || []).map((n) => [n.name, n]));
+    for (const id of [...expectedBrainIds, 'esqueleto_ref']) {
+      const node = nodeByName.get(id);
+      assert.ok(node, `${entry.id}: missing brain GLB node "${id}"`);
+      assert.equal(typeof node.mesh, 'number');
+    }
+  }
+});
+
+test('index.html includes Brain region selector and ctPanelTitle header', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await fs.readFile(path.resolve(testDir, '../index.html'), 'utf8');
+  assert.match(html, /data-region="brain"/);
+  assert.match(html, /id="ctPanelTitle"/);
+});
+
 
 
 

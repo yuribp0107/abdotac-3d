@@ -85,6 +85,29 @@
           "glbUrl": "./assets/thorax/s0019/organs_thorax.glb"
         }
       ]
+    },
+    "brain": {
+      "defaultCaseId": "ixi_0",
+      "cases": [
+        {
+          "id": "ixi_0",
+          "label": "Cerebro 1 · IXI-0",
+          "description": "RM cerebral T1 completa: hemisferios, ventrículos, ganglios basales y fosa posterior (16 estructuras)",
+          "metaUrl": "./assets/brain/ixi_0/volume_meta.json",
+          "ctUrl": "./assets/brain/ixi_0/ct_volume.i16.gz",
+          "labelUrl": "./assets/brain/ixi_0/label_volume.u8.gz",
+          "glbUrl": "./assets/brain/ixi_0/organs_brain.glb"
+        },
+        {
+          "id": "ixi_1",
+          "label": "Cerebro 2 · IXI-1",
+          "description": "RM cerebral T1 completa: hemisferios, ventrículos, ganglios basales y fosa posterior (16 estructuras)",
+          "metaUrl": "./assets/brain/ixi_1/volume_meta.json",
+          "ctUrl": "./assets/brain/ixi_1/ct_volume.i16.gz",
+          "labelUrl": "./assets/brain/ixi_1/label_volume.u8.gz",
+          "glbUrl": "./assets/brain/ixi_1/organs_brain.glb"
+        }
+      ]
     }
   }
 }

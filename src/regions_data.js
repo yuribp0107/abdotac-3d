@@ -11,7 +11,7 @@ import {
   computeMasteryStats,
 } from './abdomen_data.js';
 
-export const VALID_REGIONS = Object.freeze(['abdomen', 'thorax']);
+export const VALID_REGIONS = Object.freeze(['abdomen', 'thorax', 'brain']);
 
 export const THORAX_COMPARTMENTS = Object.freeze({
   pulmonar: Object.freeze({
@@ -364,12 +364,383 @@ export const THORAX_ORGANS = [
   },
 ];
 
+export const BRAIN_COMPARTMENTS = Object.freeze({
+  corteza_sustancia: Object.freeze({
+    id: 'corteza_sustancia',
+    name: 'Hemisferios y Comisuras',
+    color: '#38bdf8',
+    accent: '#7dd3fc',
+  }),
+  sistema_ventricular: Object.freeze({
+    id: 'sistema_ventricular',
+    name: 'Sistema Ventricular',
+    color: '#22d3ee',
+    accent: '#67e8f9',
+  }),
+  nucleos_profundos: Object.freeze({
+    id: 'nucleos_profundos',
+    name: 'Ganglios Basales y Límbico',
+    color: '#a78bfa',
+    accent: '#c4b5fd',
+  }),
+  fosa_posterior: Object.freeze({
+    id: 'fosa_posterior',
+    name: 'Fosa Posterior',
+    color: '#fb923c',
+    accent: '#fdba74',
+  }),
+});
+
+export const BRAIN_WINDOWS = Object.freeze({
+  brain_t1: Object.freeze({
+    id: 'brain_t1',
+    label: 'Cerebro T1',
+    shortLabel: 'Cerebro T1',
+    ww: 850,
+    wl: 450,
+  }),
+  grey_white: Object.freeze({
+    id: 'grey_white',
+    label: 'Gris / Blanca',
+    shortLabel: 'Gris/Blanca',
+    ww: 420,
+    wl: 560,
+  }),
+  ventricles: Object.freeze({
+    id: 'ventricles',
+    label: 'LCR / Ventrículos',
+    shortLabel: 'LCR',
+    ww: 450,
+    wl: 260,
+  }),
+  wide: Object.freeze({
+    id: 'wide',
+    label: 'Rango Amplio',
+    shortLabel: 'Amplia',
+    ww: 1050,
+    wl: 500,
+  }),
+});
+
+export const BRAIN_ORGANS = [
+  {
+    labelIndex: 1,
+    id: 'hemisferio_derecho',
+    name: 'Hemisferio Cerebral Derecho',
+    latin: 'Hemisphaerium cerebri dextrum',
+    compartment: 'corteza_sustancia',
+    colorHex: '#60a5fa',
+    difficulty: 1,
+    defaultOpacity: 0.36,
+    huTypical: 'T1: sustancia blanca hiperintensa, corteza gris intermedia',
+    explodeOffset: [-0.22, 0.06, 0.0],
+    cameraOffset: [-0.42, 0.16, 0.56],
+    description:
+      'Hemisferio cerebral derecho compuesto por corteza y sustancia blanca subcortical de los lóbulos frontal, parietal, temporal y occipital, lateral a la cisura interhemisférica.',
+    ctLandmarks:
+      'Ocupa la mitad derecha de la bóveda supratentorial; el surco central separa la circunvolución precentral motora de la poscentral sensitiva.',
+    clinicalPearl:
+      'En secuencias T1 convencionales la sustancia blanca mielinizada brilla más que la corteza gris debido a su contenido lipídico.',
+    clue: 'Gran hemisferio derecho supratentorial que envuelve los núcleos profundos derechos.',
+  },
+  {
+    labelIndex: 2,
+    id: 'hemisferio_izquierdo',
+    name: 'Hemisferio Cerebral Izquierdo',
+    latin: 'Hemisphaerium cerebri sinistrum',
+    compartment: 'corteza_sustancia',
+    colorHex: '#818cf8',
+    difficulty: 1,
+    defaultOpacity: 0.36,
+    huTypical: 'T1: sustancia blanca hiperintensa, corteza gris intermedia',
+    explodeOffset: [0.22, 0.06, 0.0],
+    cameraOffset: [0.42, 0.16, 0.56],
+    description:
+      'Hemisferio cerebral izquierdo compuesto por corteza y sustancia blanca subcortical de los lóbulos frontal, parietal, temporal y occipital; habitualmente dominante para el lenguaje.',
+    ctLandmarks:
+      'Mitad izquierda de la fosa craneal anterior y media; alberga las áreas de Broca (frontal inferior) y Wernicke (temporal superior).',
+    clinicalPearl:
+      'La asimetría cortical borrada con edema o borramiento de surcos en T1 sugiere lesión isquémica subaguda o efecto de masa.',
+    clue: 'Gran hemisferio izquierdo supratentorial separado del derecho por la hoz del cerebro.',
+  },
+  {
+    labelIndex: 3,
+    id: 'cuerpo_calloso',
+    name: 'Cuerpo Calloso',
+    latin: 'Corpus callosum',
+    compartment: 'corteza_sustancia',
+    colorHex: '#f59e0b',
+    difficulty: 1,
+    huTypical: 'T1: marcadamente hiperintenso (tracto comisural)',
+    explodeOffset: [0.0, 0.18, 0.02],
+    cameraOffset: [0.34, 0.20, 0.42],
+    description:
+      'Principal comisura de sustancia blanca que conecta ambos hemisferios cerebrales; se divide en pico, rodilla, cuerpo y esplenio sobre el techo de los ventrículos laterales.',
+    ctLandmarks:
+      'Arco denso de sustancia blanca en línea media sagital formando el techo de las astas frontales y cuerpos ventriculares.',
+    clinicalPearl:
+      'Su grosor y señal en sagital T1 permiten valorar atrofia neurodegenerativa, agenesia comisural o lesiones desmielinizantes periventriculares (dedos de Dawson).',
+    clue: 'Arco comisural en línea media que une ambos hemisferios sobre los ventrículos laterales.',
+  },
+  {
+    labelIndex: 4,
+    id: 'ventriculo_lat_derecho',
+    name: 'Ventrículo Lateral Derecho',
+    latin: 'Ventriculus lateralis dexter',
+    compartment: 'sistema_ventricular',
+    colorHex: '#06b6d4',
+    difficulty: 1,
+    huTypical: 'T1: muy hipointenso (LCR)',
+    explodeOffset: [-0.10, 0.08, 0.04],
+    cameraOffset: [-0.32, 0.14, 0.44],
+    description:
+      'Cavidad ventricular derecha llena de líquido cefalorraquídeo con forma de «C», constituida por asta frontal, cuerpo, atrio y astas occipital y temporal.',
+    ctLandmarks:
+      'Medialmente delimitado por el septum pellucidum y lateralmente abrazado por la cabeza del núcleo caudado en el asta frontal.',
+    clinicalPearl:
+      'La dilatación redondeada de las astas temporales es uno de los signos más precoces de hidrocefalia hipertensiva.',
+    clue: 'Cavidad derecha en forma de «C» rellena de líquido cefalorraquídeo oscuro en T1.',
+  },
+  {
+    labelIndex: 5,
+    id: 'ventriculo_lat_izquierdo',
+    name: 'Ventrículo Lateral Izquierdo',
+    latin: 'Ventriculus lateralis sinister',
+    compartment: 'sistema_ventricular',
+    colorHex: '#0891b2',
+    difficulty: 1,
+    huTypical: 'T1: muy hipointenso (LCR)',
+    explodeOffset: [0.10, 0.08, 0.04],
+    cameraOffset: [0.32, 0.14, 0.44],
+    description:
+      'Cavidad ventricular izquierda llena de líquido cefalorraquídeo que drena al tercer ventrículo a través del agujero interventricular izquierdo de Monro.',
+    ctLandmarks:
+      'Simétrico al derecho respecto a la línea media; en su atrio suele alojar el glomo del plexo coroideo calcificado en adultos.',
+    clinicalPearl:
+      'El desplazamiento lateral del septum pellucidum y compresión ventricular indica herniación subfalcina contralateral.',
+    clue: 'Cavidad izquierda en «C» llena de LCR hipointenso, lateral al núcleo caudado izquierdo.',
+  },
+  {
+    labelIndex: 6,
+    id: 'tercer_ventriculo',
+    name: 'Tercer Ventrículo',
+    latin: 'Ventriculus tertius',
+    compartment: 'sistema_ventricular',
+    colorHex: '#2dd4bf',
+    difficulty: 2,
+    huTypical: 'T1: muy hipointenso (LCR en línea media)',
+    explodeOffset: [0.0, 0.02, 0.04],
+    cameraOffset: [0.24, 0.10, 0.36],
+    description:
+      'Estrecha cavidad vertical de la línea media diencefálica entre ambos tálamos, comunicada arriba con los ventrículos laterales y abajo con el acueducto cerebral de Silvio.',
+    ctLandmarks:
+      'Hendidura hipointensa vertical exacta en línea media entre los dos tálamos, por encima de la silla turca y el mesencéfalo.',
+    clinicalPearl:
+      'Un ensanchamiento > 7–10 mm o un abombamiento de sus recesos anteriores sugiere estenosis del acueducto de Silvio o quiste coloide del agujero de Monro.',
+    clue: 'Hendidura central estrecha llena de LCR entre ambos tálamos.',
+  },
+  {
+    labelIndex: 7,
+    id: 'cuarto_ventriculo',
+    name: 'Cuarto Ventrículo',
+    latin: 'Ventriculus quartus',
+    compartment: 'sistema_ventricular',
+    colorHex: '#14b8a6',
+    difficulty: 2,
+    huTypical: 'T1: muy hipointenso (LCR romboideo)',
+    explodeOffset: [0.0, -0.10, -0.12],
+    cameraOffset: [0.26, 0.08, -0.36],
+    description:
+      'Cavidad ventricular en forma de tienda de campaña ubicada en la fosa posterior entre la cara dorsal de la protuberancia/bulbo y el vermis cerebeloso.',
+    ctLandmarks:
+      'En sagital dibuja un triángulo con ápice posterior hacia el fastigio cerebeloso; drena hacia la cisterna magna por los agujeros de Magendie y Luschka.',
+    clinicalPearl:
+      'Su compresión o desplazamiento por lesiones cerebelosas provoca rápidamente hidrocefalia obstructiva triventricular.',
+    clue: 'Cavidad romboidea de LCR en la fosa posterior entre el tronco y el cerebelo.',
+  },
+  {
+    labelIndex: 8,
+    id: 'talamo',
+    name: 'Tálamo',
+    latin: 'Thalamus',
+    compartment: 'nucleos_profundos',
+    colorHex: '#a855f7',
+    difficulty: 1,
+    huTypical: 'T1: sustancia gris profunda intermedia',
+    explodeOffset: [0.0, 0.05, -0.02],
+    cameraOffset: [0.30, 0.14, 0.42],
+    description:
+      'Gran estación par de relevo sensitivo, motor y límbico en el diencéfalo, situado a ambos lados del tercer ventrículo y por encima del mesencéfalo.',
+    ctLandmarks:
+      'Masa ovoidea medial al brazo posterior de la cápsula interna y lateral al tercer ventrículo.',
+    clinicalPearl:
+      'Los infartos talámicos lacunares (arterias talamoperforantes) producen déficit hemisensitivo puro o síndrome doloroso talámico de Déjerine-Roussy.',
+    clue: 'Núcleo ovoideo bilateral flanqueando directamente el tercer ventrículo.',
+  },
+  {
+    labelIndex: 9,
+    id: 'nucleo_caudado',
+    name: 'Núcleo Caudado',
+    latin: 'Nucleus caudatus',
+    compartment: 'nucleos_profundos',
+    colorHex: '#ec4899',
+    difficulty: 2,
+    huTypical: 'T1: sustancia gris profunda intermedia',
+    explodeOffset: [0.0, 0.10, 0.10],
+    cameraOffset: [0.32, 0.16, 0.44],
+    description:
+      'Núcleo gris arqueado componente del cuerpo estriado cuya cabeza forma la pared lateral del asta frontal de cada ventrículo lateral y cuyo cuerpo y cola rodean al tálamo.',
+    ctLandmarks:
+      'Abombamiento piriforme gris en el borde superolateral de las astas frontales, separado del putamen por el brazo anterior de la cápsula interna.',
+    clinicalPearl:
+      'La atrofia marcada de la cabeza del caudado con ensanchamiento en «caja» de las astas frontales es el signo clásico en RM de la enfermedad de Huntington.',
+    clue: 'Núcleo gris en arco pegado a la pared lateral del asta frontal ventricular.',
+  },
+  {
+    labelIndex: 10,
+    id: 'putamen',
+    name: 'Putamen',
+    latin: 'Putamen',
+    compartment: 'nucleos_profundos',
+    colorHex: '#f43f5e',
+    difficulty: 2,
+    huTypical: 'T1: sustancia gris profunda intermedia',
+    explodeOffset: [0.0, 0.02, 0.12],
+    cameraOffset: [0.36, 0.12, 0.46],
+    description:
+      'Porción lateral del núcleo lenticular y componente principal del estriado motor, ubicado lateral al globo pálido y medial a la cápsula externa e ínsula.',
+    ctLandmarks:
+      'Cinta biconvexa de sustancia gris entre la cápsula externa/claustro por fuera y el globo pálido por dentro.',
+    clinicalPearl:
+      'El putamen es la localización más frecuente de hemorragia intraparenquimatosa hipertensiva profunda (arterias lenticuloestriadas).',
+    clue: 'Núcleo gris lateral del lenticular, situado entre el globo pálido y la ínsula.',
+  },
+  {
+    labelIndex: 11,
+    id: 'globo_palido',
+    name: 'Globo Pálido',
+    latin: 'Globus pallidus',
+    compartment: 'nucleos_profundos',
+    colorHex: '#fb7185',
+    difficulty: 3,
+    huTypical: 'T1: señal intermedia-ligeramente alta por mielina/hierro',
+    explodeOffset: [0.0, 0.0, 0.08],
+    cameraOffset: [0.30, 0.12, 0.42],
+    description:
+      'Cuña medial del núcleo lenticular dividida en segmentos interno y externo, separada del tálamo y caudado por la rodilla y brazo posterior de la cápsula interna.',
+    ctLandmarks:
+      'Triángulo de vértice medial inmediatamente por dentro del putamen y lateral a la cápsula interna.',
+    clinicalPearl:
+      'La hiperintensidad simétrica en T1 de ambos globos pálidos suele reflejar depósito de manganeso por insuficiencia hepática crónica o nutrición parenteral.',
+    clue: 'Cuña medial del núcleo lenticular encajada entre el putamen y la cápsula interna.',
+  },
+  {
+    labelIndex: 12,
+    id: 'hipocampo',
+    name: 'Hipocampo',
+    latin: 'Hippocampus',
+    compartment: 'nucleos_profundos',
+    colorHex: '#34d399',
+    difficulty: 2,
+    huTypical: 'T1: sustancia gris arquicortical intermedia',
+    explodeOffset: [0.0, -0.06, 0.04],
+    cameraOffset: [0.36, 0.10, 0.44],
+    description:
+      'Estructura límbica curvilínea en el lóbulo temporal medial esencial para la consolidación de la memoria episódica, extendida como caballito de mar en el suelo del asta temporal.',
+    ctLandmarks:
+      'En cortes coronales T1 muestra morfología característica en «espiral» o «brazo enrollado» bajo el asta temporal, justo detrás de la amígdala.',
+    clinicalPearl:
+      'La atrofia hipocampal y pérdida de interdigitaciones en coronal T1 orienta a esclerosis mesial temporal (epilepsia) y enfermedad de Alzheimer precoz.',
+    clue: 'Estructura temporal medial enrollada bajo las astas temporales detrás de la amígdala.',
+  },
+  {
+    labelIndex: 13,
+    id: 'amigdala',
+    name: 'Amígdala Cerebral',
+    latin: 'Corpus amygdaloideum',
+    compartment: 'nucleos_profundos',
+    colorHex: '#10b981',
+    difficulty: 3,
+    huTypical: 'T1: sustancia gris intermedia anterior al hipocampo',
+    explodeOffset: [0.0, -0.04, 0.12],
+    cameraOffset: [0.34, 0.10, 0.44],
+    description:
+      'Complejo nuclear ovoideo situado en la porción anteromedial del lóbulo temporal (uncus), justo delante de la cabeza del hipocampo y del receso anterior del asta temporal.',
+    ctLandmarks:
+      'Masa redondeada de sustancia gris inmediatamente anterior al hipocampo en plano sagital y superior a la punta del asta temporal.',
+    clinicalPearl:
+      'El aumento asimétrico y edema amigdalar bilateral obliga a descartar encefalitis límbica autoinmune o herpética.',
+    clue: 'Núcleo límbico redondeado en el polo temporal medial, justo delante del hipocampo.',
+  },
+  {
+    labelIndex: 14,
+    id: 'tronco_encefalico',
+    name: 'Tronco Encefálico',
+    latin: 'Truncus encephali',
+    compartment: 'fosa_posterior',
+    colorHex: '#f97316',
+    difficulty: 1,
+    huTypical: 'T1: señal intermedia mixta de núcleos y tractos',
+    explodeOffset: [0.0, -0.14, 0.04],
+    cameraOffset: [0.34, 0.06, 0.46],
+    description:
+      'Columna nerviosa axial formada craneocaudalmente por mesencéfalo, protuberancia (puente) y bulbo raquídeo hasta el foramen magno, con los orígenes de los pares craneales III–XII.',
+    ctLandmarks:
+      'Anterior al cuarto ventrículo y posterior al clivus; en axial el mesencéfalo tiene perfil de «orejas de Mickey» por los pedúnculos cerebrales.',
+    clinicalPearl:
+      'El «signo del colibrí» o atrofia mesencefálica selectiva en RM sagital es característico de la parálisis supranuclear progresiva.',
+    clue: 'Eje central vertical (mesencéfalo, puente y bulbo) delante del cuarto ventrículo.',
+  },
+  {
+    labelIndex: 15,
+    id: 'cerebelo_derecho',
+    name: 'Hemisferio Cerebeloso Derecho',
+    latin: 'Hemisphaerium cerebelli dextrum',
+    compartment: 'fosa_posterior',
+    colorHex: '#eab308',
+    difficulty: 1,
+    huTypical: 'T1: folias corticales y arbor vitae interno',
+    explodeOffset: [-0.14, -0.14, -0.12],
+    cameraOffset: [-0.36, 0.04, -0.44],
+    description:
+      'Hemisferio derecho del cerebelo alojado bajo el tentorio en la fosa posterior derecha, encargado de la coordinación motora ipsilateral y tono muscular.',
+    ctLandmarks:
+      'Ocupa el cuadrante posteroinferior derecho del cráneo por detrás del puente/cuarto ventrículo y debajo del lóbulo occipital derecho.',
+    clinicalPearl:
+      'Las lesiones cerebelosas producen ataxia apendicular hacia el mismo lado del hemisferio afectado; las amígdalas cerebelosas no deben descender > 5 mm bajo el foramen magno.',
+    clue: 'Hemisferio estriado en folias de la fosa posterior derecha bajo el tentorio.',
+  },
+  {
+    labelIndex: 16,
+    id: 'cerebelo_izquierdo',
+    name: 'Hemisferio Cerebeloso Izquierdo',
+    latin: 'Hemisphaerium cerebelli sinistrum',
+    compartment: 'fosa_posterior',
+    colorHex: '#ca8a04',
+    difficulty: 1,
+    huTypical: 'T1: folias corticales y arbor vitae interno',
+    explodeOffset: [0.14, -0.14, -0.12],
+    cameraOffset: [0.36, 0.04, -0.44],
+    description:
+      'Hemisferio izquierdo del cerebelo ubicado en la fosa posterior izquierda bajo la tienda del cerebelo, unido al derecho por el vermis cerebeloso.',
+    ctLandmarks:
+      'Ocupa la fosa posterior izquierda dorsalmente al cuarto ventrículo y pedúnculos cerebelosos izquierdos.',
+    clinicalPearl:
+      'La arteria cerebelosa posteroinferior (PICA) irriga su cara inferior; un infarto masivo puede requerir craniectomía suboccipital descompresiva.',
+    clue: 'Hemisferio estriado de la fosa posterior izquierda por debajo del tentorio.',
+  },
+];
+
 export const REGIONS = Object.freeze({
   abdomen: Object.freeze({
     id: 'abdomen',
     label: 'Abdomen',
     brandTitle: 'AbdoTAC 3D',
     brandSubtitle: 'Correlación PACS 2D + Anatomía 3D abdominal',
+    viewerTitle: 'Visor TAC 2D',
+    intensityLabel: 'HU',
+    detailIntensityPrefix: 'UH',
+    attributionPrefix: 'TAC real',
     emptyTitle: 'Explora abdomen y pelvis',
     emptyDesc:
       'Haz clic en cualquier órgano del TAC 2D, del modelo 3D o de la lista inferior para correlacionar su anatomía y densidad en Unidades Hounsfield.',
@@ -384,6 +755,10 @@ export const REGIONS = Object.freeze({
     label: 'Tórax',
     brandTitle: 'AbdoTAC 3D · Tórax',
     brandSubtitle: 'Correlación PACS 2D + Anatomía 3D torácica y cardíaca',
+    viewerTitle: 'Visor TAC 2D',
+    intensityLabel: 'HU',
+    detailIntensityPrefix: 'UH',
+    attributionPrefix: 'TAC real (Tórax)',
     emptyTitle: 'Explora tórax y mediastino',
     emptyDesc:
       'Haz clic en los 5 lóbulos pulmonares, tráquea, esófago, cámaras cardíacas o grandes vasos en el TAC 2D o el modelo 3D.',
@@ -392,6 +767,24 @@ export const REGIONS = Object.freeze({
     compartments: THORAX_COMPARTMENTS,
     windows: THORAX_WINDOWS,
     organs: THORAX_ORGANS,
+  }),
+  brain: Object.freeze({
+    id: 'brain',
+    label: 'Cerebro',
+    brandTitle: 'AbdoTAC 3D · Cerebro',
+    brandSubtitle: 'Correlación RM T1 2D + Neuroanatomía 3D',
+    viewerTitle: 'Visor RM 2D (T1)',
+    intensityLabel: 'RM T1',
+    detailIntensityPrefix: 'Señal T1',
+    attributionPrefix: 'RM cerebral real (T1): IXI Dataset',
+    emptyTitle: 'Explora cerebro y fosa posterior',
+    emptyDesc:
+      'Haz clic en los hemisferios, cuerpo calloso, ventrículos, ganglios basales, hipocampo, tronco o cerebelo en la RM 2D o el modelo 3D.',
+    defaultWindow: 'brain_t1',
+    storageKey: 'abdo_tac_3d_brain_progress_v1',
+    compartments: BRAIN_COMPARTMENTS,
+    windows: BRAIN_WINDOWS,
+    organs: BRAIN_ORGANS,
   }),
 });
 

@@ -104,6 +104,7 @@ async function initApp() {
   const manifestRegions = {
     abdomen: { defaultCaseId: 's0004', cases: FALLBACK_CASES },
     thorax: { defaultCaseId: '', cases: [] },
+    brain: { defaultCaseId: '', cases: [] },
   };
   let defaultRegion = 'abdomen';
 
@@ -236,6 +237,7 @@ async function initApp() {
   const btnLiteMode = document.getElementById('btnLiteMode');
   const btnFullscreen = document.getElementById('btnFullscreen');
 
+  const ctPanelTitle = document.getElementById('ctPanelTitle');
   const sliceSlider = document.getElementById('sliceSlider');
   const sliceCounter = document.getElementById('sliceCounter');
   const btnSlicePrev = document.getElementById('btnSlicePrev');
@@ -388,11 +390,14 @@ async function initApp() {
     appShell.dataset.region = currentRegion;
     if (brandTitle) brandTitle.textContent = cfg.brandTitle;
     if (brandSubtitle) brandSubtitle.textContent = cfg.brandSubtitle;
+    if (ctPanelTitle) ctPanelTitle.textContent = cfg.viewerTitle || 'Visor TAC 2D';
     if (exploreEmptyTitle) exploreEmptyTitle.textContent = cfg.emptyTitle;
     if (exploreEmptyDesc) exploreEmptyDesc.textContent = cfg.emptyDesc;
     if (attributionNote) {
-      const regionTag = currentRegion === 'thorax' ? ' (Tórax)' : '';
-      attributionNote.textContent = `TAC real${regionTag}: TotalSegmentator ${currentCaseId} (CC-BY-4.0)`;
+      attributionNote.textContent =
+        currentRegion === 'brain'
+          ? `${cfg.attributionPrefix} · ${currentCaseId} (CC-BY-SA-3.0)`
+          : `${cfg.attributionPrefix}: TotalSegmentator ${currentCaseId} (CC-BY-4.0)`;
     }
     regionTabs.forEach((tab) => {
       tab.classList.toggle('active', tab.dataset.region === currentRegion);
@@ -446,8 +451,10 @@ async function initApp() {
     hoveredOrganId = null;
     hoverTooltip.classList.remove('visible');
     studio.renderer.domElement.style.cursor = 'grab';
-    ctHuReadout.textContent = 'HU: —';
-    ctOrganReadout.textContent = 'Pasa el cursor por el TAC';
+    const intensityLbl = activeRegionCfg().intensityLabel || 'HU';
+    ctHuReadout.textContent = `${intensityLbl}: —`;
+    ctOrganReadout.textContent =
+      currentRegion === 'brain' ? 'Pasa el cursor por la RM' : 'Pasa el cursor por el TAC';
     if (refreshHighlights && hadHover) {
       syncHighlights();
     }
@@ -599,11 +606,12 @@ async function initApp() {
     exploreEmpty.classList.add('hidden');
     exploreDetail.classList.remove('hidden');
 
-    const compInfo = activeRegionCfg().compartments[organ.compartment];
+    const cfg = activeRegionCfg();
+    const compInfo = cfg.compartments[organ.compartment];
     detailName.textContent = organ.name;
     detailLatin.textContent = organ.latin;
     detailCompartment.textContent = compInfo ? compInfo.name : organ.compartment;
-    detailHU.textContent = `UH: ${organ.huTypical || 'Variable'}`;
+    detailHU.textContent = `${cfg.detailIntensityPrefix || 'UH'}: ${organ.huTypical || 'Variable'}`;
     detailDifficulty.textContent = `Nivel: ${DIFFICULTY_LABELS[organ.difficulty] || organ.difficulty}`;
     detailDesc.textContent = organ.description;
     detailLandmarks.textContent = organ.ctLandmarks;
@@ -1685,9 +1693,11 @@ async function initApp() {
       return;
     }
 
-    ctHuReadout.textContent = `HU: ${Number.isFinite(sample.hu) ? Math.round(sample.hu) : '—'}`;
+    const cfg = activeRegionCfg();
+    const intensityLbl = cfg.intensityLabel || 'HU';
+    ctHuReadout.textContent = `${intensityLbl}: ${Number.isFinite(sample.hu) ? Math.round(sample.hu) : '—'}`;
     const mode = engine.getState().mode;
-    const regionComps = activeRegionCfg().compartments;
+    const regionComps = cfg.compartments;
     const organ = sample.organId ? getRegionOrganById(currentRegion, sample.organId) : null;
     if (mode === 'explore') {
       ctOrganReadout.textContent = organ ? organ.name : 'Parénquima / Fondo';
@@ -1715,8 +1725,10 @@ async function initApp() {
   window.addEventListener('pointerup', endCtPan);
 
   ctCanvas.addEventListener('pointerleave', () => {
-    ctHuReadout.textContent = 'HU: —';
-    ctOrganReadout.textContent = 'Pasa el cursor por el TAC';
+    const intensityLbl = activeRegionCfg().intensityLabel || 'HU';
+    ctHuReadout.textContent = `${intensityLbl}: —`;
+    ctOrganReadout.textContent =
+      currentRegion === 'brain' ? 'Pasa el cursor por la RM' : 'Pasa el cursor por el TAC';
     if (hoveredOrganId !== null) {
       hoveredOrganId = null;
       syncHighlights();
@@ -1765,6 +1777,19 @@ async function initApp() {
 
     raycaster.setFromCamera(pointerNdc, studio.camera);
     const hits = raycaster.intersectObjects(visibleMeshes, false);
+
+    const activeComp = engine.getState().compartment;
+    if (activeComp && activeComp !== 'all') {
+      for (const hit of hits) {
+        const oid = hit.object?.visible && hit.object?.userData?.organId;
+        if (!oid) continue;
+        const organ = getRegionOrganById(currentRegion, oid);
+        if (organ && organ.compartment === activeComp) {
+          return oid;
+        }
+      }
+    }
+
     for (const hit of hits) {
       if (hit.object && hit.object.visible && hit.object.userData && hit.object.userData.organId) {
         return hit.object.userData.organId;
