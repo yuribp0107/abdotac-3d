@@ -157,6 +157,13 @@
 
     .seg-group.region-group {
       flex-wrap: wrap;
+      padding: 2px 3px;
+      gap: 2px;
+    }
+
+    .seg-group.region-group .seg-btn {
+      font-size: 11.5px;
+      padding: 4px 8px;
     }
 
     .seg-tag {
@@ -178,6 +185,12 @@
       color: #6ee7b7;
       background: rgba(52, 211, 153, 0.14);
       border-color: rgba(52, 211, 153, 0.34);
+    }
+
+    .seg-tag.rx {
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.36);
     }
 
     .seg-btn {
@@ -1422,6 +1435,15 @@
           <button type="button" class="seg-btn" data-region="knee_mri" title="RM 3D Rodilla — Articulación completa (Open Knee(s))">Rodilla</button>
           <button type="button" class="seg-btn" data-region="shoulder_mri" title="RM 3D Hombro — Complejo glenohumeral y manguito rotador (TotalSegmentator MRI + MuscleMap)">Hombro</button>
         </div>
+        <div class="seg-group region-group" aria-label="Regiones Radiografía">
+          <span class="seg-tag rx">RX</span>
+          <button type="button" class="seg-btn" data-region="thorax_xray" title="Radiografía Digital Proyectada (DRR) de Tórax desde TAC real">Tórax</button>
+          <button type="button" class="seg-btn" data-region="abdomen_xray" title="Radiografía Simple Abdominal proyectada (DRR) desde TAC real">Abdomen</button>
+          <button type="button" class="seg-btn" data-region="msk_xray" title="Radiografía Ósea de Columna, Parrilla Costal y Pelvis (DRR)">Columna</button>
+          <button type="button" class="seg-btn" data-region="skull_xray" title="Radiografía Craneocervical Lateral y AP (DRR)">Cráneo</button>
+          <button type="button" class="seg-btn" data-region="upper_limb_xray" title="Radiografía Osteoarticular de Extremidad Superior (DRR)">Ext. Sup.</button>
+          <button type="button" class="seg-btn" data-region="lower_limb_xray" title="Radiografía Osteoarticular de Extremidad Inferior (DRR)">Ext. Inf.</button>
+        </div>
       </div>
 
       <nav class="seg-group" aria-label="Modos de estudio">
@@ -1488,10 +1510,16 @@
               <button type="button" id="btnCtZoomReset" class="seg-btn" title="Restablecer zoom TAC (100%)">100%</button>
               <button type="button" id="btnCtZoomIn" class="seg-btn" title="Acercar TAC (Ctrl + rueda)">+</button>
             </div>
-            <div class="seg-group compact" aria-label="Plano tomográfico">
+            <div id="ctPlaneGroup" class="seg-group compact" aria-label="Plano tomográfico">
               <button type="button" class="seg-btn active" data-plane="axial">Axial</button>
               <button type="button" class="seg-btn" data-plane="coronal">Coronal</button>
               <button type="button" class="seg-btn" data-plane="sagittal">Sagital</button>
+            </div>
+            <div id="xrayProjectionGroup" class="seg-group compact hidden" aria-label="Proyección radiográfica">
+              <button type="button" id="btnXrayFrontal" class="seg-btn active" data-xray-proj="frontal" title="Proyección frontal (0°)">PA</button>
+              <button type="button" class="seg-btn" data-xray-proj="oad" title="Oblicua Anterior Derecha (45°)">OAD</button>
+              <button type="button" class="seg-btn" data-xray-proj="lateral" title="Proyección Lateral (90°)">Lateral</button>
+              <button type="button" class="seg-btn" data-xray-proj="oai" title="Oblicua Anterior Izquierda (315°)">OAI</button>
             </div>
           </div>
         </div>

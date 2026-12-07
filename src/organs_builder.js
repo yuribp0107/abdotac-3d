@@ -85,7 +85,14 @@ function createSlicePlaneRig(meta) {
   let sliceTexture = null;
   let lastCanvas = null;
 
-  function update({ plane = 'axial', normalizedPos = 0.5, visible = true, canvas = null } = {}) {
+  function update({
+    plane = 'axial',
+    normalizedPos = 0.5,
+    visible = true,
+    canvas = null,
+    viewerMode = 'slice',
+    xrayAngleDeg = 0,
+  } = {}) {
     sliceGroup.visible = Boolean(visible);
     if (canvas) {
       if (!sliceTexture || lastCanvas !== canvas) {
@@ -102,13 +109,30 @@ function createSlicePlaneRig(meta) {
       }
     }
 
-    const t = Math.min(1, Math.max(0, Number(normalizedPos) || 0));
     const widthX = Math.max(0.05, max[0] - min[0]);
     const heightY = Math.max(0.05, max[1] - min[1]);
     const depthZ = Math.max(0.05, max[2] - min[2]);
     const cx = (min[0] + max[0]) * 0.5;
     const cy = (min[1] + max[1]) * 0.5;
     const cz = (min[2] + max[2]) * 0.5;
+
+    if (viewerMode === 'xray') {
+      const rad = ((Number(xrayAngleDeg) || 0) * Math.PI) / 180;
+      const sinA = Math.sin(rad);
+      const cosA = Math.cos(rad);
+      const plateW = widthX * Math.abs(cosA) + depthZ * Math.abs(sinA);
+      const backDist = 0.5 * (widthX * Math.abs(sinA) + depthZ * Math.abs(cosA)) + 0.04;
+      sliceGroup.position.set(cx - sinA * backDist, cy, cz - cosA * backDist);
+      sliceGroup.rotation.set(0, rad, 0);
+      sliceGroup.scale.set(plateW, heightY, 1);
+      frameMat.color.setHex(0xfbbf24);
+      sliceMat.opacity = 0.9;
+      return;
+    }
+
+    frameMat.color.setHex(0x38bdf8);
+    sliceMat.opacity = 0.85;
+    const t = Math.min(1, Math.max(0, Number(normalizedPos) || 0));
 
     if (plane === 'coronal') {
       const wz = max[2] - t * depthZ;

@@ -1,4 +1,15 @@
 import { applyWindowLevel, getOrganByLabel } from './abdomen_data.js';
+import {
+  XRAY_PROJECTIONS,
+  XRAY_PRESETS,
+  buildAttenuationLuts,
+  detectPosteriorTableY,
+  computeRadiographProjection,
+  renderRadiographGrayscale,
+  pixelHasLabel,
+  getOverlappingLabelsAt,
+  normalizeAngleDeg,
+} from './xray_projector.js';
 
 const PLANES = ['axial', 'coronal', 'sagittal'];
 const OVERLAY_MODES = ['off', 'contour', 'fill'];
@@ -49,6 +60,10 @@ export async function createCTViewer2D(
     ww: initialWw = null,
     wl: initialWl = null,
     overlayMode: initialOverlayMode = null,
+    viewerMode: initialViewerMode = 'slice',
+    xrayAngleDeg: initialXrayAngle = 0,
+    xrayPresetKey: initialXrayPreset = 'rx_standard',
+    xrayFrontalLabel: initialXrayFrontalLabel = 'PA',
     signal = null,
   } = {}
 ) {
@@ -116,6 +131,7 @@ export async function createCTViewer2D(
   let colUNear = new Int32Array(0);
 
   // Viewer state
+  let viewerMode = initialViewerMode === 'xray' ? 'xray' : 'slice';
   let currentPlane = 'axial';
   const sliceIndices = {
     axial: Math.floor(nz / 2),
@@ -136,6 +152,48 @@ export async function createCTViewer2D(
     wrongId: null,
     hintId: null,
   };
+
+  // X-ray (DRR) lazy state & LRU cache (zero overhead when viewerMode === 'slice')
+  let xrayAngleDeg = normalizeAngleDeg(initialXrayAngle);
+  let xrayPresetKey = XRAY_PRESETS[initialXrayPreset] ? initialXrayPreset : 'rx_standard';
+  let xrayFrontalLabel = initialXrayFrontalLabel || 'PA';
+  let yTableCutoff = null;
+  let xrayLuts = null;
+  const xrayCache = new Map();
+  let activeXrayProj = null;
+  let xrayAttenuationPct = new Uint8Array(0);
+
+  function ensureActiveXrayProjection() {
+    if (viewerMode !== 'xray' || ctData.length === 0) return null;
+    const angle = normalizeAngleDeg(xrayAngleDeg);
+    if (xrayCache.has(angle)) {
+      const cached = xrayCache.get(angle);
+      xrayCache.delete(angle);
+      xrayCache.set(angle, cached);
+      return cached;
+    }
+    if (!xrayLuts) {
+      xrayLuts = buildAttenuationLuts();
+    }
+    if (yTableCutoff === null) {
+      yTableCutoff = detectPosteriorTableY(ctData, labelData, [nx, ny, nz]);
+    }
+    const proj = computeRadiographProjection({
+      ctData,
+      labelData,
+      dims: [nx, ny, nz],
+      spacingMm: [sx, sy, sz],
+      angleDeg: angle,
+      yTableCutoff,
+      luts: xrayLuts,
+    });
+    if (xrayCache.size >= 12) {
+      const oldestKey = xrayCache.keys().next().value;
+      xrayCache.delete(oldestKey);
+    }
+    xrayCache.set(angle, proj);
+    return proj;
+  }
 
   // Precomputed HU -> [0..255] grayscale LUT
   const huLut = new Uint8Array(HU_LUT_SIZE);
@@ -161,6 +219,19 @@ export async function createCTViewer2D(
   }
 
   function getPlaneSpec(plane) {
+    if (viewerMode === 'xray') {
+      const proj = activeXrayProj || ensureActiveXrayProjection();
+      if (proj) {
+        return {
+          sliceW: proj.projW,
+          sliceH: proj.projH,
+          maxIndex: 71,
+          physW: proj.physW,
+          physH: proj.physH,
+          edgeLabels: proj.edgeLabels,
+        };
+      }
+    }
     if (plane === 'coronal') {
       return {
         sliceW: nx,
@@ -219,6 +290,7 @@ export async function createCTViewer2D(
     const isHovered = hoveredId === organId;
     const isHint = hintId === organId;
     const highlighted = isWrong || isCorrect || isSelected || isHovered || isHint;
+    const priority = isWrong ? 5 : isHint ? 4 : isSelected ? 3 : isHovered ? 2 : isCorrect ? 1 : 0;
 
     let cr = baseRgb[0];
     let cg = baseRgb[1];
@@ -247,7 +319,21 @@ export async function createCTViewer2D(
 
     let fillAlpha = 0;
     let edgeAlpha = 0;
-    if (overlayMode === 'fill') {
+    if (viewerMode === 'xray') {
+      if (overlayMode === 'fill') {
+        fillAlpha = highlighted ? 0.42 : 0.15;
+        edgeAlpha = highlighted ? 0.98 : 0.56;
+      } else if (overlayMode === 'contour') {
+        fillAlpha = highlighted ? 0.24 : 0;
+        edgeAlpha = highlighted ? 0.96 : 0.52;
+      } else if (isWrong || isCorrect || isHint) {
+        fillAlpha = 0.24;
+        edgeAlpha = 0.94;
+      } else if (highlighted) {
+        fillAlpha = 0.2;
+        edgeAlpha = 0.92;
+      }
+    } else if (overlayMode === 'fill') {
       fillAlpha = highlighted ? 0.44 : 0.25;
       edgeAlpha = highlighted ? 0.96 : 0.88;
     } else if (overlayMode === 'contour') {
@@ -258,14 +344,70 @@ export async function createCTViewer2D(
       edgeAlpha = 0.92;
     }
 
-    return { cr, cg, cb, highlighted, fillAlpha, edgeAlpha };
+    return { cr, cg, cb, highlighted, priority, fillAlpha, edgeAlpha };
   }
 
   // Last rendered slice rect in #ctCanvas pixel coords for accurate hit-testing
   const drawRect = { x: 0, y: 0, w: 0, h: 0 };
   const srcRect = { x: 0, y: 0, w: 0, h: 0 };
+  let lastRenderedXray = null;
 
   function prepareSliceData() {
+    if (viewerMode === 'xray') {
+      const proj = ensureActiveXrayProjection();
+      activeXrayProj = proj;
+      if (proj) {
+        const sliceW = proj.projW;
+        const sliceH = proj.projH;
+        const totalPixels = sliceW * sliceH;
+        if (grayBuffer.length !== totalPixels) {
+          grayBuffer = new Uint8Array(totalPixels);
+          enhancedGray = new Uint8Array(totalPixels);
+          labelSlice = new Uint8Array(totalPixels);
+        }
+
+        if (
+          !lastRenderedXray ||
+          lastRenderedXray.proj !== proj ||
+          lastRenderedXray.presetKey !== xrayPresetKey ||
+          lastRenderedXray.sharpenEnabled !== sharpenEnabled
+        ) {
+          const rendered = renderRadiographGrayscale(proj, xrayPresetKey, { sharpenEnabled });
+          lastRenderedXray = {
+            proj,
+            presetKey: xrayPresetKey,
+            sharpenEnabled,
+            gray: rendered.gray,
+            attenuationPct: rendered.attenuationPct,
+          };
+        }
+
+        grayBuffer.set(lastRenderedXray.gray);
+        enhancedGray.set(lastRenderedXray.gray);
+        xrayAttenuationPct = lastRenderedXray.attenuationPct;
+        labelSlice.set(proj.primaryLabel);
+
+        const hlLabels = [];
+        for (let lbl = 1; lbl < maxLabel; lbl++) {
+          const st = resolveLabelOverlayStyle(lbl);
+          if (st && st.highlighted) {
+            hlLabels.push({ lbl, priority: st.priority });
+          }
+        }
+        if (hlLabels.length > 0) {
+          hlLabels.sort((a, b) => a.priority - b.priority);
+          for (const { lbl } of hlLabels) {
+            for (let idx = 0; idx < totalPixels; idx++) {
+              if (pixelHasLabel(proj, idx, lbl)) {
+                labelSlice[idx] = lbl;
+              }
+            }
+          }
+        }
+        return { sliceW, sliceH };
+      }
+    }
+
     const spec = getPlaneSpec(currentPlane);
     const { sliceW, sliceH } = spec;
     const sliceIdx = sliceIndices[currentPlane];
@@ -728,7 +870,8 @@ export async function createCTViewer2D(
 
     drawVectorContours(ctx, spec.sliceW, spec.sliceH, dpr, styleByLabel);
 
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+    ctx.strokeStyle =
+      viewerMode === 'xray' ? 'rgba(251, 191, 36, 0.36)' : 'rgba(56, 189, 248, 0.28)';
     ctx.lineWidth = Math.max(1, dpr);
     ctx.strokeRect(drawRect.x, drawRect.y, drawRect.w, drawRect.h);
 
@@ -739,7 +882,7 @@ export async function createCTViewer2D(
     ctx.textBaseline = 'middle';
     ctx.lineWidth = Math.max(2.5, 3 * dpr);
     ctx.strokeStyle = 'rgba(3, 7, 18, 0.88)';
-    ctx.fillStyle = '#93c5fd';
+    ctx.fillStyle = viewerMode === 'xray' ? '#fcd34d' : '#93c5fd';
 
     const labels = spec.edgeLabels;
     const drawEdgeLabel = (text, x, y) => {
@@ -761,20 +904,27 @@ export async function createCTViewer2D(
 
   function getSliceInfo() {
     const spec = getPlaneSpec(currentPlane);
-    const index = sliceIndices[currentPlane];
     const maxIndex = spec.maxIndex;
+    const normAngle = normalizeAngleDeg(xrayAngleDeg);
+    const index =
+      viewerMode === 'xray' ? Math.floor(normAngle / 5) % 72 : sliceIndices[currentPlane];
     return {
       plane: currentPlane,
       index,
       maxIndex,
       total: maxIndex + 1,
-      normalizedPos: maxIndex > 0 ? index / maxIndex : 0.5,
+      normalizedPos:
+        viewerMode === 'xray' ? normAngle / 360 : maxIndex > 0 ? index / maxIndex : 0.5,
       ww,
       wl,
       overlayMode,
       sharpenEnabled,
       zoom,
       dims: { nx, ny, nz },
+      viewerMode,
+      xrayAngleDeg: normAngle,
+      xrayPresetKey,
+      xrayFrontalLabel,
     };
   }
 
@@ -792,7 +942,68 @@ export async function createCTViewer2D(
     return currentPlane;
   }
 
+  function setViewerMode(mode, { angleDeg = null, presetKey = null, frontalLabel = null } = {}) {
+    if (mode !== 'xray' && mode !== 'slice') return getSliceInfo();
+    viewerMode = mode;
+    if (Number.isFinite(angleDeg)) {
+      xrayAngleDeg = normalizeAngleDeg(angleDeg);
+    }
+    if (typeof presetKey === 'string' && XRAY_PRESETS[presetKey]) {
+      xrayPresetKey = presetKey;
+    }
+    if (typeof frontalLabel === 'string' && frontalLabel.trim()) {
+      xrayFrontalLabel = frontalLabel.trim();
+    }
+    panU = 0;
+    panV = 0;
+    render();
+    return getSliceInfo();
+  }
+
+  function getViewerMode() {
+    return viewerMode;
+  }
+
+  function setXrayAngle(deg) {
+    xrayAngleDeg = normalizeAngleDeg(deg);
+    panU = 0;
+    panV = 0;
+    render();
+    return getSliceInfo();
+  }
+
+  function stepXrayAngle(deltaDeg) {
+    return setXrayAngle(xrayAngleDeg + (Number(deltaDeg) || 0));
+  }
+
+  function setXrayProjection(projName) {
+    if (
+      typeof projName === 'string' &&
+      Object.prototype.hasOwnProperty.call(XRAY_PROJECTIONS, projName)
+    ) {
+      return setXrayAngle(XRAY_PROJECTIONS[projName]);
+    }
+    return getSliceInfo();
+  }
+
+  function setXrayPreset(presetKey) {
+    if (typeof presetKey === 'string' && XRAY_PRESETS[presetKey]) {
+      xrayPresetKey = presetKey;
+      render();
+    }
+    return xrayPresetKey;
+  }
+
   function setSliceIndex(idx) {
+    if (viewerMode === 'xray') {
+      const rawIdx = Number.isFinite(idx) ? Math.round(idx) : Math.round(xrayAngleDeg / 5);
+      const wrapped = ((rawIdx % 72) + 72) % 72;
+      xrayAngleDeg = wrapped * 5;
+      panU = 0;
+      panV = 0;
+      render();
+      return getSliceInfo();
+    }
     const spec = getPlaneSpec(currentPlane);
     const num = Number.isFinite(idx) ? Math.round(idx) : sliceIndices[currentPlane];
     sliceIndices[currentPlane] = Math.min(Math.max(num, 0), spec.maxIndex);
@@ -802,6 +1013,9 @@ export async function createCTViewer2D(
 
   function stepSlice(delta) {
     const step = Number.isFinite(delta) ? Math.round(delta) : 0;
+    if (viewerMode === 'xray') {
+      return setXrayAngle(xrayAngleDeg + step * 5);
+    }
     return setSliceIndex(sliceIndices[currentPlane] + step);
   }
 
@@ -853,6 +1067,10 @@ export async function createCTViewer2D(
   }
 
   function jumpToOrgan(organId) {
+    if (viewerMode === 'xray') {
+      render();
+      return getSliceInfo();
+    }
     const entry = volumeMeta?.organSlices?.[organId];
     if (entry && Number.isFinite(entry[currentPlane])) {
       return setSliceIndex(entry[currentPlane]);
@@ -862,11 +1080,27 @@ export async function createCTViewer2D(
 
   function sampleAtClientPos(clientX, clientY) {
     if (!canvas || typeof canvas.getBoundingClientRect !== 'function' || drawRect.w <= 0 || drawRect.h <= 0) {
-      return { organId: null, labelIndex: 0, hu: null, voxel: null, inBounds: false };
+      return {
+        organId: null,
+        labelIndex: 0,
+        overlappingIds: [],
+        hu: null,
+        attenuationPct: null,
+        voxel: null,
+        inBounds: false,
+      };
     }
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) {
-      return { organId: null, labelIndex: 0, hu: null, voxel: null, inBounds: false };
+      return {
+        organId: null,
+        labelIndex: 0,
+        overlappingIds: [],
+        hu: null,
+        attenuationPct: null,
+        voxel: null,
+        inBounds: false,
+      };
     }
     const px = ((clientX - rect.left) / rect.width) * canvas.width;
     const py = ((clientY - rect.top) / rect.height) * canvas.height;
@@ -877,7 +1111,15 @@ export async function createCTViewer2D(
       py < drawRect.y ||
       py >= drawRect.y + drawRect.h
     ) {
-      return { organId: null, labelIndex: 0, hu: null, voxel: null, inBounds: false };
+      return {
+        organId: null,
+        labelIndex: 0,
+        overlappingIds: [],
+        hu: null,
+        attenuationPct: null,
+        voxel: null,
+        inBounds: false,
+      };
     }
 
     const spec = getPlaneSpec(currentPlane);
@@ -888,6 +1130,43 @@ export async function createCTViewer2D(
     const u = Math.min(Math.max(Math.floor(srcRect.x + uNorm * srcW), 0), spec.sliceW - 1);
     const v = Math.min(Math.max(Math.floor(srcRect.y + vNorm * srcH), 0), spec.sliceH - 1);
 
+    if (viewerMode === 'xray') {
+      const proj = activeXrayProj || ensureActiveXrayProjection();
+      if (!proj) {
+        return {
+          organId: null,
+          labelIndex: 0,
+          overlappingIds: [],
+          hu: null,
+          attenuationPct: null,
+          voxel: null,
+          inBounds: false,
+        };
+      }
+      const idx = v * proj.projW + u;
+      const overlappingLabels = getOverlappingLabelsAt(proj, idx);
+      const overlappingIds = [];
+      for (const lbl of overlappingLabels) {
+        const oid = organIdByLabel[lbl];
+        if (oid && !overlappingIds.includes(oid)) {
+          overlappingIds.push(oid);
+        }
+      }
+      const primaryLbl = overlappingLabels[0] || 0;
+      const primaryId = overlappingIds[0] || null;
+      const attPct = idx >= 0 && idx < xrayAttenuationPct.length ? xrayAttenuationPct[idx] : 0;
+
+      return {
+        organId: primaryId,
+        labelIndex: primaryLbl,
+        overlappingIds,
+        hu: attPct,
+        attenuationPct: attPct,
+        voxel: null,
+        inBounds: true,
+      };
+    }
+
     const [vx, vy, vz] = uvToVoxel(currentPlane, sliceIndices[currentPlane], u, v);
     const idx = voxelIndex(vx, vy, vz);
     const hu = ctData[idx];
@@ -897,7 +1176,9 @@ export async function createCTViewer2D(
     return {
       organId,
       labelIndex: lbl,
+      overlappingIds: organId ? [organId] : [],
       hu,
+      attenuationPct: null,
       voxel: [vx, vy, vz],
       inBounds: true,
     };
@@ -963,6 +1244,10 @@ export async function createCTViewer2D(
     wl: nextWl = null,
     overlayMode: nextOverlayMode = null,
     plane: nextPlane = null,
+    viewerMode: nextViewerMode = null,
+    xrayAngleDeg: nextXrayAngle = null,
+    xrayPresetKey: nextXrayPreset = null,
+    xrayFrontalLabel: nextXrayFrontalLabel = null,
     signal = null,
   } = {}) {
     const loadToken = ++volumeLoadToken;
@@ -1036,6 +1321,11 @@ export async function createCTViewer2D(
     sy = nextSy;
     sz = nextSz;
 
+    xrayCache.clear();
+    activeXrayProj = null;
+    lastRenderedXray = null;
+    yTableCutoff = null;
+
     sliceIndices.axial = Math.floor(nz / 2);
     sliceIndices.coronal = Math.floor(ny / 2);
     sliceIndices.sagittal = Math.floor(nx / 2);
@@ -1061,6 +1351,18 @@ export async function createCTViewer2D(
     if (typeof nextPlane === 'string' && PLANES.includes(nextPlane)) {
       currentPlane = nextPlane;
     }
+    if (nextViewerMode === 'xray' || nextViewerMode === 'slice') {
+      viewerMode = nextViewerMode;
+    }
+    if (Number.isFinite(nextXrayAngle)) {
+      xrayAngleDeg = normalizeAngleDeg(nextXrayAngle);
+    }
+    if (typeof nextXrayPreset === 'string' && XRAY_PRESETS[nextXrayPreset]) {
+      xrayPresetKey = nextXrayPreset;
+    }
+    if (typeof nextXrayFrontalLabel === 'string' && nextXrayFrontalLabel.trim()) {
+      xrayFrontalLabel = nextXrayFrontalLabel.trim();
+    }
 
     render();
     return getSliceInfo();
@@ -1074,6 +1376,10 @@ export async function createCTViewer2D(
     ww: initialWw,
     wl: initialWl,
     overlayMode: initialOverlayMode,
+    viewerMode: initialViewerMode,
+    xrayAngleDeg: initialXrayAngle,
+    xrayPresetKey: initialXrayPreset,
+    xrayFrontalLabel: initialXrayFrontalLabel,
     signal,
   });
 
@@ -1098,6 +1404,12 @@ export async function createCTViewer2D(
     setOrgansCatalog,
     setPlane,
     getPlane,
+    setViewerMode,
+    getViewerMode,
+    setXrayAngle,
+    stepXrayAngle,
+    setXrayProjection,
+    setXrayPreset,
     setSliceIndex,
     getSliceInfo,
     stepSlice,

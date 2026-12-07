@@ -10,6 +10,7 @@ import { loadAbdomenOrgans } from './organs_builder.js';
 import { createStudio, VISUAL_PRESETS } from './ct_studio.js';
 import { createCTViewer2D } from './ct_viewer_2d.js';
 import { createSoundFX, createGameEngine } from './gameplay.js';
+import { resolveProjectionPresetName } from './xray_projector.js';
 import {
   resolveInitialLiteMode,
   persistLiteMode,
@@ -115,6 +116,12 @@ async function initApp() {
     abdomen_mri: { defaultCaseId: '', cases: [] },
     knee_mri: { defaultCaseId: '', cases: [] },
     shoulder_mri: { defaultCaseId: '', cases: [] },
+    thorax_xray: { defaultCaseId: '', cases: [] },
+    abdomen_xray: { defaultCaseId: '', cases: [] },
+    msk_xray: { defaultCaseId: '', cases: [] },
+    skull_xray: { defaultCaseId: '', cases: [] },
+    upper_limb_xray: { defaultCaseId: '', cases: [] },
+    lower_limb_xray: { defaultCaseId: '', cases: [] },
   };
   let defaultRegion = 'abdomen';
 
@@ -199,6 +206,9 @@ async function initApp() {
   }
 
   const initialRegionConfig = activeRegionCfg();
+  const initialDefaultWinKey =
+    initialRegionConfig.defaultWindow || Object.keys(initialRegionConfig.windows)[0];
+  const initialDefaultWin = initialRegionConfig.windows?.[initialDefaultWinKey];
   const [initialOrgans, ctViewer] = await Promise.all([
     loadAbdomenOrgans({
       glbUrl: currentCaseEntry.glbUrl,
@@ -211,6 +221,12 @@ async function initApp() {
       labelUrl: currentCaseEntry.labelUrl,
       meta,
       organsList: initialRegionConfig.organs,
+      viewerMode: initialRegionConfig.modality === 'xray' ? 'xray' : 'slice',
+      xrayAngleDeg: Number.isFinite(initialRegionConfig.defaultAngle)
+        ? initialRegionConfig.defaultAngle
+        : 0,
+      xrayPresetKey: initialDefaultWin?.xrayPreset || 'rx_standard',
+      xrayFrontalLabel: initialRegionConfig.frontalLabel || 'PA',
     }),
   ]);
 
@@ -234,6 +250,13 @@ async function initApp() {
   const modeTabs = Array.from(document.querySelectorAll('[data-mode]'));
   const layoutTabs = Array.from(document.querySelectorAll('[data-layout]'));
   const planeTabs = Array.from(document.querySelectorAll('[data-plane]'));
+  const modeQuizTab = modeTabs.find((tab) => tab.dataset.mode === 'quiz');
+  const layoutCtTab = layoutTabs.find((tab) => tab.dataset.layout === 'ct');
+
+  const ctPlaneGroup = document.getElementById('ctPlaneGroup');
+  const xrayProjectionGroup = document.getElementById('xrayProjectionGroup');
+  const xrayProjBtns = Array.from(document.querySelectorAll('[data-xray-proj]'));
+  const btnXrayFrontal = document.getElementById('btnXrayFrontal');
 
   const caseSelect = document.getElementById('caseSelect');
   const btnNextCase = document.getElementById('btnNextCase');
@@ -333,6 +356,7 @@ async function initApp() {
   let hoveredOrganId = null;
   let wrongHighlightId = null;
   let wrongTimerId = null;
+  let lastCtClickOverlap = null;
   let feedbackState = { kind: '', text: '' };
   let wasTimerExpired = false;
   let lastTimerTickMs = performance.now();
@@ -387,7 +411,9 @@ async function initApp() {
       btn.className = 'seg-btn';
       btn.dataset.window = w.id;
       btn.textContent = w.shortLabel || w.label;
-      btn.title = `Ventana ${w.label} (${w.ww}/${w.wl})`;
+      btn.title = w.xrayPreset
+        ? `Filtro radiográfico ${w.label}`
+        : `Ventana ${w.label} (${w.ww}/${w.wl})`;
       btn.addEventListener('click', () => {
         sound.unlock();
         sound.playToggle();
@@ -400,11 +426,34 @@ async function initApp() {
 
   function syncRegionBranding() {
     const cfg = activeRegionCfg();
+    const isXray = cfg.modality === 'xray';
+    const isMri = cfg.modality === 'mri';
+
     appShell.dataset.region = currentRegion;
     document.title = cfg.pageTitle || cfg.brandTitle || 'AbdoTAC 3D';
     if (brandTitle) brandTitle.textContent = cfg.brandTitle;
     if (brandSubtitle) brandSubtitle.textContent = cfg.brandSubtitle;
     if (ctPanelTitle) ctPanelTitle.textContent = cfg.viewerTitle || 'Visor TAC 2D';
+    if (ctPlaneGroup) ctPlaneGroup.classList.toggle('hidden', isXray);
+    if (xrayProjectionGroup) xrayProjectionGroup.classList.toggle('hidden', !isXray);
+    if (btnXrayFrontal) btnXrayFrontal.textContent = cfg.frontalLabel || 'PA';
+    if (btnSlicePlane) {
+      btnSlicePlane.textContent = isXray
+        ? 'Placa RX (P)'
+        : isMri
+          ? 'Plano RM (P)'
+          : 'Plano TAC (P)';
+    }
+    if (modeQuizTab) {
+      modeQuizTab.textContent = isXray
+        ? 'Desafío RX'
+        : isMri
+          ? 'Desafío RM'
+          : 'Desafío TAC';
+    }
+    if (layoutCtTab) {
+      layoutCtTab.textContent = isXray ? 'Solo RX' : isMri ? 'Solo RM' : 'Solo TAC';
+    }
     if (exploreEmptyTitle) exploreEmptyTitle.textContent = cfg.emptyTitle;
     if (exploreEmptyDesc) exploreEmptyDesc.textContent = cfg.emptyDesc;
     if (detailLandmarksLabel) {
@@ -429,7 +478,8 @@ async function initApp() {
       if (ctOrganReadout) {
         ctOrganReadout.textContent =
           cfg.hoverPrompt ||
-          (cfg.modality === 'mri' ? 'Pasa el cursor por la RM' : 'Pasa el cursor por el TAC');
+          (isMri ? 'Pasa el cursor por la RM' : 'Pasa el cursor por el TAC');
+        ctOrganReadout.title = '';
       }
     }
     regionTabs.forEach((tab) => {
@@ -490,6 +540,7 @@ async function initApp() {
     ctOrganReadout.textContent =
       cfg.hoverPrompt ||
       (cfg.modality === 'mri' ? 'Pasa el cursor por la RM' : 'Pasa el cursor por el TAC');
+    ctOrganReadout.title = '';
     if (refreshHighlights && hadHover) {
       syncHighlights();
     }
@@ -516,12 +567,24 @@ async function initApp() {
         normalizedPos: info.normalizedPos,
         visible: slicePlaneVisible,
         canvas: sliceCanvas,
+        viewerMode: info.viewerMode,
+        xrayAngleDeg: info.xrayAngleDeg,
       });
     }
     sliceSlider.min = '0';
     sliceSlider.max = String(Math.max(0, info.maxIndex));
     sliceSlider.value = String(info.index);
-    sliceCounter.textContent = `${info.index + 1} / ${info.total}`;
+    if (info.viewerMode === 'xray') {
+      const deg = Number.isFinite(info.xrayAngleDeg) ? info.xrayAngleDeg : 0;
+      sliceCounter.textContent = `${deg}° · ${resolveProjectionPresetName(deg, info.xrayFrontalLabel)}`;
+      const projMap = { 0: 'frontal', 45: 'oad', 90: 'lateral', 315: 'oai' };
+      const activeProj = projMap[deg] || '';
+      xrayProjBtns.forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.xrayProj === activeProj);
+      });
+    } else {
+      sliceCounter.textContent = `${info.index + 1} / ${info.total}`;
+    }
     planeTabs.forEach((tab) => {
       tab.classList.toggle('active', tab.dataset.plane === info.plane);
     });
@@ -896,8 +959,10 @@ async function initApp() {
       renderExploreCard(state);
       renderOrganList(state);
     } else {
-      panelHeaderTitle.textContent =
-        state.mode === 'assembly' ? 'Correlación 3D' : 'Desafío TAC';
+      const cfgMod = activeRegionCfg().modality;
+      const quizTitle =
+        cfgMod === 'xray' ? 'Desafío RX' : cfgMod === 'mri' ? 'Desafío RM' : 'Desafío TAC';
+      panelHeaderTitle.textContent = state.mode === 'assembly' ? 'Correlación 3D' : quizTitle;
       exploreCard.classList.add('hidden');
       challengeCard.classList.remove('hidden');
       organListSection.classList.add('hidden');
@@ -1067,10 +1132,14 @@ async function initApp() {
   }
 
   function setWindow(windowKey) {
-    const regionWindows = activeRegionCfg().windows;
+    const cfg = activeRegionCfg();
+    const regionWindows = cfg.windows;
     if (!regionWindows[windowKey]) return currentWindowKey;
     currentWindowKey = windowKey;
     const { ww, wl } = getWindowConfig(currentRegion, windowKey);
+    if (cfg.modality === 'xray' && regionWindows[windowKey].xrayPreset && typeof ctViewer.setXrayPreset === 'function') {
+      ctViewer.setXrayPreset(regionWindows[windowKey].xrayPreset);
+    }
     ctViewer.setWindow(ww, wl);
     syncSlicePlane();
     syncUI();
@@ -1305,7 +1374,23 @@ async function initApp() {
           ww,
           wl,
           overlayMode: targetOverlayMode,
-          plane: isRegionSwitch ? regionCfg.defaultPlane || 'axial' : null,
+          plane:
+            isRegionSwitch && regionCfg.modality !== 'xray'
+              ? regionCfg.defaultPlane || 'axial'
+              : null,
+          viewerMode: regionCfg.modality === 'xray' ? 'xray' : 'slice',
+          xrayAngleDeg:
+            isRegionSwitch && regionCfg.modality === 'xray'
+              ? Number.isFinite(regionCfg.defaultAngle)
+                ? regionCfg.defaultAngle
+                : 0
+              : null,
+          xrayPresetKey:
+            regionCfg.modality === 'xray'
+              ? regionCfg.windows?.[targetWindowKey]?.xrayPreset || 'rx_standard'
+              : null,
+          xrayFrontalLabel:
+            regionCfg.modality === 'xray' ? regionCfg.frontalLabel || 'PA' : null,
           signal,
         }),
       ]);
@@ -1321,6 +1406,7 @@ async function initApp() {
         window.clearTimeout(wrongTimerId);
         wrongTimerId = null;
       }
+      lastCtClickOverlap = null;
 
       if (isRegionSwitch) {
         currentRegion = regionId;
@@ -1466,6 +1552,18 @@ async function initApp() {
       sound.unlock();
       sound.playToggle();
       setPlane(tab.dataset.plane);
+    });
+  });
+
+  xrayProjBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.unlock();
+      sound.playToggle();
+      lastCtClickOverlap = null;
+      if (typeof ctViewer.setXrayProjection === 'function') {
+        ctViewer.setXrayProjection(btn.dataset.xrayProj);
+      }
+      syncSlicePlane();
     });
   });
 
@@ -1815,6 +1913,7 @@ async function initApp() {
       const intensityLbl = activeRegionCfg().intensityLabel || 'HU';
       ctHuReadout.textContent = `${intensityLbl}: —`;
       ctOrganReadout.textContent = 'Fuera de imagen';
+      ctOrganReadout.title = '';
       if (hoveredOrganId !== null) {
         hoveredOrganId = null;
         syncHighlights();
@@ -1824,16 +1923,35 @@ async function initApp() {
 
     const cfg = activeRegionCfg();
     const intensityLbl = cfg.intensityLabel || 'HU';
-    ctHuReadout.textContent = `${intensityLbl}: ${Number.isFinite(sample.hu) ? Math.round(sample.hu) : '—'}`;
+    if (cfg.modality === 'xray') {
+      ctHuReadout.textContent = `${intensityLbl}: ${
+        Number.isFinite(sample.attenuationPct) ? `${Math.round(sample.attenuationPct)}%` : '—'
+      }`;
+    } else {
+      ctHuReadout.textContent = `${intensityLbl}: ${
+        Number.isFinite(sample.hu) ? Math.round(sample.hu) : '—'
+      }`;
+    }
     const mode = engine.getState().mode;
     const regionComps = cfg.compartments;
     const organ = sample.organId ? getRegionOrganById(currentRegion, sample.organId) : null;
     if (mode === 'explore') {
-      ctOrganReadout.textContent = organ ? organ.name : 'Parénquima / Fondo';
+      const overlaps = Array.isArray(sample.overlappingIds) ? sample.overlappingIds : [];
+      if (cfg.modality === 'xray' && organ && overlaps.length > 1) {
+        ctOrganReadout.textContent = `${organ.name} (+${overlaps.length - 1} superp.)`;
+        const overlapNames = overlaps
+          .map((id) => getRegionOrganById(currentRegion, id)?.name || id)
+          .filter(Boolean);
+        ctOrganReadout.title = `Superposición RX: ${overlapNames.join(' · ')}`;
+      } else {
+        ctOrganReadout.textContent = organ ? organ.name : 'Parénquima / Fondo';
+        ctOrganReadout.title = '';
+      }
     } else {
       ctOrganReadout.textContent = organ
         ? `Compartimento: ${regionComps[organ.compartment]?.name || organ.compartment}`
         : 'Sin estructura objetivo';
+      ctOrganReadout.title = '';
     }
 
     const nextHoverId = organ ? organ.id : null;
@@ -1860,6 +1978,7 @@ async function initApp() {
     ctOrganReadout.textContent =
       cfg.hoverPrompt ||
       (cfg.modality === 'mri' ? 'Pasa el cursor por la RM' : 'Pasa el cursor por el TAC');
+    ctOrganReadout.title = '';
     if (hoveredOrganId !== null) {
       hoveredOrganId = null;
       syncHighlights();
@@ -1874,7 +1993,34 @@ async function initApp() {
     sound.unlock();
     const sample = ctViewer.sampleAtClientPos(e.clientX, e.clientY);
     if (sample && sample.organId) {
-      processOrganClick(sample.organId);
+      const cfg = activeRegionCfg();
+      const overlaps = Array.isArray(sample.overlappingIds) ? sample.overlappingIds : [];
+      let clickedId = sample.organId;
+
+      if (cfg.modality === 'xray' && overlaps.length > 1) {
+        const curState = engine.getState();
+        if (curState.mode !== 'explore') {
+          if (curState.targetOrganId && overlaps.includes(curState.targetOrganId)) {
+            clickedId = curState.targetOrganId;
+          }
+          lastCtClickOverlap = null;
+        } else {
+          const overlapKey = overlaps.join(',');
+          const sameSpot =
+            lastCtClickOverlap &&
+            lastCtClickOverlap.key === overlapKey &&
+            Math.hypot(e.clientX - lastCtClickOverlap.x, e.clientY - lastCtClickOverlap.y) <= 6;
+          const nextIdx = sameSpot ? (lastCtClickOverlap.idx + 1) % overlaps.length : 0;
+          clickedId = overlaps[nextIdx];
+          lastCtClickOverlap = { x: e.clientX, y: e.clientY, key: overlapKey, idx: nextIdx };
+        }
+      } else {
+        lastCtClickOverlap = null;
+      }
+
+      processOrganClick(clickedId);
+    } else {
+      lastCtClickOverlap = null;
     }
   });
 
@@ -2201,6 +2347,20 @@ async function initApp() {
     setPlane(plane) {
       return setPlane(plane);
     },
+    setXrayProjection(proj) {
+      lastCtClickOverlap = null;
+      const next =
+        typeof ctViewer.setXrayProjection === 'function' ? ctViewer.setXrayProjection(proj) : null;
+      syncSlicePlane();
+      return next;
+    },
+    setXrayAngle(deg) {
+      lastCtClickOverlap = null;
+      const next =
+        typeof ctViewer.setXrayAngle === 'function' ? ctViewer.setXrayAngle(deg) : null;
+      syncSlicePlane();
+      return next;
+    },
     setSlice(index) {
       return setSlice(index);
     },
@@ -2306,7 +2466,11 @@ async function initApp() {
   organs.setVisualPreset(VISUAL_PRESETS[0].id);
   setWindow(initialRegionConfig.defaultWindow || Object.keys(initialRegionConfig.windows)[0]);
   setOverlayMode('contour');
-  if (initialRegionConfig.defaultPlane && initialRegionConfig.defaultPlane !== ctViewer.getPlane()) {
+  if (
+    initialRegionConfig.modality !== 'xray' &&
+    initialRegionConfig.defaultPlane &&
+    initialRegionConfig.defaultPlane !== ctViewer.getPlane()
+  ) {
     ctViewer.setPlane(initialRegionConfig.defaultPlane);
   }
   clearHover();

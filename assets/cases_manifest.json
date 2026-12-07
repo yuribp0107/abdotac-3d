@@ -292,6 +292,153 @@
           "glbUrl": "./assets/shoulder_mri/s0948/organs_shoulder_mri.glb"
         }
       ]
+    },
+    "thorax_xray": {
+      "defaultCaseId": "s0011",
+      "cases": [
+        {
+          "id": "s0011",
+          "label": "RX Tórax 1 · s0011",
+          "description": "Radiografía digital proyectada (DRR PA/OAD/Lat/OAI) desde TAC real torácico: campos pulmonares, mediastino, corazón y grandes vasos (15 estructuras)",
+          "metaUrl": "./assets/thorax/s0011/volume_meta.json",
+          "ctUrl": "./assets/thorax/s0011/ct_volume.i16.gz",
+          "labelUrl": "./assets/thorax/s0011/label_volume.u8.gz",
+          "glbUrl": "./assets/thorax/s0011/organs_thorax.glb"
+        },
+        {
+          "id": "s0019",
+          "label": "RX Tórax 2 · s0019",
+          "description": "Radiografía digital proyectada (DRR PA/OAD/Lat/OAI) desde TAC real torácico: lóbulos pulmonares, silueta cardíaca y grandes vasos (15 estructuras)",
+          "metaUrl": "./assets/thorax/s0019/volume_meta.json",
+          "ctUrl": "./assets/thorax/s0019/ct_volume.i16.gz",
+          "labelUrl": "./assets/thorax/s0019/label_volume.u8.gz",
+          "glbUrl": "./assets/thorax/s0019/organs_thorax.glb"
+        }
+      ]
+    },
+    "abdomen_xray": {
+      "defaultCaseId": "s0004",
+      "cases": [
+        {
+          "id": "s0004",
+          "label": "RX Abdomen 1 · s0004",
+          "description": "Radiografía simple de abdomen proyectada (DRR AP/Oblicua/Lat) desde TAC real abdominal y pélvico (18 estructuras)",
+          "metaUrl": "./assets/volume_meta.json",
+          "ctUrl": "./assets/ct_volume.i16.gz",
+          "labelUrl": "./assets/label_volume.u8.gz",
+          "glbUrl": "./assets/organs_abdomen.glb"
+        },
+        {
+          "id": "s0010",
+          "label": "RX Abdomen 2 · s0010",
+          "description": "Radiografía simple de abdomen proyectada (DRR AP/Oblicua/Lat) desde TAC real abdominal y pélvico (18 estructuras)",
+          "metaUrl": "./assets/cases/s0010/volume_meta.json",
+          "ctUrl": "./assets/cases/s0010/ct_volume.i16.gz",
+          "labelUrl": "./assets/cases/s0010/label_volume.u8.gz",
+          "glbUrl": "./assets/cases/s0010/organs_abdomen.glb"
+        },
+        {
+          "id": "s0015",
+          "label": "RX Abdomen 3 · s0015",
+          "description": "Radiografía simple de abdomen proyectada (DRR AP/Oblicua/Lat) desde TAC real abdominal y pélvico (18 estructuras)",
+          "metaUrl": "./assets/cases/s0015/volume_meta.json",
+          "ctUrl": "./assets/cases/s0015/ct_volume.i16.gz",
+          "labelUrl": "./assets/cases/s0015/label_volume.u8.gz",
+          "glbUrl": "./assets/cases/s0015/organs_abdomen.glb"
+        }
+      ]
+    },
+    "msk_xray": {
+      "defaultCaseId": "s0004",
+      "cases": [
+        {
+          "id": "s0004",
+          "label": "RX Columna 1 · s0004",
+          "description": "Radiografía ósea de tronco completo (DRR AP/Oblicua/Lat): clavículas, parrilla costal, columna T1–S5 y cintura pélvica (31 estructuras)",
+          "metaUrl": "./assets/msk/s0004/volume_meta.json",
+          "ctUrl": "./assets/msk/s0004/ct_volume.i16.gz",
+          "labelUrl": "./assets/msk/s0004/label_volume.u8.gz",
+          "glbUrl": "./assets/msk/s0004/organs_msk.glb"
+        },
+        {
+          "id": "s0019",
+          "label": "RX Columna 2 · s0019",
+          "description": "Radiografía ósea de tronco completo (DRR AP/Oblicua/Lat): clavículas, costillas, columna dorsal/lumbar y pelvis (31 estructuras)",
+          "metaUrl": "./assets/msk/s0019/volume_meta.json",
+          "ctUrl": "./assets/msk/s0019/ct_volume.i16.gz",
+          "labelUrl": "./assets/msk/s0019/label_volume.u8.gz",
+          "glbUrl": "./assets/msk/s0019/organs_msk.glb"
+        }
+      ]
+    },
+    "skull_xray": {
+      "defaultCaseId": "vh_male",
+      "cases": [
+        {
+          "id": "vh_male",
+          "label": "RX Cráneo 1 · VH Masculino",
+          "description": "Radiografía de cráneo y columna cervical (DRR Lateral/AP/Oblicua): bóveda, base, macizo facial, mandíbula y C1–C7 (22 estructuras)",
+          "metaUrl": "./assets/skull/vh_male/volume_meta.json",
+          "ctUrl": "./assets/skull/vh_male/ct_volume.i16.gz",
+          "labelUrl": "./assets/skull/vh_male/label_volume.u8.gz",
+          "glbUrl": "./assets/skull/vh_male/organs_skull.glb"
+        },
+        {
+          "id": "vh_female",
+          "label": "RX Cráneo 2 · VH Femenino",
+          "description": "Radiografía de cráneo y columna cervical (DRR Lateral/AP/Oblicua): bóveda, senos paranasales, mandíbula y C1–C7 (22 estructuras)",
+          "metaUrl": "./assets/skull/vh_female/volume_meta.json",
+          "ctUrl": "./assets/skull/vh_female/ct_volume.i16.gz",
+          "labelUrl": "./assets/skull/vh_female/label_volume.u8.gz",
+          "glbUrl": "./assets/skull/vh_female/organs_skull.glb"
+        }
+      ]
+    },
+    "upper_limb_xray": {
+      "defaultCaseId": "vh_female",
+      "cases": [
+        {
+          "id": "vh_female",
+          "label": "RX Ext. Sup. 1 · VH Femenino",
+          "description": "Radiografía osteoarticular completa de extremidad superior izquierda (DRR AP/Oblicua/Lat): hombro, codo, antebrazo, carpo y mano (23 huesos)",
+          "metaUrl": "./assets/upper_limb/vh_female/volume_meta.json",
+          "ctUrl": "./assets/upper_limb/vh_female/ct_volume.i16.gz",
+          "labelUrl": "./assets/upper_limb/vh_female/label_volume.u8.gz",
+          "glbUrl": "./assets/upper_limb/vh_female/organs_upper_limb.glb"
+        },
+        {
+          "id": "vh_male",
+          "label": "RX Ext. Sup. 2 · VH Masculino",
+          "description": "Radiografía osteoarticular completa de extremidad superior izquierda (DRR AP/Oblicua/Lat): cintura escapular, húmero, antebrazo y mano (23 huesos)",
+          "metaUrl": "./assets/upper_limb/vh_male/volume_meta.json",
+          "ctUrl": "./assets/upper_limb/vh_male/ct_volume.i16.gz",
+          "labelUrl": "./assets/upper_limb/vh_male/label_volume.u8.gz",
+          "glbUrl": "./assets/upper_limb/vh_male/organs_upper_limb.glb"
+        }
+      ]
+    },
+    "lower_limb_xray": {
+      "defaultCaseId": "vh_male",
+      "cases": [
+        {
+          "id": "vh_male",
+          "label": "RX Ext. Inf. 1 · VH Masculino",
+          "description": "Radiografía completa de extremidad inferior derecha (DRR AP/Oblicua/Lat): cadera, fémur, rodilla, tibia, peroné, tobillo y pie (22 huesos)",
+          "metaUrl": "./assets/lower_limb/vh_male/volume_meta.json",
+          "ctUrl": "./assets/lower_limb/vh_male/ct_volume.i16.gz",
+          "labelUrl": "./assets/lower_limb/vh_male/label_volume.u8.gz",
+          "glbUrl": "./assets/lower_limb/vh_male/organs_lower_limb.glb"
+        },
+        {
+          "id": "vh_female",
+          "label": "RX Ext. Inf. 2 · VH Femenino",
+          "description": "Radiografía completa de extremidad inferior derecha (DRR AP/Oblicua/Lat): pelvis, rodilla, pierna, tarso, metatarsianos y falanges (22 huesos)",
+          "metaUrl": "./assets/lower_limb/vh_female/volume_meta.json",
+          "ctUrl": "./assets/lower_limb/vh_female/ct_volume.i16.gz",
+          "labelUrl": "./assets/lower_limb/vh_female/label_volume.u8.gz",
+          "glbUrl": "./assets/lower_limb/vh_female/organs_lower_limb.glb"
+        }
+      ]
     }
   }
 }

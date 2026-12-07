@@ -49,6 +49,7 @@ import {
   SHOULDER_MRI_COMPARTMENTS,
   SHOULDER_MRI_WINDOWS,
   SHOULDER_MRI_ORGANS,
+  XRAY_WINDOWS,
   REGIONS,
   VALID_REGIONS,
   getRegionOrganById,
@@ -56,6 +57,16 @@ import {
   validateRegionDataset,
   formatRegionAttribution,
 } from '../src/regions_data.js';
+import {
+  XRAY_PROJECTIONS,
+  XRAY_PRESETS,
+  detectPosteriorTableY,
+  computeRadiographProjection,
+  renderRadiographGrayscale,
+  pixelHasLabel,
+  getOverlappingLabelsAt,
+  resolveProjectionPresetName,
+} from '../src/xray_projector.js';
 import { createCTViewer2D } from '../src/ct_viewer_2d.js';
 
 import { createSoundFX, createGameEngine } from '../src/gameplay.js';
@@ -1117,7 +1128,7 @@ test('cases_manifest.json brain cases have valid MRI T1/label volumes, 16 struct
   }
 });
 
-test('index.html includes Brain, MSK, Skull, Upper Limb, Lower Limb, RM Lumbar, RM Abdomen, RM Rodilla & RM Hombro region selectors, ctPanelTitle header, and PACS sharpen toggle', async () => {
+test('index.html includes Brain, MSK, Skull, Upper Limb, Lower Limb, RM Lumbar, RM Abdomen, RM Rodilla, RM Hombro & 6 RX region selectors, ctPanelTitle header, xrayProjectionGroup, and PACS sharpen toggle', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const html = await fs.readFile(path.resolve(testDir, '../index.html'), 'utf8');
   assert.match(html, /data-region="brain"/);
@@ -1129,6 +1140,13 @@ test('index.html includes Brain, MSK, Skull, Upper Limb, Lower Limb, RM Lumbar, 
   assert.match(html, /data-region="abdomen_mri"/);
   assert.match(html, /data-region="knee_mri"/);
   assert.match(html, /data-region="shoulder_mri"/);
+  assert.match(html, /data-region="thorax_xray"/);
+  assert.match(html, /data-region="abdomen_xray"/);
+  assert.match(html, /data-region="msk_xray"/);
+  assert.match(html, /data-region="skull_xray"/);
+  assert.match(html, /data-region="upper_limb_xray"/);
+  assert.match(html, /data-region="lower_limb_xray"/);
+  assert.match(html, /id="xrayProjectionGroup"/);
   assert.match(html, /id="ctPanelTitle"/);
   assert.match(html, /id="btnCtSharpen"/);
 });
@@ -1908,7 +1926,7 @@ test('cases_manifest.json upper_limb cases have valid CT/label volumes, 23 struc
   }
 });
 
-test('formatRegionAttribution formats accurate non-duplicated attributions for all 11 regions and REGIONS defines frozen UI strings', () => {
+test('formatRegionAttribution formats accurate non-duplicated attributions for all 17 regions and REGIONS defines frozen UI strings', () => {
   assert.equal(Object.isFrozen(REGIONS), true);
   assert.deepEqual(VALID_REGIONS, [
     'abdomen',
@@ -1922,6 +1940,12 @@ test('formatRegionAttribution formats accurate non-duplicated attributions for a
     'abdomen_mri',
     'knee_mri',
     'shoulder_mri',
+    'thorax_xray',
+    'abdomen_xray',
+    'msk_xray',
+    'skull_xray',
+    'upper_limb_xray',
+    'lower_limb_xray',
   ]);
 
   const requiredUiFields = [
@@ -1951,6 +1975,12 @@ test('formatRegionAttribution formats accurate non-duplicated attributions for a
       assert.equal(cfg.landmarksLabel, mriLandmarksByRegion[regionId]);
       assert.equal(cfg.focusButtonLabel, 'Sincronizar corte RM y cámara 3D');
       assert.equal(cfg.hoverPrompt, 'Pasa el cursor por la RM');
+    } else if (cfg.modality === 'xray') {
+      assert.equal(cfg.viewerTitle, 'Visor RX 2D (DRR)');
+      assert.equal(cfg.intensityLabel, 'Aten. RX');
+      assert.equal(cfg.landmarksLabel, 'Referencias en RX / TAC');
+      assert.equal(cfg.focusButtonLabel, 'Sincronizar placa RX y cámara 3D');
+      assert.equal(cfg.hoverPrompt, 'Pasa el cursor por la radiografía');
     } else {
       assert.equal(cfg.modality, 'ct');
       assert.equal(cfg.landmarksLabel, 'Referencias en TAC');
@@ -2060,6 +2090,31 @@ test('formatRegionAttribution formats accurate non-duplicated attributions for a
   assert.equal(
     formatRegionAttribution('shoulder_mri', ''),
     'RM Hombro real (3D T1/Dixon): TotalSegmentator MRI + MuscleMap (CC-BY-4.0 / MIT)'
+  );
+
+  assert.equal(
+    formatRegionAttribution('thorax_xray', 's0011'),
+    'RX Tórax (DRR física desde TAC real): TotalSegmentator · s0011 (CC-BY-4.0)'
+  );
+  assert.equal(
+    formatRegionAttribution('abdomen_xray', 's0004'),
+    'RX Abdomen (DRR física desde TAC real): TotalSegmentator · s0004 (CC-BY-4.0)'
+  );
+  assert.equal(
+    formatRegionAttribution('msk_xray', 's0004'),
+    'RX Columna/MSK (DRR física desde TAC real): TotalSegmentator · s0004 (CC-BY-4.0)'
+  );
+  assert.equal(
+    formatRegionAttribution('skull_xray', 'vh_male'),
+    'RX Cráneo (DRR física desde TAC real): Visible Human / BodyParts3D · vh_male (CC-BY-4.0 / CC-BY-SA-2.1-JP)'
+  );
+  assert.equal(
+    formatRegionAttribution('upper_limb_xray', 'vh_female'),
+    'RX Ext. Sup. (DRR física desde TAC real): Visible Human / BoneHub · vh_female (CC-BY-4.0)'
+  );
+  assert.equal(
+    formatRegionAttribution('lower_limb_xray', 'vh_male'),
+    'RX Ext. Inf. (DRR física desde TAC real): Visible Human / BoneHub · vh_male (CC-BY-4.0)'
   );
 
   assert.equal(
@@ -2953,3 +3008,326 @@ test('cases_manifest.json shoulder_mri cases have valid MRI 3D/label volumes, 14
     }
   }
 });
+
+test('xray_projector physics DRR handles table removal, 0/45/90/315 projections, overlap bitmasks, salience priority, and all 4 presets', () => {
+  assert.deepEqual(XRAY_PROJECTIONS, { frontal: 0, oad: 45, lateral: 90, oai: 315 });
+  assert.equal(resolveProjectionPresetName(0, 'PA'), 'PA');
+  assert.equal(resolveProjectionPresetName(0, 'AP'), 'AP');
+  assert.equal(resolveProjectionPresetName(45, 'PA'), 'OAD');
+  assert.equal(resolveProjectionPresetName(90, 'PA'), 'Lat');
+  assert.equal(resolveProjectionPresetName(315, 'PA'), 'OAI');
+  assert.equal(resolveProjectionPresetName(25, 'PA'), 'Obl');
+
+  const dims = [16, 30, 12];
+  const spacingMm = [2, 2, 2];
+  const [nx, ny, nz] = dims;
+  const total = nx * ny * nz;
+  const ctData = new Int16Array(total).fill(-1000);
+  const labelData = new Uint8Array(total);
+
+  const setVox = (x, y, z, hu, lbl = 0) => {
+    const idx = (z * ny + y) * nx + x;
+    ctData[idx] = hu;
+    labelData[idx] = lbl;
+  };
+
+  // Anterior lung-like soft/air organ (label 1, -700 HU) + posterior dense cortical bone (label 2, +900 HU)
+  // along the exact same ray (x=7..8, z=5..6)
+  for (let z = 4; z <= 7; z++) {
+    for (let x = 6; x <= 9; x++) {
+      for (let y = 3; y <= 6; y++) {
+        setVox(x, y, z, -700, 1);
+      }
+      for (let y = 7; y <= 10; y++) {
+        setVox(x, y, z, 900, 2);
+      }
+    }
+  }
+  // Simulated posterior CT table separated by an air gap at y=24..27
+  for (let z = 0; z < nz; z++) {
+    for (let x = 0; x < nx; x++) {
+      for (let y = 24; y <= 27; y++) {
+        setVox(x, y, z, 300, 0);
+      }
+    }
+  }
+
+  const cutoff = detectPosteriorTableY(ctData, labelData, dims);
+  assert.ok(cutoff > 10 && cutoff <= 24, `expected couch cutoff in (10..24], got ${cutoff}`);
+
+  // Compare with continuous posterior tissue (no air gap) -> must NOT cut off
+  const noTableCt = new Int16Array(total).fill(-1000);
+  const noTableLbl = new Uint8Array(total);
+  for (let z = 2; z < nz - 2; z++) {
+    for (let x = 4; x < nx - 4; x++) {
+      for (let y = 4; y < ny - 1; y++) {
+        noTableCt[(z * ny + y) * nx + x] = 40;
+      }
+    }
+  }
+  assert.equal(detectPosteriorTableY(noTableCt, noTableLbl, dims), ny);
+
+  const p0 = computeRadiographProjection({
+    ctData,
+    labelData,
+    dims,
+    spacingMm,
+    angleDeg: 0,
+    yTableCutoff: cutoff,
+  });
+  assert.equal(p0.projW, nx);
+  assert.equal(p0.projH, nz);
+  const centerIdx = (nz - 1 - 5) * nx + 7;
+  assert.equal(pixelHasLabel(p0, centerIdx, 1), true);
+  assert.equal(pixelHasLabel(p0, centerIdx, 2), true);
+  // Dense bone (label 2) must dominate lung/soft tissue (label 1) as primaryLabel
+  assert.equal(p0.primaryLabel[centerIdx], 2);
+  assert.deepEqual(getOverlappingLabelsAt(p0, centerIdx), [2, 1]);
+
+  const p90 = computeRadiographProjection({
+    ctData,
+    labelData,
+    dims,
+    spacingMm,
+    angleDeg: 90,
+    yTableCutoff: cutoff,
+  });
+  assert.equal(p90.projW, ny);
+  assert.equal(p90.projH, nz);
+  // Stripped table rows (y >= cutoff) must produce zero projection in Lateral
+  const couchLatIdx = (nz - 1 - 5) * ny + 25;
+  assert.equal(p90.softProj[couchLatIdx], 0);
+  assert.equal(p90.boneProj[couchLatIdx], 0);
+
+  for (const ang of [45, 315]) {
+    const pObl = computeRadiographProjection({
+      ctData,
+      labelData,
+      dims,
+      spacingMm,
+      angleDeg: ang,
+      yTableCutoff: cutoff,
+    });
+    assert.ok(pObl.projW > nx && pObl.projH === nz);
+    assert.ok(pObl.primaryLabel.some((l) => l === 2));
+  }
+
+  // Test all 4 presets including inversion polarity flip
+  const rStd = renderRadiographGrayscale(p0, 'rx_standard');
+  const rBone = renderRadiographGrayscale(p0, 'rx_bone');
+  const rPen = renderRadiographGrayscale(p0, 'rx_penetrated');
+  const rInv = renderRadiographGrayscale(p0, 'rx_inverted');
+  const cornerIdx = 0; // Air background
+  for (const r of [rStd, rBone, rPen, rInv]) {
+    assert.equal(r.gray.length, nx * nz);
+    assert.equal(r.attenuationPct.length, nx * nz);
+  }
+  assert.ok(rStd.gray[centerIdx] > rStd.gray[cornerIdx], 'Standard DRR: bone must be brighter than air');
+  assert.ok(rInv.gray[centerIdx] < rInv.gray[cornerIdx], 'Inverted DRR: bone must be darker than background');
+  assert.ok(rStd.attenuationPct[centerIdx] > 50);
+});
+
+test('createCTViewer2D supports xray viewerMode, projection/angle navigation, overlapping samples, and atomic rollback', async () => {
+  const ctx = {
+    imageSmoothingEnabled: true,
+    imageSmoothingQuality: 'high',
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    lineCap: 'butt',
+    lineJoin: 'miter',
+    font: '',
+    textAlign: 'left',
+    textBaseline: 'alphabetic',
+    createImageData(w, h) {
+      return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
+    },
+    putImageData() {},
+    save() {},
+    restore() {},
+    fillRect() {},
+    drawImage() {},
+    strokeRect() {},
+    beginPath() {},
+    rect() {},
+    clip() {},
+    moveTo() {},
+    lineTo() {},
+    stroke() {},
+    strokeText() {},
+    fillText() {},
+  };
+  const canvas = {
+    width: 240,
+    height: 240,
+    clientWidth: 240,
+    clientHeight: 240,
+    parentElement: null,
+    getContext(type) {
+      return type === '2d' ? ctx : null;
+    },
+    getBoundingClientRect() {
+      return { left: 0, top: 0, width: canvas.width, height: canvas.height };
+    },
+  };
+
+  const dims = [8, 10, 8];
+  const [nx, ny, nz] = dims;
+  const count = nx * ny * nz;
+  const ct = new Int16Array(count).fill(-1000);
+  const labels = new Uint8Array(count);
+  for (let z = 1; z < 7; z++) {
+    for (let x = 1; x < 7; x++) {
+      for (let y = 1; y <= 4; y++) {
+        const i = (z * ny + y) * nx + x;
+        ct[i] = -500;
+        labels[i] = 1;
+      }
+      for (let y = 5; y <= 8; y++) {
+        const i = (z * ny + y) * nx + x;
+        ct[i] = 850;
+        labels[i] = 2;
+      }
+    }
+  }
+  const ctGz = zlib.gzipSync(Buffer.from(ct.buffer, ct.byteOffset, ct.byteLength));
+  const labelGz = zlib.gzipSync(Buffer.from(labels.buffer, labels.byteOffset, labels.byteLength));
+  const origDocument = globalThis.document;
+  const origFetch = globalThis.fetch;
+
+  globalThis.document = {
+    createElement() {
+      return {
+        width: 240,
+        height: 240,
+        getContext(t) {
+          return t === '2d' ? ctx : null;
+        },
+      };
+    },
+  };
+  globalThis.fetch = async (url) => {
+    if (url === 'mem://rx/ct') {
+      return new Response(ctGz.buffer.slice(ctGz.byteOffset, ctGz.byteOffset + ctGz.byteLength), { status: 200 });
+    }
+    if (url === 'mem://rx/label') {
+      return new Response(
+        labelGz.buffer.slice(labelGz.byteOffset, labelGz.byteOffset + labelGz.byteLength),
+        { status: 200 }
+      );
+    }
+    return new Response(null, { status: 404 });
+  };
+
+  try {
+    const viewer = await createCTViewer2D(canvas, {
+      ctUrl: 'mem://rx/ct',
+      labelUrl: 'mem://rx/label',
+      meta: { dims, spacingMm: [2, 2, 2], huRange: [-1000, 850] },
+      organsList: [
+        { id: 'pulmon_sup_der', labelIndex: 1, colorHex: '#38bdf8' },
+        { id: 'aorta_toracica', labelIndex: 2, colorHex: '#ef4444' },
+      ],
+      viewerMode: 'xray',
+      xrayAngleDeg: 0,
+      xrayPresetKey: 'rx_standard',
+      xrayFrontalLabel: 'PA',
+    });
+
+    let info = viewer.getSliceInfo();
+    assert.equal(info.viewerMode, 'xray');
+    assert.equal(info.xrayAngleDeg, 0);
+    assert.equal(info.maxIndex, 71);
+
+    info = viewer.setXrayProjection('lateral');
+    assert.equal(info.xrayAngleDeg, 90);
+    info = viewer.stepSlice(1);
+    assert.equal(info.xrayAngleDeg, 95);
+
+    viewer.setXrayProjection('frontal');
+    const centerSample = viewer.sampleAtClientPos(120, 120);
+    assert.equal(centerSample.inBounds, true);
+    assert.ok(Array.isArray(centerSample.overlappingIds));
+    assert.ok(centerSample.overlappingIds.includes('aorta_toracica'));
+    assert.ok(centerSample.overlappingIds.includes('pulmon_sup_der'));
+    assert.ok(Number.isFinite(centerSample.attenuationPct) && centerSample.attenuationPct > 0);
+
+    assert.equal(viewer.setXrayPreset('rx_inverted'), 'rx_inverted');
+    assert.equal(viewer.setViewerMode('slice').viewerMode, 'slice');
+    assert.equal(viewer.setViewerMode('xray').viewerMode, 'xray');
+
+    await assert.rejects(
+      viewer.loadVolume({
+        ctUrl: 'mem://rx/missing',
+        labelUrl: 'mem://rx/label',
+        meta: { dims, spacingMm: [2, 2, 2], huRange: [-1000, 850] },
+        viewerMode: 'slice',
+      }),
+      /404/
+    );
+    assert.equal(viewer.getViewerMode(), 'xray');
+  } finally {
+    if (origDocument === undefined) {
+      delete globalThis.document;
+    } else {
+      globalThis.document = origDocument;
+    }
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('XRAY_WINDOWS, all 6 RX regions, isolated GameEngine storage, and cases_manifest.json RX entries are valid', async () => {
+  assert.equal(Object.isFrozen(XRAY_WINDOWS), true);
+  assert.deepEqual(Object.keys(XRAY_WINDOWS), [
+    'rx_standard',
+    'rx_bone',
+    'rx_penetrated',
+    'rx_inverted',
+  ]);
+  for (const w of Object.values(XRAY_WINDOWS)) {
+    assert.equal(Object.isFrozen(w), true);
+    assert.ok(XRAY_PRESETS[w.xrayPreset], `Missing XRAY_PRESETS.${w.xrayPreset}`);
+  }
+
+  const rxRegions = [
+    { id: 'thorax_xray', expectedCount: 15, sampleOrgan: 'aorta_toracica', defaultAngle: 0 },
+    { id: 'abdomen_xray', expectedCount: 18, sampleOrgan: 'higado', defaultAngle: 0 },
+    { id: 'msk_xray', expectedCount: 31, sampleOrgan: 'columna_toracica_med', defaultAngle: 0 },
+    { id: 'skull_xray', expectedCount: 22, sampleOrgan: 'mandibula', defaultAngle: 90 },
+    { id: 'upper_limb_xray', expectedCount: 23, sampleOrgan: 'humero', defaultAngle: 0 },
+    { id: 'lower_limb_xray', expectedCount: 22, sampleOrgan: 'femur', defaultAngle: 0 },
+  ];
+
+  const storage = createMemoryStorage();
+  const engine = createGameEngine({ storage });
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const rootDir = path.resolve(testDir, '..');
+  const manifest = JSON.parse(
+    await fs.readFile(path.join(rootDir, 'assets/cases_manifest.json'), 'utf8')
+  );
+
+  for (const spec of rxRegions) {
+    const cfg = REGIONS[spec.id];
+    assert.ok(cfg, `Missing REGIONS.${spec.id}`);
+    assert.equal(cfg.modality, 'xray');
+    assert.equal(cfg.defaultAngle, spec.defaultAngle);
+    assert.equal(cfg.organs.length, spec.expectedCount);
+    const valRes = validateRegionDataset(cfg.organs, cfg.compartments);
+    assert.equal(valRes.valid, true, `${spec.id} validation failed: ${valRes.errors.join('; ')}`);
+
+    const state = engine.setRegion(spec.id);
+    assert.equal(state.mastery.totalCount, spec.expectedCount);
+    engine.handleOrganClick(spec.sampleOrgan);
+    assert.ok(storage.getItem(cfg.storageKey), `${spec.id} did not write isolated storageKey`);
+
+    const block = manifest.regions?.[spec.id];
+    assert.ok(block && Array.isArray(block.cases) && block.cases.length >= 2, `Missing manifest cases for ${spec.id}`);
+    for (const c of block.cases) {
+      for (const field of ['metaUrl', 'ctUrl', 'labelUrl', 'glbUrl']) {
+        const st = await fs.stat(path.resolve(rootDir, c[field]));
+        assert.ok(st.size > 0, `${spec.id} (${c.id}) missing file ${c[field]}`);
+      }
+    }
+  }
+});
+
