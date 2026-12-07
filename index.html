@@ -1253,13 +1253,33 @@
         display: none;
       }
 
+      .top-bar {
+        gap: 4px 6px;
+        padding: 5px 8px;
+      }
+
+      .top-bar .brand {
+        gap: 6px;
+      }
+
+      .top-bar .brand-mark {
+        width: 24px;
+        height: 24px;
+        font-size: 11px;
+      }
+
       .top-bar .brand-title {
-        font-size: 13.5px;
+        font-size: 13px;
+      }
+
+      .top-bar .seg-group {
+        gap: 2px;
+        padding: 2px;
       }
 
       .top-bar .seg-btn {
-        padding: 4px 7px;
-        font-size: 11.5px;
+        padding: 4px 6px;
+        font-size: 11px;
       }
 
       .ct-panel {
@@ -1357,6 +1377,7 @@
         <button type="button" class="seg-btn" data-region="thorax">Tórax</button>
         <button type="button" class="seg-btn" data-region="brain">Cerebro</button>
         <button type="button" class="seg-btn" data-region="msk">MSK</button>
+        <button type="button" class="seg-btn" data-region="skull">Cráneo</button>
       </div>
 
       <nav class="seg-group" aria-label="Modos de estudio">

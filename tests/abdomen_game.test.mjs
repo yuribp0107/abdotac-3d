@@ -28,6 +28,9 @@ import {
   MSK_COMPARTMENTS,
   MSK_WINDOWS,
   MSK_ORGANS,
+  SKULL_COMPARTMENTS,
+  SKULL_WINDOWS,
+  SKULL_ORGANS,
   REGIONS,
   getRegionOrganById,
   getRegionOrgansByCompartment,
@@ -1093,16 +1096,17 @@ test('cases_manifest.json brain cases have valid MRI T1/label volumes, 16 struct
   }
 });
 
-test('index.html includes Brain & MSK region selectors, ctPanelTitle header, and PACS sharpen toggle', async () => {
+test('index.html includes Brain, MSK & Skull region selectors, ctPanelTitle header, and PACS sharpen toggle', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const html = await fs.readFile(path.resolve(testDir, '../index.html'), 'utf8');
   assert.match(html, /data-region="brain"/);
   assert.match(html, /data-region="msk"/);
+  assert.match(html, /data-region="skull"/);
   assert.match(html, /id="ctPanelTitle"/);
   assert.match(html, /id="btnCtSharpen"/);
 });
 
-test('Generated volume_meta.json assets have native 1.0mm brain spacing and <=1.6mm axial abdomen/thorax/MSK spacing', async () => {
+test('Generated volume_meta.json assets have native 1.0mm brain, <=1.05mm axial skull, and <=1.6mm axial abdomen/thorax/MSK spacing', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const rootDir = path.resolve(testDir, '..');
   const manifest = JSON.parse(
@@ -1115,6 +1119,14 @@ test('Generated volume_meta.json assets have native 1.0mm brain spacing and <=1.
     for (const sp of meta.spacingMm) {
       assert.ok(sp <= 1.05, `${entry.id} brain spacing ${sp}mm exceeds 1.05mm`);
     }
+  }
+
+  for (const entry of manifest.regions.skull.cases) {
+    const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
+    assert.ok(Array.isArray(meta.spacingMm) && meta.spacingMm.length === 3);
+    assert.ok(meta.spacingMm[0] <= 1.05, `${entry.id} skull X spacing ${meta.spacingMm[0]}mm exceeds 1.05mm`);
+    assert.ok(meta.spacingMm[1] <= 1.05, `${entry.id} skull Y spacing ${meta.spacingMm[1]}mm exceeds 1.05mm`);
+    assert.ok(meta.spacingMm[2] <= 2.1, `${entry.id} skull Z spacing ${meta.spacingMm[2]}mm exceeds 2.1mm`);
   }
 
   for (const entry of [
@@ -1273,6 +1285,181 @@ test('cases_manifest.json MSK cases have valid full-trunk CT/label volumes, 31 s
     for (const id of [...expectedMskIds, 'esqueleto_ref']) {
       const node = nodeByName.get(id);
       assert.ok(node, `${entry.id}: missing MSK GLB node "${id}"`);
+      assert.equal(typeof node.mesh, 'number');
+    }
+  }
+});
+
+test('SKULL_ORGANS defines 22 cranio-cervical bone structures (1..22) and passes validateRegionDataset + SKULL_WINDOWS', () => {
+  assert.equal(SKULL_ORGANS.length, 22);
+  assert.deepEqual(
+    SKULL_ORGANS.map((o) => o.labelIndex),
+    Array.from({ length: 22 }, (_, i) => i + 1)
+  );
+  const res = validateRegionDataset(SKULL_ORGANS, SKULL_COMPARTMENTS);
+  assert.equal(res.valid, true, `Skull validation errors: ${res.errors.join('; ')}`);
+
+  assert.deepEqual(Object.keys(SKULL_WINDOWS), ['bone', 'cervical', 'brain_ct', 'soft_neck']);
+  assert.equal(SKULL_WINDOWS.bone.ww, 2500);
+  assert.equal(SKULL_WINDOWS.bone.wl, 500);
+  assert.equal(SKULL_WINDOWS.cervical.ww, 1800);
+  assert.equal(SKULL_WINDOWS.cervical.wl, 400);
+  assert.equal(SKULL_WINDOWS.brain_ct.ww, 90);
+  assert.equal(SKULL_WINDOWS.brain_ct.wl, 40);
+  assert.equal(SKULL_WINDOWS.soft_neck.ww, 400);
+  assert.equal(SKULL_WINDOWS.soft_neck.wl, 50);
+
+  assert.equal(getRegionOrganById('skull', 'frontal')?.labelIndex, 1);
+  assert.equal(getRegionOrganById('skull', 'mandibula')?.labelIndex, 15);
+  assert.equal(getRegionOrganById('skull', 'vertebra_c1')?.labelIndex, 16);
+  assert.equal(getRegionOrganById('skull', 'vertebra_c7')?.labelIndex, 22);
+
+  assert.equal(getRegionOrgansByCompartment('skull', 'calota_craneal').length, 4);
+  assert.equal(getRegionOrgansByCompartment('skull', 'base_craneo').length, 4);
+  assert.equal(getRegionOrgansByCompartment('skull', 'macizo_facial').length, 7);
+  assert.equal(getRegionOrgansByCompartment('skull', 'columna_cervical').length, 7);
+  assert.equal(REGIONS.skull.defaultWindow, 'bone');
+});
+
+test('GameEngine setRegion("skull") tracks 22 structures in isolated skull storage', () => {
+  const storage = createMemoryStorage();
+  const engine = createGameEngine({ storage });
+
+  engine.handleOrganClick('higado');
+  engine.setRegion('brain');
+  engine.handleOrganClick('hipocampo');
+  engine.setRegion('msk');
+  engine.handleOrganClick('vertebra_l1');
+
+  const skullState = engine.setRegion('skull');
+  assert.equal(skullState.region, 'skull');
+  assert.equal(skullState.mastery.totalCount, 22);
+  assert.deepEqual(skullState.discoveredIds, []);
+
+  engine.setCompartment('columna_cervical');
+  const sq = engine.startQuiz({ seed: 14 });
+  assert.equal(sq.region, 'skull');
+  assert.equal(sq.totalQuestions, 7);
+  const hit = engine.handleOrganClick(sq.targetOrganId);
+  assert.equal(hit.outcome, 'correct');
+
+  assert.deepEqual(engine.setRegion('abdomen').discoveredIds, ['higado']);
+  assert.deepEqual(engine.setRegion('brain').discoveredIds, ['hipocampo']);
+  assert.deepEqual(engine.setRegion('msk').discoveredIds, ['vertebra_l1']);
+  assert.ok(storage.getItem('abdo_tac_3d_skull_progress_v1'));
+});
+
+test('cases_manifest.json skull cases have valid CT/label volumes, 22 structures > 0 voxels, orientation, and GLB < 3 MB', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const rootDir = path.resolve(testDir, '..');
+  const manifest = JSON.parse(
+    await fs.readFile(path.join(rootDir, 'assets/cases_manifest.json'), 'utf8')
+  );
+
+  assert.ok(manifest.regions?.skull?.cases?.length >= 2);
+  assert.equal(manifest.regions.skull.defaultCaseId, 'vh_male');
+  assert.deepEqual(
+    manifest.regions.skull.cases.map((c) => c.id),
+    ['vh_male', 'vh_female']
+  );
+
+  const expectedSkullIds = SKULL_ORGANS.map((o) => o.id);
+
+  for (const entry of manifest.regions.skull.cases) {
+    const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
+    assert.equal(meta.caseId, entry.id);
+    assert.equal(meta.region, 'skull');
+    const [nx, ny, nz] = meta.dims;
+    const voxelCount = nx * ny * nz;
+    assert.ok(voxelCount > 2000000, `${entry.id} skull voxelCount too small`);
+
+    const ctBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.ctUrl)));
+    assert.equal(ctBuf.byteLength, voxelCount * 2, `${entry.id} skull CT size mismatch`);
+    const ctInt16 = new Int16Array(ctBuf.buffer, ctBuf.byteOffset, voxelCount);
+    let minHu = Infinity;
+    let maxHu = -Infinity;
+    for (let i = 0; i < ctInt16.length; i += 1) {
+      if (ctInt16[i] < minHu) minHu = ctInt16[i];
+      if (ctInt16[i] > maxHu) maxHu = ctInt16[i];
+    }
+    assert.ok(minHu < -500 && maxHu > 500, `${entry.id} unexpected skull HU range [${minHu}, ${maxHu}]`);
+    assert.deepEqual([minHu, maxHu], meta.huRange);
+
+    const labelBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.labelUrl)));
+    assert.equal(labelBuf.byteLength, voxelCount, `${entry.id} skull label size mismatch`);
+    const counts = new Uint32Array(23);
+    for (let i = 0; i < labelBuf.length; i += 1) {
+      const lbl = labelBuf[i];
+      assert.ok(lbl <= 22, `${entry.id} unexpected skull label ${lbl} > 22`);
+      counts[lbl] += 1;
+    }
+
+    for (const organ of SKULL_ORGANS) {
+      assert.ok(counts[organ.labelIndex] > 0, `${entry.id}: label ${organ.labelIndex} (${organ.id}) = 0`);
+      assert.equal(meta.labelToId[String(organ.labelIndex)], organ.id);
+      assert.equal(meta.organSlices[organ.id]?.voxels, counts[organ.labelIndex]);
+    }
+
+    // X orientation (Right < Left)
+    assert.ok(
+      meta.organSlices.parietal_derecho.sagittal < meta.organSlices.parietal_izquierdo.sagittal,
+      `${entry.id}: invalid parietal X orientation`
+    );
+    assert.ok(
+      meta.organSlices.temporal_derecho.sagittal < meta.organSlices.temporal_izquierdo.sagittal,
+      `${entry.id}: invalid temporal X orientation`
+    );
+    assert.ok(
+      meta.organSlices.maxilar_derecho.sagittal < meta.organSlices.maxilar_izquierdo.sagittal,
+      `${entry.id}: invalid maxilla X orientation`
+    );
+    assert.ok(
+      meta.organSlices.cigomatico_derecho.sagittal < meta.organSlices.cigomatico_izquierdo.sagittal,
+      `${entry.id}: invalid zygomatic X orientation`
+    );
+
+    // Y orientation (Anterior < Posterior)
+    assert.ok(
+      meta.organSlices.huesos_nasales.coronal < meta.organSlices.frontal.coronal &&
+        meta.organSlices.frontal.coronal < meta.organSlices.esfenoides.coronal &&
+        meta.organSlices.esfenoides.coronal < meta.organSlices.occipital.coronal,
+      `${entry.id}: invalid skull Y orientation`
+    );
+    assert.ok(
+      meta.organSlices.mandibula.coronal < meta.organSlices.vertebra_c2.coronal,
+      `${entry.id}: invalid mandible vs C2 Y orientation`
+    );
+
+    // Z orientation (Inferior < Superior)
+    assert.ok(
+      meta.organSlices.parietal_derecho.axial > meta.organSlices.frontal.axial &&
+        meta.organSlices.frontal.axial > meta.organSlices.maxilar_derecho.axial &&
+        meta.organSlices.maxilar_derecho.axial > meta.organSlices.mandibula.axial &&
+        meta.organSlices.mandibula.axial > meta.organSlices.vertebra_c7.axial,
+      `${entry.id}: invalid craniofacial Z orientation`
+    );
+    assert.ok(
+      meta.organSlices.occipital.axial > meta.organSlices.vertebra_c1.axial &&
+        meta.organSlices.vertebra_c1.axial > meta.organSlices.vertebra_c2.axial &&
+        meta.organSlices.vertebra_c2.axial > meta.organSlices.vertebra_c3.axial &&
+        meta.organSlices.vertebra_c3.axial > meta.organSlices.vertebra_c4.axial &&
+        meta.organSlices.vertebra_c4.axial > meta.organSlices.vertebra_c5.axial &&
+        meta.organSlices.vertebra_c5.axial > meta.organSlices.vertebra_c6.axial &&
+        meta.organSlices.vertebra_c6.axial > meta.organSlices.vertebra_c7.axial,
+      `${entry.id}: invalid cervical spine C1-C7 Z orientation`
+    );
+
+    const glbBuf = await fs.readFile(path.resolve(rootDir, entry.glbUrl));
+    assert.ok(glbBuf.byteLength > 100000, `${entry.id}: skull GLB empty`);
+    assert.ok(glbBuf.byteLength < 3 * 1024 * 1024, `${entry.id}: skull GLB >= 3 MB`);
+    assert.equal(glbBuf.readUInt32LE(0), 0x46546c67);
+    assert.equal(glbBuf.readUInt32LE(4), 2);
+    const chunk0Length = glbBuf.readUInt32LE(12);
+    const gltf = JSON.parse(glbBuf.toString('utf8', 20, 20 + chunk0Length).trimEnd());
+    const nodeByName = new Map((gltf.nodes || []).map((n) => [n.name, n]));
+    for (const id of [...expectedSkullIds, 'esqueleto_ref']) {
+      const node = nodeByName.get(id);
+      assert.ok(node, `${entry.id}: missing skull GLB node "${id}"`);
       assert.equal(typeof node.mesh, 'number');
     }
   }

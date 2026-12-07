@@ -11,7 +11,7 @@ import {
   computeMasteryStats,
 } from './abdomen_data.js';
 
-export const VALID_REGIONS = Object.freeze(['abdomen', 'thorax', 'brain', 'msk']);
+export const VALID_REGIONS = Object.freeze(['abdomen', 'thorax', 'brain', 'msk', 'skull']);
 
 export const THORAX_COMPARTMENTS = Object.freeze({
   pulmonar: Object.freeze({
@@ -1368,6 +1368,463 @@ export const MSK_ORGANS = [
   },
 ];
 
+export const SKULL_COMPARTMENTS = Object.freeze({
+  calota_craneal: Object.freeze({
+    id: 'calota_craneal',
+    name: 'Bóveda Craneal',
+    color: '#f8fafc',
+    accent: '#e2e8f0',
+  }),
+  base_craneo: Object.freeze({
+    id: 'base_craneo',
+    name: 'Base del Cráneo',
+    color: '#fbbf24',
+    accent: '#fde68a',
+  }),
+  macizo_facial: Object.freeze({
+    id: 'macizo_facial',
+    name: 'Macizo Facial',
+    color: '#38bdf8',
+    accent: '#7dd3fc',
+  }),
+  columna_cervical: Object.freeze({
+    id: 'columna_cervical',
+    name: 'Columna Cervical (C1–C7)',
+    color: '#a78bfa',
+    accent: '#c4b5fd',
+  }),
+});
+
+export const SKULL_WINDOWS = Object.freeze({
+  bone: Object.freeze({
+    id: 'bone',
+    label: 'Hueso',
+    shortLabel: 'Hueso',
+    ww: 2500,
+    wl: 500,
+  }),
+  cervical: Object.freeze({
+    id: 'cervical',
+    label: 'Cervical',
+    shortLabel: 'Cervical',
+    ww: 1800,
+    wl: 400,
+  }),
+  brain_ct: Object.freeze({
+    id: 'brain_ct',
+    label: 'Parénquima',
+    shortLabel: 'Parénquima',
+    ww: 90,
+    wl: 40,
+  }),
+  soft_neck: Object.freeze({
+    id: 'soft_neck',
+    label: 'Blandas',
+    shortLabel: 'Blandas',
+    ww: 400,
+    wl: 50,
+  }),
+});
+
+export const SKULL_ORGANS = Object.freeze([
+  Object.freeze({
+    id: 'frontal',
+    labelIndex: 1,
+    name: 'Hueso Frontal',
+    latin: 'Os frontale',
+    compartment: 'calota_craneal',
+    colorHex: '#38bdf8',
+    huTypical: '600 a 1500 UH (hueso cortical y diploe)',
+    difficulty: 1,
+    description:
+      'Hueso impar anterior de la bóveda craneal que forma la frente, el techo de las órbitas, los senos frontales y el piso de la fosa craneal anterior.',
+    ctLandmarks:
+      'En los cortes axiales superiores muestra las tablas externa e interna con diploe central, sutura coronal por detrás respecto a los parietales y senos frontales neumatizados en la glabela.',
+    clinicalPearl:
+      'Las fracturas que comprometen la tabla posterior del seno frontal conllevan riesgo de fístula de LCR, neumoencéfalo y meningitis.',
+    clue: 'Hueso anterior de la frente que forma los arcos superciliares y neumatiza los senos frontales.',
+    explodeOffset: Object.freeze([0, 0.14, 0.24]),
+  }),
+  Object.freeze({
+    id: 'parietal_derecho',
+    labelIndex: 2,
+    name: 'Hueso Parietal Derecho',
+    latin: 'Os parietale dextrum',
+    compartment: 'calota_craneal',
+    colorHex: '#34d399',
+    huTypical: '600 a 1500 UH (calota diploica)',
+    difficulty: 1,
+    description:
+      'Hueso plano par cuadrilátero que forma la vertiente lateral y superior derecha de la bóveda craneal, articulado mediante suturas coronal, sagital, lambdoidea y escamosa.',
+    ctLandmarks:
+      'Ubicado en el cuadrante superior derecho del visor (lado anatómico derecho), posterior a la sutura coronal, lateral a la sutura sagital y superior a la escama temporal derecha.',
+    clinicalPearl:
+      'El surco vascular de la arteria meníngea media discurre por su cara interna; fracturas lineales temporoparietales pueden lacerarla generando un hematoma epidural.',
+    clue: 'Hueso plano lateral derecho del techo craneal limitado por la sutura coronal delante y la lambdoidea detrás.',
+    explodeOffset: Object.freeze([-0.24, 0.22, -0.02]),
+  }),
+  Object.freeze({
+    id: 'parietal_izquierdo',
+    labelIndex: 3,
+    name: 'Hueso Parietal Izquierdo',
+    latin: 'Os parietale sinistrum',
+    compartment: 'calota_craneal',
+    colorHex: '#10b981',
+    huTypical: '600 a 1500 UH (calota diploica)',
+    difficulty: 1,
+    description:
+      'Hueso plano par simétrico del lado izquierdo de la calota, que recubre el lóbulo parietal ipsilateral y se une al parietal derecho en la línea media.',
+    ctLandmarks:
+      'Proyectado al lado derecho de la pantalla en cortes axiales y coronales, lateral al seno sagital superior y superior al hueso temporal izquierdo.',
+    clinicalPearl:
+      'En trauma craneal pediátrico, debe distinguirse una fractura lineal parietal de las suturas accesorias o huesos wormianos en la sutura lambdoidea.',
+    clue: 'Compañero izquierdo en el techo craneal, unido en la línea media por la sutura sagital.',
+    explodeOffset: Object.freeze([0.24, 0.22, -0.02]),
+  }),
+  Object.freeze({
+    id: 'occipital',
+    labelIndex: 4,
+    name: 'Hueso Occipital',
+    latin: 'Os occipitale',
+    compartment: 'calota_craneal',
+    colorHex: '#f59e0b',
+    huTypical: '650 a 1600 UH (cortical gruesa en inion y clivus)',
+    difficulty: 1,
+    description:
+      'Hueso impar posterior que integra calota y base del cráneo; rodea el agujero magno y presenta los cóndilos occipitales que articulan con el atlas (C1).',
+    ctLandmarks:
+      'Oculta el cerebelo en su escama posterior; se reconoce la protuberancia occipital externa, la unión esfenooccipital en el clivus y los cóndilos flanqueando el foramen magno.',
+    clinicalPearl:
+      'Las fracturas de los cóndilos occipitales (clasificación de Anderson y Montesano) indican traumatismo axial de alta energía y requieren evaluar estabilidad craniocervical.',
+    clue: 'Hueso posterior de la nuca que circunscribe el foramen magno y articula con C1.',
+    explodeOffset: Object.freeze([0, 0.04, -0.26]),
+  }),
+  Object.freeze({
+    id: 'temporal_derecho',
+    labelIndex: 5,
+    name: 'Hueso Temporal Derecho',
+    latin: 'Os temporale dextrum',
+    compartment: 'base_craneo',
+    colorHex: '#f472b6',
+    huTypical: '700 a 1800 UH (cápsula ótica muy densa)',
+    difficulty: 2,
+    description:
+      'Hueso complejo de la base lateral derecha formado por escama, peñasco (porción petrosa), mastoides y porción timpánica; aloja los oídos medio e interno.',
+    ctLandmarks:
+      'En TAC muestra la pirámide petrosa oblicua de gran densidad cortical, el conducto auditivo externo, celdillas mastoideas derechas y la fosa glenoidea para el cóndilo mandibular derecho.',
+    clinicalPearl:
+      'Las fracturas del peñasco (longitudinales u oblicuas respecto al eje petroso) pueden causar hemotímpano, parálisis facial del VII par o hipoacusia.',
+    clue: 'Hueso lateral derecho de la base del cráneo con celdillas mastoideas y densa pirámide petrosa.',
+    explodeOffset: Object.freeze([-0.26, -0.02, -0.04]),
+  }),
+  Object.freeze({
+    id: 'temporal_izquierdo',
+    labelIndex: 6,
+    name: 'Hueso Temporal Izquierdo',
+    latin: 'Os temporale sinistrum',
+    compartment: 'base_craneo',
+    colorHex: '#ec4899',
+    huTypical: '700 a 1800 UH (cápsula ótica muy densa)',
+    difficulty: 2,
+    description:
+      'Hueso lateral izquierdo de la base craneal que alberga el oído interno, la carótida intrapetrosa, la apófisis mastoides izquierda y la articulación temporomandibular izquierda.',
+    ctLandmarks:
+      'Se identifica lateral al clivus y posterior al ala mayor del esfenoides izquierda, con la arcada cigomática proyectándose hacia adelante hacia el cigomático izquierdo.',
+    clinicalPearl:
+      'La apófisis estiloides y las celdillas mastoideas izquierdas sirven como reparo clave para localizar la vena yugular interna y el trayecto del nervio facial.',
+    clue: 'Hueso petromastoideo del lado izquierdo con el conducto auditivo y fosa mandibular.',
+    explodeOffset: Object.freeze([0.26, -0.02, -0.04]),
+  }),
+  Object.freeze({
+    id: 'esfenoides',
+    labelIndex: 7,
+    name: 'Hueso Esfenoides',
+    latin: 'Os sphenoidale',
+    compartment: 'base_craneo',
+    colorHex: '#facc15',
+    huTypical: '500 a 1400 UH (senos neumatizados en su cuerpo)',
+    difficulty: 2,
+    description:
+      'Hueso central en forma de mariposa que enlaza todos los huesos del cráneo; comprende el cuerpo con la silla turca y el seno esfenoidal, las alas mayores/menores y las apófisis pterigoides.',
+    ctLandmarks:
+      'Centro neurálgico de la fosa craneal media: por encima sostiene la silla turca, adelante limita la pared lateral de ambas órbitas y abajo se proyectan las láminas pterigoideas.',
+    clinicalPearl:
+      'Un nivel hidroaéreo dentro del seno esfenoidal tras un traumatismo craneoencefálico sugiere fractura de la base del cráneo hasta demostrar lo contrario.',
+    clue: 'Hueso central en «alas de mariposa» que aloja la silla turca y el seno esfenoidal.',
+    explodeOffset: Object.freeze([0, -0.04, 0.06]),
+  }),
+  Object.freeze({
+    id: 'etmoides',
+    labelIndex: 8,
+    name: 'Hueso Etmoides',
+    latin: 'Os ethmoidale',
+    compartment: 'base_craneo',
+    colorHex: '#fb7185',
+    huTypical: '200 a 900 UH (láminas finas y celdillas aéreas)',
+    difficulty: 3,
+    description:
+      'Hueso delicado e impar situado entre las órbitas, formado por la lámina cribosa horizontal, la crista galli, la lámina perpendicular del tabique y los laberintos etmoidales.',
+    ctLandmarks:
+      'Entre ambas cavidades orbitarias mediales, superior al tabique nasal y anterior al cuerpo esfenoidal; en cortes coronales y axiales resalta su patrón en panal de celdillas etmoidales.',
+    clinicalPearl:
+      'Su pared lateral orbitaria (lámina papirácea) es extremadamente delgada y constituye el sitio más frecuente de herniación de grasa orbitaria hacia los senos.',
+    clue: 'Hueso esponjoso interorbitario con lámina cribosa y crista galli delante del esfenoides.',
+    explodeOffset: Object.freeze([0, 0.04, 0.16]),
+  }),
+  Object.freeze({
+    id: 'maxilar_derecho',
+    labelIndex: 9,
+    name: 'Maxilar Superior Derecho',
+    latin: 'Maxilla dextra',
+    compartment: 'macizo_facial',
+    colorHex: '#22d3ee',
+    huTypical: '400 a 1300 UH (hueso compacto y alvéolos dentarios)',
+    difficulty: 2,
+    description:
+      'Hueso par central del macizo facial derecho que forma el piso de la órbita, la pared lateral nasal, el seno maxilar derecho, la bóveda palatina anterior y la arcada dental superior derecha.',
+    ctLandmarks:
+      'Se observa rodeando el amplio seno maxilar derecho, lateral a la abertura piriforme nasal, medial al hueso cigomático derecho y superior a la mandíbula.',
+    clinicalPearl:
+      'En traumatismos faciales, las líneas de fractura de Le Fort I, II y III atraviesan de forma característica los pilares maxilares y las apófisis pterigoides.',
+    clue: 'Hueso facial anterior derecho que aloja el seno maxilar derecho y la arcada dentaria superior.',
+    explodeOffset: Object.freeze([-0.14, -0.06, 0.24]),
+  }),
+  Object.freeze({
+    id: 'maxilar_izquierdo',
+    labelIndex: 10,
+    name: 'Maxilar Superior Izquierdo',
+    latin: 'Maxilla sinistra',
+    compartment: 'macizo_facial',
+    colorHex: '#06b6d4',
+    huTypical: '400 a 1300 UH (hueso compacto y alvéolos dentarios)',
+    difficulty: 2,
+    description:
+      'Hueso par izquierdo del tercio medio facial que contiene el seno maxilar izquierdo, forma el reborde infraorbitario y participa en el paladar duro.',
+    ctLandmarks:
+      'Simétrico al derecho pero al lado derecho de la imagen radiológica; debajo del piso orbitario izquierdo y en continuidad medial con la espina nasal anterior.',
+    clinicalPearl:
+      'La fractura en estallido («blow-out») del piso orbitario suele acompañarse de herniación inferior hacia el techo del seno maxilar con signo de la gota pendiente.',
+    clue: 'Pilar del tercio medio facial izquierdo alrededor del seno maxilar homolateral.',
+    explodeOffset: Object.freeze([0.14, -0.06, 0.24]),
+  }),
+  Object.freeze({
+    id: 'cigomatico_derecho',
+    labelIndex: 11,
+    name: 'Cigomático (Malar) Derecho',
+    latin: 'Os zygomaticum dextrum',
+    compartment: 'macizo_facial',
+    colorHex: '#fb923c',
+    huTypical: '550 a 1400 UH (hueso cortical robusto)',
+    difficulty: 2,
+    description:
+      'Hueso par que conforma la prominencia de la mejilla derecha, la pared y suelo inferolateral de la órbita derecha y la mitad anterior del arco cigomático.',
+    ctLandmarks:
+      'En axial forma el contrafuerte lateral del pómulo derecho articulándose mediante sutura cigomaticofrontal superiormente y temporal hacia atrás.',
+    clinicalPearl:
+      'La fractura en trípode del complejo cigomaticomaxilar rompe simultáneamente el arco cigomático, el reborde infraorbitario y la sutura cigomaticofrontal.',
+    clue: 'Hueso prominente del pómulo derecho entre el maxilar y la apófisis cigomática del temporal.',
+    explodeOffset: Object.freeze([-0.24, -0.04, 0.18]),
+  }),
+  Object.freeze({
+    id: 'cigomatico_izquierdo',
+    labelIndex: 12,
+    name: 'Cigomático (Malar) Izquierdo',
+    latin: 'Os zygomaticum sinistrum',
+    compartment: 'macizo_facial',
+    colorHex: '#f97316',
+    huTypical: '550 a 1400 UH (hueso cortical robusto)',
+    difficulty: 2,
+    description:
+      'Hueso malar izquierdo que integra el ángulo inferolateral de la órbita izquierda y completa el puente del arco cigomático lateral izquierdo.',
+    ctLandmarks:
+      'Lateral al seno maxilar izquierdo, formando un arco óseo subcutáneo fácil de seguir en reconstrucciones axiales y 3D.',
+    clinicalPearl:
+      'El hundimiento del arco cigomático puede comprimir la apófisis coronoides mandibular al abrir la boca causando trismo mecánico.',
+    clue: 'Hueso malar izquierdo que forma la esquina externa de la órbita homolateral.',
+    explodeOffset: Object.freeze([0.24, -0.04, 0.18]),
+  }),
+  Object.freeze({
+    id: 'huesos_nasales',
+    labelIndex: 13,
+    name: 'Huesos Propios Nasales',
+    latin: 'Ossa nasalia',
+    compartment: 'macizo_facial',
+    colorHex: '#fde047',
+    huTypical: '350 a 1100 UH (láminas corticales anteriores)',
+    difficulty: 2,
+    description:
+      'Par de pequeñas láminas óseas rectangulares unidas en la línea media por debajo de la sutura frontonasal para formar el puente óseo de la nariz.',
+    ctLandmarks:
+      'En el extremo más anterior superior del macizo facial, inmediatamente inferiores al hueso frontal y mediales a las apófisis frontales de ambos maxilares.',
+    clinicalPearl:
+      'Constituyen los huesos faciales más frecuentemente fracturados en traumatismos directos; es fundamental distinguir las suturas nasomaxilares normales de trazos agudos.',
+    clue: 'Pequeño techo óseo piramidal del puente de la nariz debajo de la glabela.',
+    explodeOffset: Object.freeze([0, 0.04, 0.30]),
+  }),
+  Object.freeze({
+    id: 'palatinos_vomer',
+    labelIndex: 14,
+    name: 'Palatinos, Vómer y Cornetes',
+    latin: 'Ossa palatina, vomer et conchae',
+    compartment: 'macizo_facial',
+    colorHex: '#c084fc',
+    huTypical: '250 a 1000 UH (láminas delgadas profundos)',
+    difficulty: 3,
+    description:
+      'Complejo óseo posterior del paladar duro y cavidad nasal profunda formado por el vómer (tabique posterior), ambos palatinos y los cornetes nasales inferiores.',
+    ctLandmarks:
+      'Se sitúa posterior a los maxilares y anterior a las apófisis pterigoides del esfenoides, dividiendo las coanas y sosteniendo la mucosa nasal inferior.',
+    clinicalPearl:
+      'La desviación del vómer o las fracturas sagitales del paladar se evalúan con precisión en cortes coronales y axiales finos con ventana ósea.',
+    clue: 'Complejo profundo de láminas finas que forman el tabique nasal inferior y el paladar posterior.',
+    explodeOffset: Object.freeze([0, -0.06, 0.14]),
+  }),
+  Object.freeze({
+    id: 'mandibula',
+    labelIndex: 15,
+    name: 'Mandíbula',
+    latin: 'Mandibula',
+    compartment: 'macizo_facial',
+    colorHex: '#fef08a',
+    huTypical: '700 a 1800 UH (cortical muy gruesa en sínfisis y ramas)',
+    difficulty: 1,
+    description:
+      'Hueso impar móvil e inferior del macizo facial compuesto por cuerpo en herradura y dos ramas ascendentes con cóndilo articular y apófisis coronoides.',
+    ctLandmarks:
+      'Reconocible en el tercio facial inferior por el conducto dentario inferior y los cóndilos articulando en ambas fosas mandibulares del temporal.',
+    clinicalPearl:
+      'Debido a su geometría en anillo junto a la base craneal, más de la mitad de las fracturas mandibulares son bilaterales (p. ej. cuerpo + cóndilo contralateral).',
+    clue: 'Único hueso móvil del cráneo en forma de herradura articulado con ambos temporales.',
+    explodeOffset: Object.freeze([0, -0.22, 0.20]),
+  }),
+  Object.freeze({
+    id: 'vertebra_c1',
+    labelIndex: 16,
+    name: 'Atlas (C1)',
+    latin: 'Atlas (Vertebra cervicalis I)',
+    compartment: 'columna_cervical',
+    colorHex: '#a78bfa',
+    huTypical: '450 a 1300 UH (arcos y masas laterales)',
+    difficulty: 1,
+    description:
+      'Primera vértebra cervical en anillo óseo sin cuerpo vertebral ni apófisis espinosa; sostiene el peso craneal articulando con los cóndilos occipitales y rodea la apófisis odontoides.',
+    ctLandmarks:
+      'Anillo ovalado inmediatamente debajo del foramen magno rodeando la odontoides de C2; muestra tubérculo anterior, masas laterales y agujeros transversos para las arterias vertebrales.',
+    clinicalPearl:
+      'La fractura en estallido del anillo de C1 (fractura de Jefferson) por carga axial separa lateralmente sus masas laterales respecto a C2 en la vista coronal.',
+    clue: 'Anillo óseo sin cuerpo vertebral directamente debajo del occipital que abraza la odontoides.',
+    explodeOffset: Object.freeze([0, -0.06, -0.10]),
+  }),
+  Object.freeze({
+    id: 'vertebra_c2',
+    labelIndex: 17,
+    name: 'Axis (C2)',
+    latin: 'Axis (Vertebra cervicalis II)',
+    compartment: 'columna_cervical',
+    colorHex: '#818cf8',
+    huTypical: '450 a 1300 UH (odontoides cortical densa)',
+    difficulty: 1,
+    description:
+      'Segunda vértebra cervical caracterizada por la apófisis odontoides («diente») que asciende dentro del arco anterior del atlas permitiendo la rotación cefálica.',
+    ctLandmarks:
+      'En reconstrucciones sagitales y coronales resalta su odontoides vertical centrada detrás del arco anterior de C1 con un intervalo atlantodental normal < 3 mm en adultos.',
+    clinicalPearl:
+      'Las fracturas de odontoides tipo II (base del diente) presentan alto riesgo de seudoartrosis; la fractura del ahorcado compromete bilateralmente la pars interarticularis de C2.',
+    clue: 'Segunda vértebra cervical con su diente o apófisis odontoides proyectada hacia el atlas.',
+    explodeOffset: Object.freeze([0, -0.10, -0.12]),
+  }),
+  Object.freeze({
+    id: 'vertebra_c3',
+    labelIndex: 18,
+    name: 'Vértebra Cervical C3',
+    latin: 'Vertebra cervicalis III (C3)',
+    compartment: 'columna_cervical',
+    colorHex: '#60a5fa',
+    huTypical: '400 a 1250 UH (cuerpo y arco subaxial)',
+    difficulty: 2,
+    description:
+      'Primera vértebra cervical subaxial típica, con cuerpo pequeño ovalado, apófisis unciformes, agujeros transversos y apófisis espinosa bífida.',
+    ctLandmarks:
+      'Situada inmediatamente inferior al cuerpo de C2 y al nivel del hueso hioides y ángulo mandibular, formando el segmento superior de la lordosis cervical.',
+    clinicalPearl:
+      'Es crucial comprobar la alineación continua de las 4 líneas cervicales (vertebral anterior, vertebral posterior, espinolaminar y puntas espinosas) en el plano sagital.',
+    clue: 'Primera vértebra subaxial típica situada inmediatamente por debajo del axis.',
+    explodeOffset: Object.freeze([0, -0.14, -0.14]),
+  }),
+  Object.freeze({
+    id: 'vertebra_c4',
+    labelIndex: 19,
+    name: 'Vértebra Cervical C4',
+    latin: 'Vertebra cervicalis IV (C4)',
+    compartment: 'columna_cervical',
+    colorHex: '#38bdf8',
+    huTypical: '400 a 1250 UH (cuerpo, pedículos y láminas)',
+    difficulty: 2,
+    description:
+      'Vértebra subaxial media ubicada aproximadamente al nivel de la bifurcación carotídea y el borde superior del cartílago tiroides.',
+    ctLandmarks:
+      'Entre C3 y C5; su canal vertebral triangular es amplio y sus agujeros transversos conducen la arteria vertebral en ambos lados del cuerpo.',
+    clinicalPearl:
+      'Las lesiones de médula espinal a nivel C3–C4 pueden comprometer los nervios frénicos y la ventilación espontánea del diafragma.',
+    clue: 'Vértebra cervical subaxial media entre C3 y C5 al nivel de la bifurcación carotídea.',
+    explodeOffset: Object.freeze([0, -0.18, -0.16]),
+  }),
+  Object.freeze({
+    id: 'vertebra_c5',
+    labelIndex: 20,
+    name: 'Vértebra Cervical C5',
+    latin: 'Vertebra cervicalis V (C5)',
+    compartment: 'columna_cervical',
+    colorHex: '#2dd4bf',
+    huTypical: '400 a 1250 UH (mayor estrés biomecánico flexural)',
+    difficulty: 2,
+    description:
+      'Vértebra cervical inferior en el vértice de la lordosis cervical, con apófisis espinosa corta bífida y carillas articulares oblicuas orientadas a ~45°.',
+    ctLandmarks:
+      'Centro de la columna cervical inferior; sus agujeros intervertebrales y articulaciones uncovertebrales se visualizan nítidamente en axial y coronal.',
+    clinicalPearl:
+      'C5–C6 es el segmento más móvil de la columna subaxial y el asiento más frecuente de espondilosis cervical, hernias discales y subluxaciones en flexión.',
+    clue: 'Vértebra en el ápex de la lordosis cervical baja, entre C4 y C6.',
+    explodeOffset: Object.freeze([0, -0.22, -0.18]),
+  }),
+  Object.freeze({
+    id: 'vertebra_c6',
+    labelIndex: 21,
+    name: 'Vértebra Cervical C6',
+    latin: 'Vertebra cervicalis VI (C6)',
+    compartment: 'columna_cervical',
+    colorHex: '#4ade80',
+    huTypical: '400 a 1250 UH (tubérculo carotídeo prominente)',
+    difficulty: 3,
+    description:
+      'Penúltima vértebra cervical cuyo tubérculo anterior prominente (tubérculo de Chassaignac) sirve como referencia palpable frente al cartílago cricoides y donde la arteria vertebral penetra en el foramen transverso.',
+    ctLandmarks:
+      'Nivel de transición cricotraqueal y esofágica superior, inmediatamente superior a C7; cuerpo más ancho en el plano transverso.',
+    clinicalPearl:
+      'El agujero transverso de C6 marca habitualmente la entrada de la arteria vertebral en el canal óseo tras su trayecto V1 desde la subclavia.',
+    clue: 'Penúltima vértebra cervical con el tubérculo carotídeo de Chassaignac frente al cricoides.',
+    explodeOffset: Object.freeze([0, -0.26, -0.20]),
+  }),
+  Object.freeze({
+    id: 'vertebra_c7',
+    labelIndex: 22,
+    name: 'Vértebra Prominente (C7)',
+    latin: 'Vertebra prominens (C7)',
+    compartment: 'columna_cervical',
+    colorHex: '#f43f5e',
+    huTypical: '450 a 1350 UH (apófisis espinosa larga no bífida)',
+    difficulty: 2,
+    description:
+      'Séptima y última vértebra cervical; posee una apófisis espinosa larga, horizontal y no bifurcada que marca la transición cervicotorácica.',
+    ctLandmarks:
+      'En el extremo inferior del volumen, coronando T1 y el opérculo torácico; su espinosa prominente sobresale posteriormente con mayor longitud que C3–C6.',
+    clinicalPearl:
+      'Una radiografía o TAC cervical incompleta que no incluya la unión C7–T1 es insuficiente para descartar traumatismo cervical grave (fractura de paleador en la espinosa de C7).',
+    clue: 'Última vértebra cervical de transición cervicotorácica con la espinosa más larga y no bífida.',
+    explodeOffset: Object.freeze([0, -0.30, -0.22]),
+  }),
+]);
+
 export const REGIONS = Object.freeze({
   abdomen: Object.freeze({
     id: 'abdomen',
@@ -1440,6 +1897,24 @@ export const REGIONS = Object.freeze({
     compartments: MSK_COMPARTMENTS,
     windows: MSK_WINDOWS,
     organs: MSK_ORGANS,
+  }),
+  skull: Object.freeze({
+    id: 'skull',
+    label: 'Cráneo',
+    brandTitle: 'AbdoTAC 3D · Cráneo',
+    brandSubtitle: 'Correlación PACS 2D + Osteología 3D Craneocervical',
+    viewerTitle: 'Visor TAC 2D',
+    intensityLabel: 'HU',
+    detailIntensityPrefix: 'UH',
+    attributionPrefix: 'TAC Cráneo real: Visible Human / BodyParts3D',
+    emptyTitle: 'Explora huesos del cráneo y cervicales',
+    emptyDesc:
+      'Haz clic en los huesos de la bóveda, base del cráneo, macizo facial, mandíbula o vértebras cervicales (C1–C7) en el TAC 2D o el modelo 3D.',
+    defaultWindow: 'bone',
+    storageKey: 'abdo_tac_3d_skull_progress_v1',
+    compartments: SKULL_COMPARTMENTS,
+    windows: SKULL_WINDOWS,
+    organs: SKULL_ORGANS,
   }),
 });
 

@@ -316,7 +316,7 @@ export function createGameEngine({ storage = null, region: initialRegion = 'abdo
 
   function setRegion(nextRegion) {
     if (!VALID_REGIONS.includes(nextRegion)) {
-      throw new Error(`Invalid region "${nextRegion}". Expected 'abdomen' or 'thorax'.`);
+      throw new Error(`Invalid region "${nextRegion}". Expected one of: ${VALID_REGIONS.join(', ')}.`);
     }
     if (nextRegion === region) {
       return getState();

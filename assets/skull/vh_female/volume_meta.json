@@ -1,0 +1,278 @@
+{
+  "caseId": "vh_female",
+  "subjectId": "02_Female",
+  "region": "skull",
+  "source": "Visible Human Project / BoneHub (CC-BY-4.0) + BodyParts3D (CC-BY-SA-2.1)",
+  "dims": [
+    279,
+    347,
+    140
+  ],
+  "spacingMm": [
+    0.723,
+    0.723,
+    2.0
+  ],
+  "worldBounds": {
+    "min": [
+      -0.34704,
+      0.14,
+      -0.43193
+    ],
+    "max": [
+      0.34704,
+      1.1,
+      0.43193
+    ]
+  },
+  "huRange": [
+    -1000,
+    2928
+  ],
+  "labelToId": {
+    "1": "frontal",
+    "2": "parietal_derecho",
+    "3": "parietal_izquierdo",
+    "4": "occipital",
+    "5": "temporal_derecho",
+    "6": "temporal_izquierdo",
+    "7": "esfenoides",
+    "8": "etmoides",
+    "9": "maxilar_derecho",
+    "10": "maxilar_izquierdo",
+    "11": "cigomatico_derecho",
+    "12": "cigomatico_izquierdo",
+    "13": "huesos_nasales",
+    "14": "palatinos_vomer",
+    "15": "mandibula",
+    "16": "vertebra_c1",
+    "17": "vertebra_c2",
+    "18": "vertebra_c3",
+    "19": "vertebra_c4",
+    "20": "vertebra_c5",
+    "21": "vertebra_c6",
+    "22": "vertebra_c7"
+  },
+  "organSlices": {
+    "frontal": {
+      "axial": 95,
+      "coronal": 66,
+      "sagittal": 163,
+      "axialRange": [
+        81,
+        133
+      ],
+      "voxels": 99387
+    },
+    "parietal_derecho": {
+      "axial": 130,
+      "coronal": 229,
+      "sagittal": 50,
+      "axialRange": [
+        81,
+        137
+      ],
+      "voxels": 100425
+    },
+    "parietal_izquierdo": {
+      "axial": 127,
+      "coronal": 240,
+      "sagittal": 224,
+      "axialRange": [
+        79,
+        137
+      ],
+      "voxels": 101961
+    },
+    "occipital": {
+      "axial": 67,
+      "coronal": 292,
+      "sagittal": 124,
+      "axialRange": [
+        61,
+        111
+      ],
+      "voxels": 91007
+    },
+    "temporal_derecho": {
+      "axial": 76,
+      "coronal": 194,
+      "sagittal": 59,
+      "axialRange": [
+        63,
+        97
+      ],
+      "voxels": 35913
+    },
+    "temporal_izquierdo": {
+      "axial": 76,
+      "coronal": 200,
+      "sagittal": 218,
+      "axialRange": [
+        63,
+        96
+      ],
+      "voxels": 38774
+    },
+    "esfenoides": {
+      "axial": 79,
+      "coronal": 124,
+      "sagittal": 161,
+      "axialRange": [
+        61,
+        96
+      ],
+      "voxels": 43172
+    },
+    "etmoides": {
+      "axial": 79,
+      "coronal": 104,
+      "sagittal": 127,
+      "axialRange": [
+        72,
+        89
+      ],
+      "voxels": 9758
+    },
+    "maxilar_derecho": {
+      "axial": 74,
+      "coronal": 90,
+      "sagittal": 116,
+      "axialRange": [
+        58,
+        90
+      ],
+      "voxels": 21205
+    },
+    "maxilar_izquierdo": {
+      "axial": 64,
+      "coronal": 99,
+      "sagittal": 172,
+      "axialRange": [
+        58,
+        90
+      ],
+      "voxels": 24197
+    },
+    "cigomatico_derecho": {
+      "axial": 76,
+      "coronal": 92,
+      "sagittal": 79,
+      "axialRange": [
+        68,
+        90
+      ],
+      "voxels": 5053
+    },
+    "cigomatico_izquierdo": {
+      "axial": 76,
+      "coronal": 100,
+      "sagittal": 214,
+      "axialRange": [
+        67,
+        90
+      ],
+      "voxels": 7444
+    },
+    "huesos_nasales": {
+      "axial": 82,
+      "coronal": 54,
+      "sagittal": 148,
+      "axialRange": [
+        76,
+        91
+      ],
+      "voxels": 1505
+    },
+    "palatinos_vomer": {
+      "axial": 63,
+      "coronal": 115,
+      "sagittal": 144,
+      "axialRange": [
+        58,
+        79
+      ],
+      "voxels": 7212
+    },
+    "mandibula": {
+      "axial": 44,
+      "coronal": 70,
+      "sagittal": 201,
+      "axialRange": [
+        34,
+        74
+      ],
+      "voxels": 46334
+    },
+    "vertebra_c1": {
+      "axial": 57,
+      "coronal": 174,
+      "sagittal": 110,
+      "axialRange": [
+        52,
+        66
+      ],
+      "voxels": 15493
+    },
+    "vertebra_c2": {
+      "axial": 48,
+      "coronal": 177,
+      "sagittal": 138,
+      "axialRange": [
+        42,
+        64
+      ],
+      "voxels": 15661
+    },
+    "vertebra_c3": {
+      "axial": 41,
+      "coronal": 184,
+      "sagittal": 132,
+      "axialRange": [
+        35,
+        45
+      ],
+      "voxels": 9020
+    },
+    "vertebra_c4": {
+      "axial": 34,
+      "coronal": 188,
+      "sagittal": 136,
+      "axialRange": [
+        28,
+        38
+      ],
+      "voxels": 8730
+    },
+    "vertebra_c5": {
+      "axial": 27,
+      "coronal": 194,
+      "sagittal": 133,
+      "axialRange": [
+        21,
+        32
+      ],
+      "voxels": 9528
+    },
+    "vertebra_c6": {
+      "axial": 21,
+      "coronal": 202,
+      "sagittal": 135,
+      "axialRange": [
+        13,
+        26
+      ],
+      "voxels": 11073
+    },
+    "vertebra_c7": {
+      "axial": 13,
+      "coronal": 212,
+      "sagittal": 135,
+      "axialRange": [
+        4,
+        19
+      ],
+      "voxels": 15488
+    }
+  }
+}

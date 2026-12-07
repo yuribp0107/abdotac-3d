@@ -106,6 +106,8 @@ async function initApp() {
     abdomen: { defaultCaseId: 's0004', cases: FALLBACK_CASES },
     thorax: { defaultCaseId: '', cases: [] },
     brain: { defaultCaseId: '', cases: [] },
+    msk: { defaultCaseId: '', cases: [] },
+    skull: { defaultCaseId: '', cases: [] },
   };
   let defaultRegion = 'abdomen';
 
