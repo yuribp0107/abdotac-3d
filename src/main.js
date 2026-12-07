@@ -525,6 +525,23 @@ async function initApp() {
     syncHighlights();
   }
 
+  function formatOrganListBadge(organ) {
+    const raw = String(organ?.huTypical || 'TAC').trim();
+    if (/^T1:/i.test(raw)) {
+      if (/muy hipointenso|\bLCR\b/i.test(raw)) return 'T1 ↓ LCR';
+      if (/marcadamente hiperintenso/i.test(raw)) return 'T1 ↑↑';
+      if (/hiperintensa.*intermedia|folias|arbor vitae/i.test(raw)) return 'T1 ↑/Iso';
+      if (/ligeramente alta/i.test(raw)) return 'T1 Iso-↑';
+      return 'T1 Iso';
+    }
+    const compact = raw
+      .split('(')[0]
+      .split('/')[0]
+      .replace(/\bsimple\b/gi, '')
+      .trim();
+    return compact || 'TAC';
+  }
+
   function renderOrganList(state) {
     const query = (organSearch.value || '').trim().toLowerCase();
     const regionComps = activeRegionCfg().compartments;
@@ -548,6 +565,7 @@ async function initApp() {
       item.type = 'button';
       item.className = 'organ-item';
       item.dataset.organId = organ.id;
+      item.title = `${organ.name} (${organ.latin})`;
       if (state.selectedOrganId === organ.id) {
         item.classList.add('selected');
       }
@@ -560,6 +578,7 @@ async function initApp() {
       swatch.style.background = organ.colorHex || '#22d3ee';
 
       const textWrap = document.createElement('span');
+      textWrap.className = 'organ-item-text';
       const nameEl = document.createElement('span');
       nameEl.className = 'organ-item-name';
       nameEl.textContent = organ.name;
@@ -581,7 +600,8 @@ async function initApp() {
         statusEl.classList.add('discovered');
         statusEl.textContent = 'Visto';
       } else {
-        statusEl.textContent = (organ.huTypical || 'TAC').split('(')[0].trim();
+        statusEl.textContent = formatOrganListBadge(organ);
+        statusEl.title = organ.huTypical || '';
       }
 
       item.appendChild(leftWrap);

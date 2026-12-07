@@ -726,25 +726,28 @@
       align-items: center;
       justify-content: space-between;
       gap: 6px;
+      min-width: 0;
     }
 
     .timer-switch {
+      position: relative;
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      flex: 1 1 auto;
+      min-width: 0;
       cursor: pointer;
-      font-size: 11.5px;
-      font-weight: 700;
-      color: var(--text-primary);
       user-select: none;
     }
 
     .timer-switch input {
       position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
       opacity: 0;
-      width: 1px;
-      height: 1px;
-      pointer-events: none;
+      cursor: pointer;
     }
 
     .timer-switch-track {
@@ -756,6 +759,7 @@
       border: 1px solid rgba(148, 163, 184, 0.35);
       transition: all 0.18s ease;
       flex-shrink: 0;
+      pointer-events: none;
     }
 
     .timer-switch-track::after {
@@ -785,18 +789,42 @@
       outline-offset: 2px;
     }
 
-    .timer-readout-wrap {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
+    .timer-switch-copy {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+      min-width: 0;
+    }
+
+    .timer-switch-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-primary);
     }
 
     .timer-status {
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .timer-card[data-state="running"] .timer-status {
+      color: #67e8f9;
+    }
+
+    .timer-card[data-state="warning"] .timer-status,
+    .timer-card[data-state="paused"] .timer-status {
+      color: #fde68a;
+    }
+
+    .timer-card[data-state="critical"] .timer-status,
+    .timer-card[data-state="expired"] .timer-status {
+      color: #fca5a5;
     }
 
     .timer-pill {
@@ -809,6 +837,8 @@
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       letter-spacing: 0.02em;
+      white-space: nowrap;
+      flex-shrink: 0;
       background: rgba(148, 163, 184, 0.12);
       border: 1px solid rgba(148, 163, 184, 0.28);
       color: #cbd5e1;
@@ -869,8 +899,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 4px;
       flex-wrap: wrap;
+    }
+
+    .timer-card-controls .seg-group.compact .seg-btn {
+      padding: 2px 5px;
+      font-size: 10px;
     }
 
     .timer-btn-group {
@@ -880,8 +915,8 @@
     }
 
     .timer-mini-btn {
-      padding: 3px 8px;
-      font-size: 11px;
+      padding: 2px 6px;
+      font-size: 10.5px;
     }
 
     .target-banner {
@@ -945,7 +980,21 @@
 
     .challenge-actions {
       display: flex;
-      gap: 6px;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .challenge-actions .hud-btn {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 4px 6px;
+      font-size: 11px;
+      text-align: center;
+    }
+
+    #btnFocusOrgan {
+      white-space: normal;
+      line-height: 1.25;
     }
 
     /* Organ Index List */
@@ -978,6 +1027,7 @@
       gap: 4px;
       max-height: 210px;
       overflow-y: auto;
+      overflow-x: hidden;
       padding-right: 2px;
       scrollbar-width: thin;
       scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
@@ -998,6 +1048,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      overflow: hidden;
       transition: all 0.14s ease;
     }
 
@@ -1015,7 +1066,9 @@
       display: flex;
       align-items: center;
       gap: 7px;
+      flex: 1 1 auto;
       min-width: 0;
+      overflow: hidden;
     }
 
     .organ-swatch {
@@ -1025,16 +1078,31 @@
       flex-shrink: 0;
     }
 
+    .organ-item-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      flex: 1 1 auto;
+      overflow: hidden;
+    }
+
     .organ-item-name {
       font-size: 12px;
       font-weight: 600;
       display: block;
+      line-height: 1.2;
+      overflow-wrap: break-word;
     }
 
     .organ-item-latin {
       font-size: 10.5px;
       color: var(--text-secondary);
       font-style: italic;
+      display: block;
+      line-height: 1.2;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .organ-item-status {
@@ -1044,6 +1112,10 @@
       border-radius: 999px;
       background: rgba(148, 163, 184, 0.14);
       color: var(--text-secondary);
+      max-width: 88px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       flex-shrink: 0;
     }
 
@@ -1172,6 +1244,22 @@
 
       .side-panel {
         width: 285px;
+      }
+
+      .app-shell:not([data-layout="ct"]) .ct-panel > .panel-header {
+        flex-wrap: wrap;
+        gap: 4px 6px;
+        padding: 4px 8px;
+      }
+
+      .app-shell:not([data-layout="ct"]) .ct-panel .panel-header-title {
+        white-space: nowrap;
+      }
+
+      .app-shell:not([data-layout="ct"]) .ct-panel .ct-header-actions {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: nowrap;
       }
     }
 
@@ -1437,12 +1525,12 @@
                 <label class="timer-switch">
                   <input type="checkbox" id="timedToggle" />
                   <span class="timer-switch-track" aria-hidden="true"></span>
-                  <span>Contrarreloj</span>
+                  <span class="timer-switch-copy">
+                    <span class="timer-switch-label">Contrarreloj</span>
+                    <span id="timerStatusBadge" class="timer-status">Desactivado</span>
+                  </span>
                 </label>
-                <div class="timer-readout-wrap">
-                  <span id="timerStatusBadge" class="timer-status">Desactivado</span>
-                  <span id="timerPill" class="timer-pill">⏱ 01:00</span>
-                </div>
+                <span id="timerPill" class="timer-pill">⏱ 01:00</span>
               </div>
               <div class="timer-progress-track">
                 <div id="timerBarFill" class="timer-progress-fill"></div>
@@ -1474,13 +1562,13 @@
             <div id="feedbackBanner" class="feedback-banner"></div>
 
             <div class="challenge-actions">
-              <button type="button" id="btnHint" class="hud-btn accent" style="flex: 1;">
+              <button type="button" id="btnHint" class="hud-btn accent">
                 Pista (H)
               </button>
-              <button type="button" id="btnSkipTarget" class="hud-btn" style="flex: 1;" title="Saltar estructura actual (N)">
+              <button type="button" id="btnSkipTarget" class="hud-btn" title="Saltar estructura actual (N)">
                 Saltar (N)
               </button>
-              <button type="button" id="btnRestartRound" class="hud-btn" style="flex: 1;">
+              <button type="button" id="btnRestartRound" class="hud-btn">
                 Nueva ronda
               </button>
             </div>
