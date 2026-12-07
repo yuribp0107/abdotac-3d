@@ -716,5 +716,102 @@ test('cases_manifest.json lists >= 3 valid real CT cases with 18 organs, radiolo
   }
 });
 
+test('SoundFX playTick degrades safely as no-op in Node without AudioContext', () => {
+  const sfx = createSoundFX();
+  assert.doesNotThrow(() => {
+    sfx.playTick(false);
+    sfx.playTick(true);
+  });
+});
+
+test('GameEngine supports duration selection, pause/resume, resetTimer, and re-enabling timedMode after expiration', () => {
+  const engine = createGameEngine();
+  engine.setCompartment('supramesocolico');
+
+  // Default duration is 60s
+  const initState = engine.startQuiz({ seed: 21 });
+  assert.equal(initState.timerDuration, 60);
+  assert.equal(initState.timerPaused, false);
+
+  // Duration clamping & autoEnable
+  const clampedLow = engine.setTimerDuration(5, { autoEnable: false });
+  assert.equal(clampedLow.timerDuration, 15);
+  assert.equal(clampedLow.timedMode, false);
+
+  const clampedHigh = engine.setTimerDuration(999, { autoEnable: true });
+  assert.equal(clampedHigh.timerDuration, 600);
+  assert.equal(clampedHigh.timedMode, true);
+  assert.equal(clampedHigh.timeRemaining, 600);
+
+  const custom30 = engine.setTimerDuration(30, { autoEnable: true });
+  assert.equal(custom30.timerDuration, 30);
+  assert.equal(custom30.timeRemaining, 30);
+
+  // Pause & resume prevent tickTimer from decrementing while paused
+  const paused = engine.setTimerPaused(true);
+  assert.equal(paused.timerPaused, true);
+  const pausedTick = engine.tickTimer(10);
+  assert.equal(pausedTick.timeRemaining, 30);
+
+  const resumed = engine.toggleTimerPaused();
+  assert.equal(resumed.timerPaused, false);
+  const activeTick = engine.tickTimer(12);
+  assert.equal(activeTick.timeRemaining, 18);
+
+  // Expire the round
+  const expired = engine.tickTimer(20);
+  assert.equal(expired.timeRemaining, 0);
+  assert.equal(expired.timerExpired, true);
+  assert.equal(expired.roundCompleted, true);
+  assert.equal(expired.timerPaused, false);
+
+  // Re-enabling setTimedMode(true) after expiration must restart active challenge round instead of freezing
+  engine.setTimedMode(false);
+  const restartedFromToggle = engine.setTimedMode(true);
+  assert.equal(restartedFromToggle.roundCompleted, false);
+  assert.equal(restartedFromToggle.timerExpired, false);
+  assert.equal(restartedFromToggle.timeRemaining, 30);
+  const tickAfterRestart = engine.tickTimer(5);
+  assert.equal(tickAfterRestart.timeRemaining, 25);
+
+  // Expire again and verify resetTimer() recovers cleanly
+  const expiredAgain = engine.tickTimer(30);
+  assert.equal(expiredAgain.timerExpired, true);
+  assert.equal(expiredAgain.roundCompleted, true);
+
+  const afterReset = engine.resetTimer();
+  assert.equal(afterReset.roundCompleted, false);
+  assert.equal(afterReset.timerExpired, false);
+  assert.equal(afterReset.timerPaused, false);
+  assert.equal(afterReset.timeRemaining, 30);
+  assert.equal(engine.tickTimer(4).timeRemaining, 26);
+});
+
+test('index.html includes Contrarreloj timer controls, floating CT timer, and preserves .hud-select caret padding at <=780px height', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await fs.readFile(path.resolve(testDir, '../index.html'), 'utf8');
+
+  assert.match(html, /id="timerModule"/);
+  assert.match(html, /id="timedToggle"/);
+  assert.match(html, /id="timerPill"/);
+  assert.match(html, /id="timerBarFill"/);
+  assert.match(html, /id="btnTimerPause"/);
+  assert.match(html, /id="btnTimerReset"/);
+  assert.match(html, /id="ctFloatingTimer"/);
+  assert.match(html, /data-timer-duration="30"/);
+  assert.match(html, /data-timer-duration="60"/);
+  assert.match(html, /data-timer-duration="90"/);
+  assert.match(html, /data-timer-duration="120"/);
+
+  const mediaMatch = html.match(/@media \(max-height: 780px\) \{([\s\S]*?)^\s{4}\}/m);
+  assert.ok(mediaMatch, 'Missing @media (max-height: 780px) block');
+  assert.match(
+    mediaMatch[1],
+    /\.hud-select\s*\{[^}]*padding:\s*4px\s+22px\s+4px\s+7px\s*;/,
+    '.hud-select in max-height: 780px must preserve right padding for dropdown arrow'
+  );
+});
+
+
 
 

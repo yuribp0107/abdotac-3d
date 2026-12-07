@@ -206,8 +206,15 @@ async function initApp() {
   const statStreak = document.getElementById('statStreak');
   const statAccuracy = document.getElementById('statAccuracy');
   const difficultyFilter = document.getElementById('difficultyFilter');
+  const timerModule = document.getElementById('timerModule');
   const timedToggle = document.getElementById('timedToggle');
+  const timerStatusBadge = document.getElementById('timerStatusBadge');
   const timerPill = document.getElementById('timerPill');
+  const timerBarFill = document.getElementById('timerBarFill');
+  const timerDurationBtns = Array.from(document.querySelectorAll('[data-timer-duration]'));
+  const btnTimerPause = document.getElementById('btnTimerPause');
+  const btnTimerReset = document.getElementById('btnTimerReset');
+  const ctFloatingTimer = document.getElementById('ctFloatingTimer');
   const targetPromptLabel = document.getElementById('targetPromptLabel');
   const targetOrganName = document.getElementById('targetOrganName');
   const targetOrganMeta = document.getElementById('targetOrganMeta');
@@ -271,6 +278,9 @@ async function initApp() {
   let wrongTimerId = null;
   let feedbackState = { kind: '', text: '' };
   let wasTimerExpired = false;
+  let lastTimerTickMs = performance.now();
+  let lastUrgentSecond = null;
+  let isLoadingCase = false;
   const pressedKeys = new Set();
 
   // 3D Raycasting
@@ -476,19 +486,100 @@ async function initApp() {
     detailPearl.textContent = `Perla clínica: ${organ.clinicalPearl}`;
   }
 
+  function formatTimerClock(seconds) {
+    const total = Math.max(0, Math.ceil(Number(seconds) || 0));
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+
+  function updateTimerUI(state) {
+    if (!state) return;
+
+    const duration = Math.max(1, Number(state.timerDuration) || 60);
+    let timerVisualState = 'off';
+    if (state.timedMode) {
+      if (state.timerExpired) {
+        timerVisualState = 'expired';
+      } else if (state.roundCompleted) {
+        timerVisualState = 'done';
+      } else if (state.timerPaused) {
+        timerVisualState = 'paused';
+      } else if (state.timeRemaining <= 5) {
+        timerVisualState = 'critical';
+      } else if (state.timeRemaining <= 15) {
+        timerVisualState = 'warning';
+      } else {
+        timerVisualState = 'running';
+      }
+    }
+
+    if (timedToggle) {
+      timedToggle.checked = Boolean(state.timedMode);
+    }
+
+    if (timerModule) {
+      timerModule.dataset.state = timerVisualState;
+    }
+
+    timerDurationBtns.forEach((btn) => {
+      const btnDuration = Number(btn.dataset.timerDuration);
+      btn.classList.toggle('active', btnDuration === duration);
+    });
+
+    const displayedSeconds = state.timedMode ? state.timeRemaining : duration;
+    const formattedClock = formatTimerClock(displayedSeconds);
+
+    if (timerPill) {
+      timerPill.classList.remove('hidden');
+      timerPill.textContent = `${state.timerPaused ? '⏸' : '⏱'} ${formattedClock}`;
+    }
+
+    if (timerStatusBadge) {
+      const statusMap = {
+        off: 'Desactivado',
+        expired: 'Agotado',
+        done: 'Completada',
+        paused: 'Pausado',
+        critical: '¡Últimos seg!',
+        warning: 'Poco tiempo',
+        running: 'En curso',
+      };
+      timerStatusBadge.textContent = statusMap[timerVisualState] || 'En curso';
+    }
+
+    if (timerBarFill) {
+      const ratio = state.timedMode
+        ? Math.max(0, Math.min(1, Number(state.timeRemaining || 0) / duration))
+        : 1;
+      timerBarFill.style.width = `${Math.round(ratio * 1000) / 10}%`;
+    }
+
+    if (btnTimerPause) {
+      const pauseDisabled = !state.timedMode || state.roundCompleted || state.timerExpired;
+      btnTimerPause.disabled = pauseDisabled;
+      btnTimerPause.textContent = state.timerPaused ? 'Reanudar' : 'Pausar';
+      btnTimerPause.classList.toggle('active', Boolean(state.timerPaused));
+    }
+
+    if (btnTimerReset) {
+      btnTimerReset.disabled = !state.timedMode && !state.roundCompleted;
+    }
+
+    if (ctFloatingTimer) {
+      const showFloating = Boolean(state.timedMode && state.mode !== 'explore');
+      ctFloatingTimer.classList.toggle('hidden', !showFloating);
+      ctFloatingTimer.dataset.state = timerVisualState;
+      ctFloatingTimer.textContent = `${state.timerPaused ? '⏸' : '⏱'} ${formatTimerClock(state.timeRemaining)}`;
+    }
+  }
+
   function renderChallengeCard(state) {
     statScore.textContent = String(state.score);
     statStreak.textContent = String(state.streak);
     statAccuracy.textContent = `${state.accuracy}%`;
     difficultyFilter.value = String(state.maxDifficulty);
-    timedToggle.checked = state.timedMode;
-
-    if (state.timedMode) {
-      timerPill.classList.remove('hidden');
-      timerPill.textContent = `⏱ ${Math.ceil(state.timeRemaining)}s`;
-    } else {
-      timerPill.classList.add('hidden');
-    }
+    updateTimerUI(state);
 
     const total = state.totalQuestions;
     const done = state.completedCount;
@@ -588,6 +679,8 @@ async function initApp() {
       btnFullscreen.textContent = fs ? 'Salir pantalla (F)' : 'Pantalla (F)';
       btnFullscreen.setAttribute('aria-pressed', fs ? 'true' : 'false');
     }
+
+    updateTimerUI(state);
 
     if (state.mode === 'explore') {
       panelHeaderTitle.textContent = 'Ficha Radiológica';
@@ -717,6 +810,8 @@ async function initApp() {
     clearFeedback();
     wrongHighlightId = null;
     wasTimerExpired = false;
+    lastUrgentSecond = null;
+    lastTimerTickMs = performance.now();
     const state = engine.setMode(mode);
 
     if (mode === 'quiz') {
@@ -937,6 +1032,7 @@ async function initApp() {
     if (!entry) return null;
 
     const token = ++caseLoadToken;
+    isLoadingCase = true;
     if (loadingBadgeText) {
       loadingBadgeText.textContent = `Cargando ${entry.label}...`;
     }
@@ -1018,6 +1114,8 @@ async function initApp() {
       return null;
     } finally {
       if (token === caseLoadToken) {
+        isLoadingCase = false;
+        lastTimerTickMs = performance.now();
         if (loadingBadge) {
           loadingBadge.classList.add('hidden');
         }
@@ -1077,6 +1175,9 @@ async function initApp() {
     sound.unlock();
     clearFeedback();
     wrongHighlightId = null;
+    wasTimerExpired = false;
+    lastUrgentSecond = null;
+    lastTimerTickMs = performance.now();
     const state = engine.setCompartment(compartmentFilter.value);
     if (state.mode !== 'explore') {
       jumpCTToTarget(state);
@@ -1088,6 +1189,9 @@ async function initApp() {
     sound.unlock();
     clearFeedback();
     wrongHighlightId = null;
+    wasTimerExpired = false;
+    lastUrgentSecond = null;
+    lastTimerTickMs = performance.now();
     const state = engine.setDifficulty(Number(difficultyFilter.value));
     if (state.mode !== 'explore') {
       jumpCTToTarget(state);
@@ -1097,10 +1201,72 @@ async function initApp() {
 
   timedToggle.addEventListener('change', () => {
     sound.unlock();
+    sound.playToggle();
     wasTimerExpired = false;
-    engine.setTimedMode(timedToggle.checked);
-    syncUI();
+    lastUrgentSecond = null;
+    lastTimerTickMs = performance.now();
+    const prevCompleted = engine.getState().roundCompleted;
+    const nextState = engine.setTimedMode(timedToggle.checked);
+    if (timedToggle.checked && prevCompleted && nextState.mode !== 'explore') {
+      clearFeedback();
+      wrongHighlightId = null;
+      jumpCTToTarget(nextState);
+      syncAll();
+    } else {
+      syncUI();
+    }
   });
+
+  timerDurationBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.unlock();
+      sound.playToggle();
+      wasTimerExpired = false;
+      lastUrgentSecond = null;
+      lastTimerTickMs = performance.now();
+      const prevCompleted = engine.getState().roundCompleted;
+      const durationSeconds = Number(btn.dataset.timerDuration);
+      const nextState = engine.setTimerDuration(durationSeconds, { autoEnable: true });
+      if (prevCompleted && nextState.mode !== 'explore') {
+        clearFeedback();
+        wrongHighlightId = null;
+        jumpCTToTarget(nextState);
+        syncAll();
+      } else {
+        syncUI();
+      }
+    });
+  });
+
+  if (btnTimerPause) {
+    btnTimerPause.addEventListener('click', () => {
+      sound.unlock();
+      sound.playToggle();
+      lastTimerTickMs = performance.now();
+      engine.toggleTimerPaused();
+      syncUI();
+    });
+  }
+
+  if (btnTimerReset) {
+    btnTimerReset.addEventListener('click', () => {
+      sound.unlock();
+      sound.playToggle();
+      wasTimerExpired = false;
+      lastUrgentSecond = null;
+      lastTimerTickMs = performance.now();
+      const prevCompleted = engine.getState().roundCompleted;
+      const nextState = engine.resetTimer();
+      if (prevCompleted && nextState.mode !== 'explore') {
+        clearFeedback();
+        wrongHighlightId = null;
+        jumpCTToTarget(nextState);
+        syncAll();
+      } else {
+        syncUI();
+      }
+    });
+  }
 
   btnExplode.addEventListener('click', () => {
     sound.unlock();
@@ -1235,6 +1401,8 @@ async function initApp() {
     clearFeedback();
     wrongHighlightId = null;
     wasTimerExpired = false;
+    lastUrgentSecond = null;
+    lastTimerTickMs = performance.now();
     const curMode = engine.getState().mode;
     const state = curMode === 'assembly' ? engine.startAssembly() : engine.startQuiz();
     jumpCTToTarget(state);
@@ -1253,6 +1421,8 @@ async function initApp() {
     clearFeedback();
     wrongHighlightId = null;
     wasTimerExpired = false;
+    lastUrgentSecond = null;
+    lastTimerTickMs = performance.now();
     const state = engine.resetProgress();
     if (state.mode !== 'explore') {
       jumpCTToTarget(state);
@@ -1711,6 +1881,60 @@ async function initApp() {
     toggleLiteMode() {
       return toggleLiteMode();
     },
+    setTimedMode(enabled) {
+      wasTimerExpired = false;
+      lastUrgentSecond = null;
+      lastTimerTickMs = performance.now();
+      const prevCompleted = engine.getState().roundCompleted;
+      const nextState = engine.setTimedMode(enabled);
+      if (enabled && prevCompleted && nextState.mode !== 'explore') {
+        clearFeedback();
+        wrongHighlightId = null;
+        jumpCTToTarget(nextState);
+        syncAll();
+      } else {
+        syncUI();
+      }
+      return nextState;
+    },
+    setTimerDuration(seconds, opts = { autoEnable: true }) {
+      wasTimerExpired = false;
+      lastUrgentSecond = null;
+      lastTimerTickMs = performance.now();
+      const prevCompleted = engine.getState().roundCompleted;
+      const nextState = engine.setTimerDuration(seconds, opts);
+      if (prevCompleted && nextState.mode !== 'explore') {
+        clearFeedback();
+        wrongHighlightId = null;
+        jumpCTToTarget(nextState);
+        syncAll();
+      } else {
+        syncUI();
+      }
+      return nextState;
+    },
+    toggleTimerPaused() {
+      lastTimerTickMs = performance.now();
+      const nextState = engine.toggleTimerPaused();
+      syncUI();
+      return nextState;
+    },
+    resetTimer() {
+      wasTimerExpired = false;
+      lastUrgentSecond = null;
+      lastTimerTickMs = performance.now();
+      const prevCompleted = engine.getState().roundCompleted;
+      const nextState = engine.resetTimer();
+      if (prevCompleted && nextState.mode !== 'explore') {
+        clearFeedback();
+        wrongHighlightId = null;
+        jumpCTToTarget(nextState);
+        syncAll();
+      } else {
+        syncUI();
+      }
+      return nextState;
+    },
     getCameraState() {
       return studio.getCameraState();
     },
@@ -1723,15 +1947,61 @@ async function initApp() {
   setOverlayMode('contour');
   syncAll();
 
-  // Render loop
-  let prevTime = performance.now();
-  let prev3DTime = prevTime;
+  // Independent wall-clock timer ticker + 3D render loop
+  let prev3DTime = performance.now();
   let lastRenderTime = -Infinity;
   let elapsed = 0;
 
+  function stepWallClockTimer(nowMs = performance.now()) {
+    const elapsedSec = Math.max(0, (nowMs - lastTimerTickMs) / 1000);
+    lastTimerTickMs = nowMs;
+
+    const preState = engine.getState();
+    if (
+      !preState.timedMode ||
+      preState.mode === 'explore' ||
+      preState.roundCompleted ||
+      preState.timerExpired ||
+      preState.timerPaused ||
+      document.hidden ||
+      isLoadingCase
+    ) {
+      return;
+    }
+
+    const dtTimer = Math.min(elapsedSec, 1.0);
+    if (dtTimer <= 0) return;
+
+    const nextState = engine.tickTimer(dtTimer);
+    const nextWholeSec = Math.ceil(nextState.timeRemaining);
+    if (!nextState.timerExpired && nextWholeSec >= 1 && nextWholeSec <= 5 && nextWholeSec !== lastUrgentSecond) {
+      lastUrgentSecond = nextWholeSec;
+      if (typeof sound.playTick === 'function') {
+        sound.playTick(nextWholeSec <= 3);
+      }
+    }
+
+    updateTimerUI(nextState);
+
+    if (nextState.timerExpired && !wasTimerExpired) {
+      wasTimerExpired = true;
+      lastUrgentSecond = null;
+      sound.playWrong();
+      setFeedback(
+        'wrong',
+        `Tiempo agotado (${nextState.timerDuration}s). Pulsa "↻" o "Nueva ronda" para volver a intentar.`
+      );
+      syncUI();
+    }
+  }
+
+  window.setInterval(() => {
+    stepWallClockTimer(performance.now());
+  }, 100);
+
   document.addEventListener('visibilitychange', () => {
     const now = performance.now();
-    prevTime = now;
+    lastTimerTickMs = now;
     prev3DTime = now;
     if (!document.hidden) {
       studio.requestRender();
@@ -1739,21 +2009,8 @@ async function initApp() {
   });
 
   function animate(now) {
-    const rawDt = (now - prevTime) / 1000;
-    prevTime = now;
-    const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
-
-    const preState = engine.getState();
-    if (preState.timedMode && preState.mode !== 'explore' && !preState.roundCompleted) {
-      const nextState = engine.tickTimer(dt);
-      timerPill.textContent = `⏱ ${Math.ceil(nextState.timeRemaining)}s`;
-      if (nextState.timerExpired && !wasTimerExpired) {
-        wasTimerExpired = true;
-        sound.playWrong();
-        setFeedback('wrong', 'Tiempo agotado (60s). Pulsa "Nueva ronda" para volver a intentar.');
-        syncUI();
-      }
-    }
+    requestAnimationFrame(animate);
+    stepWallClockTimer(performance.now());
 
     const skip3D = shouldSkip3DFrame({
       layoutMode,
@@ -1764,24 +2021,26 @@ async function initApp() {
     });
 
     if (!skip3D) {
-      const raw3DDt = (now - prev3DTime) / 1000;
-      prev3DTime = now;
-      const dt3D = Math.min(Math.max(raw3DDt, 0.001), 0.05);
-      elapsed += dt3D;
+      try {
+        const raw3DDt = (now - prev3DTime) / 1000;
+        prev3DTime = now;
+        const dt3D = Math.min(Math.max(raw3DDt, 0.001), 0.05);
+        elapsed += dt3D;
 
-      const organsAnimated = Boolean(organs.updateAnimation(dt3D, elapsed));
-      const didRender = studio.update(
-        dt3D,
-        elapsed,
-        { keys: pressedKeys },
-        { forceRender: organsAnimated }
-      );
-      if (didRender) {
-        lastRenderTime = now;
+        const organsAnimated = Boolean(organs.updateAnimation(dt3D, elapsed));
+        const didRender = studio.update(
+          dt3D,
+          elapsed,
+          { keys: pressedKeys },
+          { forceRender: organsAnimated }
+        );
+        if (didRender) {
+          lastRenderTime = now;
+        }
+      } catch (err) {
+        console.warn('3D render frame skipped:', err);
       }
     }
-
-    requestAnimationFrame(animate);
   }
 
   requestAnimationFrame(animate);

@@ -113,6 +113,14 @@ export function createSoundFX() {
     playToggle() {
       playTone({ freq: 390, endFreq: 490, duration: 0.06, type: 'sine', gain: 0.06 });
     },
+    playTick(urgent = false) {
+      playTone({
+        freq: urgent ? 880 : 660,
+        duration: 0.045,
+        type: 'sine',
+        gain: 0.055,
+      });
+    },
   };
 }
 
@@ -127,8 +135,10 @@ export function createGameEngine({ storage = null } = {}) {
   let compartment = 'all';
   let maxDifficulty = 3;
   let timedMode = false;
+  let timerDuration = ROUND_TIMER_SECONDS;
   let timeRemaining = 0;
   let timerExpired = false;
+  let timerPaused = false;
 
   let score = 0;
   let bestScore = 0;
@@ -226,8 +236,10 @@ export function createGameEngine({ storage = null } = {}) {
       compartment,
       maxDifficulty,
       timedMode,
+      timerDuration,
       timeRemaining,
       timerExpired,
+      timerPaused,
       score,
       bestScore,
       streak,
@@ -279,8 +291,9 @@ export function createGameEngine({ storage = null } = {}) {
     roundCompleted = deck.length === 0;
     lastOutcome = null;
     lastWrongOrganId = null;
+    timerPaused = false;
     timerExpired = false;
-    timeRemaining = timedMode ? ROUND_TIMER_SECONDS : 0;
+    timeRemaining = timedMode ? timerDuration : 0;
     return getState();
   }
 
@@ -304,6 +317,7 @@ export function createGameEngine({ storage = null } = {}) {
       activeHintOrganId = null;
       hintText = null;
       roundCompleted = false;
+      timerPaused = false;
       timerExpired = false;
       lastWrongOrganId = null;
       return getState();
@@ -336,8 +350,53 @@ export function createGameEngine({ storage = null } = {}) {
 
   function setTimedMode(enabled) {
     timedMode = Boolean(enabled);
+    timerPaused = false;
     timerExpired = false;
-    timeRemaining = timedMode ? ROUND_TIMER_SECONDS : 0;
+    if (timedMode && mode !== 'explore' && roundCompleted) {
+      return initChallengeRound(mode);
+    }
+    timeRemaining = timedMode ? timerDuration : 0;
+    return getState();
+  }
+
+  function setTimerDuration(seconds, { autoEnable = false } = {}) {
+    const parsed = Number(seconds);
+    const clamped = Number.isFinite(parsed)
+      ? Math.max(15, Math.min(600, Math.round(parsed)))
+      : ROUND_TIMER_SECONDS;
+    timerDuration = clamped;
+    if (autoEnable) {
+      timedMode = true;
+    }
+    timerPaused = false;
+    timerExpired = false;
+    if (timedMode && mode !== 'explore' && roundCompleted) {
+      return initChallengeRound(mode);
+    }
+    timeRemaining = timedMode ? timerDuration : 0;
+    return getState();
+  }
+
+  function setTimerPaused(paused) {
+    if (!timedMode || mode === 'explore' || roundCompleted || timerExpired) {
+      timerPaused = false;
+      return getState();
+    }
+    timerPaused = Boolean(paused);
+    return getState();
+  }
+
+  function toggleTimerPaused() {
+    return setTimerPaused(!timerPaused);
+  }
+
+  function resetTimer() {
+    timerPaused = false;
+    timerExpired = false;
+    if (timedMode && mode !== 'explore' && roundCompleted) {
+      return initChallengeRound(mode);
+    }
+    timeRemaining = timedMode ? timerDuration : 0;
     return getState();
   }
 
@@ -518,7 +577,7 @@ export function createGameEngine({ storage = null } = {}) {
   }
 
   function tickTimer(dt) {
-    if (!timedMode || mode === 'explore' || roundCompleted || timerExpired) {
+    if (!timedMode || mode === 'explore' || roundCompleted || timerExpired || timerPaused) {
       return getState();
     }
     const delta = Number(dt);
@@ -554,8 +613,9 @@ export function createGameEngine({ storage = null } = {}) {
     lastWrongOrganId = null;
     lastOutcome = null;
     roundCompleted = false;
+    timerPaused = false;
     timerExpired = false;
-    timeRemaining = timedMode ? ROUND_TIMER_SECONDS : 0;
+    timeRemaining = timedMode ? timerDuration : 0;
 
     clearStorage();
 
@@ -570,6 +630,10 @@ export function createGameEngine({ storage = null } = {}) {
     setCompartment,
     setDifficulty,
     setTimedMode,
+    setTimerDuration,
+    setTimerPaused,
+    toggleTimerPaused,
+    resetTimer,
     startQuiz,
     startAssembly,
     handleOrganClick,
