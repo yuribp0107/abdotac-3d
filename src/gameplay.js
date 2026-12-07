@@ -1,12 +1,13 @@
 import {
-  ORGANS,
-  COMPARTMENTS,
-  getOrganById,
-  createQuizDeck,
   computeMasteryStats,
 } from './abdomen_data.js';
+import {
+  VALID_REGIONS,
+  getRegionConfig,
+  getRegionOrganById,
+  createRegionQuizDeck,
+} from './regions_data.js';
 
-const STORAGE_KEY = 'abdo_tac_3d_progress_v1';
 const VALID_MODES = new Set(['explore', 'quiz', 'assembly']);
 const ROUND_TIMER_SECONDS = 60;
 
@@ -127,10 +128,11 @@ export function createSoundFX() {
 /**
  * Pure stateful game engine for AbdoTAC 3D (Explore, Quiz, Assembly / 3D Correlation).
  */
-export function createGameEngine({ storage = null } = {}) {
+export function createGameEngine({ storage = null, region: initialRegion = 'abdomen' } = {}) {
   const discoveredSet = new Set();
   const masteredSet = new Set();
 
+  let region = VALID_REGIONS.includes(initialRegion) ? initialRegion : 'abdomen';
   let mode = 'explore';
   let compartment = 'all';
   let maxDifficulty = 3;
@@ -164,20 +166,24 @@ export function createGameEngine({ storage = null } = {}) {
   let lastOutcome = null;
   let lastWrongOrganId = null;
 
+  function regionCfg() {
+    return getRegionConfig(region);
+  }
+
   function loadFromStorage() {
     if (!storage || typeof storage.getItem !== 'function') return;
     try {
-      const raw = storage.getItem(STORAGE_KEY);
+      const raw = storage.getItem(regionCfg().storageKey);
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed.discoveredIds)) {
         parsed.discoveredIds.forEach((id) => {
-          if (getOrganById(id)) discoveredSet.add(id);
+          if (getRegionOrganById(region, id)) discoveredSet.add(id);
         });
       }
       if (Array.isArray(parsed.masteredIds)) {
         parsed.masteredIds.forEach((id) => {
-          if (getOrganById(id)) masteredSet.add(id);
+          if (getRegionOrganById(region, id)) masteredSet.add(id);
         });
       }
       if (Number.isFinite(parsed.bestScore)) {
@@ -200,7 +206,7 @@ export function createGameEngine({ storage = null } = {}) {
         bestScore,
         bestStreak,
       };
-      storage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      storage.setItem(regionCfg().storageKey, JSON.stringify(payload));
     } catch {
       // Ignore quota or restricted storage errors.
     }
@@ -208,12 +214,13 @@ export function createGameEngine({ storage = null } = {}) {
 
   function clearStorage() {
     if (!storage) return;
+    const key = regionCfg().storageKey;
     try {
       if (typeof storage.removeItem === 'function') {
-        storage.removeItem(STORAGE_KEY);
+        storage.removeItem(key);
       } else if (typeof storage.setItem === 'function') {
         storage.setItem(
-          STORAGE_KEY,
+          key,
           JSON.stringify({ discoveredIds: [], masteredIds: [], bestScore: 0, bestStreak: 0 }),
         );
       }
@@ -225,13 +232,15 @@ export function createGameEngine({ storage = null } = {}) {
   loadFromStorage();
 
   function getState() {
+    const cfg = regionCfg();
     const discoveredIds = Array.from(discoveredSet);
     const masteredIds = Array.from(masteredSet);
     const accuracy = attempts > 0 ? Math.round((correctAttempts / attempts) * 100) : 0;
-    const targetOrgan = targetOrganId ? getOrganById(targetOrganId) : null;
-    const selectedOrgan = selectedOrganId ? getOrganById(selectedOrganId) : null;
+    const targetOrgan = targetOrganId ? getRegionOrganById(region, targetOrganId) : null;
+    const selectedOrgan = selectedOrganId ? getRegionOrganById(region, selectedOrganId) : null;
 
     return {
+      region,
       mode,
       compartment,
       maxDifficulty,
@@ -261,7 +270,7 @@ export function createGameEngine({ storage = null } = {}) {
       skippedCount: skippedIds.length,
       discoveredIds,
       masteredIds,
-      mastery: computeMasteryStats(discoveredIds, masteredIds, ORGANS.length),
+      mastery: computeMasteryStats(discoveredIds, masteredIds, cfg.organs.length),
       hintUsed,
       hintsUsedCount,
       activeHintOrganId,
@@ -274,7 +283,7 @@ export function createGameEngine({ storage = null } = {}) {
 
   function initChallengeRound(nextMode, { seed = null } = {}) {
     mode = nextMode;
-    deck = createQuizDeck({ compartment, maxDifficulty, seed });
+    deck = createRegionQuizDeck({ region, compartment, maxDifficulty, seed });
     deckIndex = 0;
     targetOrganId = deck.length > 0 ? deck[0] : null;
     score = 0;
@@ -305,6 +314,46 @@ export function createGameEngine({ storage = null } = {}) {
     return initChallengeRound('assembly', { seed });
   }
 
+  function setRegion(nextRegion) {
+    if (!VALID_REGIONS.includes(nextRegion)) {
+      throw new Error(`Invalid region "${nextRegion}". Expected 'abdomen' or 'thorax'.`);
+    }
+    if (nextRegion === region) {
+      return getState();
+    }
+    region = nextRegion;
+    discoveredSet.clear();
+    masteredSet.clear();
+    bestScore = 0;
+    bestStreak = 0;
+    loadFromStorage();
+
+    compartment = 'all';
+    selectedOrganId = null;
+    score = 0;
+    streak = 0;
+    attempts = 0;
+    correctAttempts = 0;
+    correctIds = [];
+    placedIds = [];
+    skippedIds = [];
+    hintUsed = false;
+    hintsUsedCount = 0;
+    activeHintOrganId = null;
+    hintText = null;
+    lastWrongOrganId = null;
+    lastOutcome = null;
+    timerPaused = false;
+    timerExpired = false;
+
+    if (mode === 'quiz') return startQuiz();
+    if (mode === 'assembly') return startAssembly();
+    roundCompleted = false;
+    targetOrganId = null;
+    timeRemaining = timedMode ? timerDuration : 0;
+    return getState();
+  }
+
   function setMode(nextMode) {
     if (!VALID_MODES.has(nextMode)) {
       throw new Error(`Invalid mode "${nextMode}". Expected 'explore', 'quiz', or 'assembly'.`);
@@ -329,7 +378,7 @@ export function createGameEngine({ storage = null } = {}) {
   }
 
   function setCompartment(compartmentId) {
-    const valid = compartmentId === 'all' || Boolean(COMPARTMENTS[compartmentId]);
+    const valid = compartmentId === 'all' || Boolean(regionCfg().compartments[compartmentId]);
     if (!valid) {
       throw new Error(`Invalid compartment "${compartmentId}".`);
     }
@@ -401,7 +450,7 @@ export function createGameEngine({ storage = null } = {}) {
   }
 
   function handleOrganClick(organId) {
-    const organ = getOrganById(organId);
+    const organ = getRegionOrganById(region, organId);
 
     if (mode === 'explore') {
       if (organ) {
@@ -425,13 +474,13 @@ export function createGameEngine({ storage = null } = {}) {
       return {
         outcome: 'already_placed',
         organ,
-        targetOrgan: targetOrganId ? getOrganById(targetOrganId) : null,
+        targetOrgan: targetOrganId ? getRegionOrganById(region, targetOrganId) : null,
         pointsDelta: 0,
         state: getState(),
       };
     }
 
-    const currentTarget = targetOrganId ? getOrganById(targetOrganId) : null;
+    const currentTarget = targetOrganId ? getRegionOrganById(region, targetOrganId) : null;
     if (roundCompleted || timerExpired || !currentTarget) {
       lastOutcome = 'completed';
       return {
@@ -517,14 +566,15 @@ export function createGameEngine({ storage = null } = {}) {
     if (mode === 'explore' || roundCompleted || timerExpired || !targetOrganId) {
       return { organId: null, organ: null, clue: null, state: getState() };
     }
-    const targetOrgan = getOrganById(targetOrganId);
+    const targetOrgan = getRegionOrganById(region, targetOrganId);
+    const comps = regionCfg().compartments;
     if (!hintUsed) {
       hintUsed = true;
       hintsUsedCount += 1;
     }
     activeHintOrganId = targetOrganId;
     hintText = targetOrgan
-      ? targetOrgan.clue || `${targetOrgan.name} (${COMPARTMENTS[targetOrgan.compartment]?.name || targetOrgan.compartment})`
+      ? targetOrgan.clue || `${targetOrgan.name} (${comps[targetOrgan.compartment]?.name || targetOrgan.compartment})`
       : null;
 
     return {
@@ -545,7 +595,7 @@ export function createGameEngine({ storage = null } = {}) {
       };
     }
 
-    const skippedOrgan = getOrganById(targetOrganId);
+    const skippedOrgan = getRegionOrganById(region, targetOrganId);
     skippedIds.push(targetOrganId);
     streak = 0;
     hintUsed = false;
@@ -571,7 +621,7 @@ export function createGameEngine({ storage = null } = {}) {
     return {
       outcome: 'skipped',
       skippedOrgan,
-      nextOrgan: getOrganById(targetOrganId),
+      nextOrgan: getRegionOrganById(region, targetOrganId),
       state: getState(),
     };
   }
@@ -626,6 +676,7 @@ export function createGameEngine({ storage = null } = {}) {
 
   return {
     getState,
+    setRegion,
     setMode,
     setCompartment,
     setDifficulty,

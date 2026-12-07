@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import {
-  ORGANS,
-  COMPARTMENTS,
-  CT_WINDOWS,
-  getOrganById,
-  getOrgansByCompartment,
-} from './abdomen_data.js';
+  VALID_REGIONS,
+  getRegionConfig,
+  getRegionOrganById,
+  getRegionOrgansByCompartment,
+} from './regions_data.js';
 import { loadAbdomenOrgans } from './organs_builder.js';
 import { createStudio, VISUAL_PRESETS } from './ct_studio.js';
 import { createCTViewer2D } from './ct_viewer_2d.js';
@@ -43,8 +42,11 @@ function getSafeStorage() {
   }
 }
 
-function getWindowConfig(windowKey) {
-  const w = CT_WINDOWS[windowKey] || CT_WINDOWS.abdomen;
+function getWindowConfig(regionId, windowKey) {
+  const cfg = getRegionConfig(regionId);
+  const windows = cfg.windows;
+  const fallback = windows[cfg.defaultWindow] || Object.values(windows)[0];
+  const w = windows[windowKey] || fallback;
   if (!w) return { ww: 400, wl: 40 };
   return {
     ww: w.ww ?? w.width ?? 400,
@@ -99,13 +101,34 @@ async function initApp() {
     },
   ];
 
-  let manifestCases = FALLBACK_CASES;
+  const manifestRegions = {
+    abdomen: { defaultCaseId: 's0004', cases: FALLBACK_CASES },
+    thorax: { defaultCaseId: '', cases: [] },
+  };
+  let defaultRegion = 'abdomen';
+
   try {
     const manifestResp = await fetch('./assets/cases_manifest.json');
     if (manifestResp.ok) {
       const manifestData = await manifestResp.json();
-      if (Array.isArray(manifestData?.cases) && manifestData.cases.length > 0) {
-        manifestCases = manifestData.cases;
+      if (typeof manifestData?.defaultRegion === 'string' && VALID_REGIONS.includes(manifestData.defaultRegion)) {
+        defaultRegion = manifestData.defaultRegion;
+      }
+      if (manifestData?.regions && typeof manifestData.regions === 'object') {
+        for (const rKey of VALID_REGIONS) {
+          const rBlock = manifestData.regions[rKey];
+          if (rBlock && Array.isArray(rBlock.cases) && rBlock.cases.length > 0) {
+            manifestRegions[rKey] = {
+              defaultCaseId: rBlock.defaultCaseId || rBlock.cases[0].id,
+              cases: rBlock.cases,
+            };
+          }
+        }
+      } else if (Array.isArray(manifestData?.cases) && manifestData.cases.length > 0) {
+        manifestRegions.abdomen = {
+          defaultCaseId: manifestData.defaultCaseId || manifestData.cases[0].id,
+          cases: manifestData.cases,
+        };
       }
     }
   } catch (err) {
@@ -113,9 +136,41 @@ async function initApp() {
   }
 
   const urlParams = new URLSearchParams(window.location.search);
+  const requestedRegionParam = (urlParams.get('region') || '').trim().toLowerCase();
   const requestedCaseId = (urlParams.get('case') || '').trim();
+
+  let currentRegion =
+    VALID_REGIONS.includes(requestedRegionParam) &&
+    manifestRegions[requestedRegionParam]?.cases?.length > 0
+      ? requestedRegionParam
+      : defaultRegion;
+
+  if (!requestedRegionParam && requestedCaseId) {
+    for (const rKey of VALID_REGIONS) {
+      if ((manifestRegions[rKey]?.cases || []).some((c) => c.id === requestedCaseId)) {
+        currentRegion = rKey;
+        break;
+      }
+    }
+  }
+
+  function getCasesForRegion(regionId = currentRegion) {
+    return manifestRegions[regionId]?.cases || [];
+  }
+
+  function activeRegionCfg() {
+    return getRegionConfig(currentRegion);
+  }
+
+  let initialCases = getCasesForRegion(currentRegion);
+  if (initialCases.length === 0) {
+    currentRegion = 'abdomen';
+    initialCases = getCasesForRegion('abdomen');
+  }
   let currentCaseEntry =
-    manifestCases.find((c) => c.id === requestedCaseId) || manifestCases[0];
+    initialCases.find((c) => c.id === requestedCaseId) ||
+    initialCases.find((c) => c.id === manifestRegions[currentRegion]?.defaultCaseId) ||
+    initialCases[0];
   let currentCaseId = currentCaseEntry.id;
 
   if (loadingBadgeText) {
@@ -132,12 +187,19 @@ async function initApp() {
     console.warn('No se pudo cargar volume_meta.json:', err);
   }
 
+  const initialRegionConfig = activeRegionCfg();
   const [initialOrgans, ctViewer] = await Promise.all([
-    loadAbdomenOrgans({ glbUrl: currentCaseEntry.glbUrl, meta }),
+    loadAbdomenOrgans({
+      glbUrl: currentCaseEntry.glbUrl,
+      meta,
+      organsList: initialRegionConfig.organs,
+      compartments: initialRegionConfig.compartments,
+    }),
     createCTViewer2D(ctCanvas, {
       ctUrl: currentCaseEntry.ctUrl,
       labelUrl: currentCaseEntry.labelUrl,
       meta,
+      organsList: initialRegionConfig.organs,
     }),
   ]);
 
@@ -152,9 +214,12 @@ async function initApp() {
   }
 
   const sound = createSoundFX();
-  const engine = createGameEngine({ storage });
+  const engine = createGameEngine({ storage, region: currentRegion });
 
   // DOM references
+  const brandTitle = document.getElementById('brandTitle');
+  const brandSubtitle = document.getElementById('brandSubtitle');
+  const regionTabs = Array.from(document.querySelectorAll('[data-region]'));
   const modeTabs = Array.from(document.querySelectorAll('[data-mode]'));
   const layoutTabs = Array.from(document.querySelectorAll('[data-layout]'));
   const planeTabs = Array.from(document.querySelectorAll('[data-plane]'));
@@ -175,7 +240,8 @@ async function initApp() {
   const sliceCounter = document.getElementById('sliceCounter');
   const btnSlicePrev = document.getElementById('btnSlicePrev');
   const btnSliceNext = document.getElementById('btnSliceNext');
-  const windowBtns = Array.from(document.querySelectorAll('[data-window]'));
+  const windowBtnGroup = document.getElementById('windowBtnGroup');
+  let windowBtns = Array.from(document.querySelectorAll('[data-window]'));
   const overlayBtns = Array.from(document.querySelectorAll('[data-overlay]'));
   const btnCtZoomOut = document.getElementById('btnCtZoomOut');
   const btnCtZoomReset = document.getElementById('btnCtZoomReset');
@@ -190,6 +256,8 @@ async function initApp() {
 
   const exploreCard = document.getElementById('exploreCard');
   const exploreEmpty = document.getElementById('exploreEmpty');
+  const exploreEmptyTitle = document.getElementById('exploreEmptyTitle');
+  const exploreEmptyDesc = document.getElementById('exploreEmptyDesc');
   const exploreDetail = document.getElementById('exploreDetail');
   const detailName = document.getElementById('detailName');
   const detailLatin = document.getElementById('detailLatin');
@@ -238,38 +306,12 @@ async function initApp() {
   const tooltipName = document.getElementById('tooltipName');
   const tooltipSub = document.getElementById('tooltipSub');
 
-  if (caseSelect) {
-    caseSelect.innerHTML = '';
-    for (const c of manifestCases) {
-      const opt = document.createElement('option');
-      opt.value = c.id;
-      opt.textContent = c.label;
-      if (c.description) opt.title = c.description;
-      caseSelect.appendChild(opt);
-    }
-    caseSelect.value = currentCaseId;
-  }
-  if (btnNextCase) {
-    btnNextCase.disabled = manifestCases.length <= 1;
-  }
-  if (attributionNote) {
-    attributionNote.textContent = `TAC real: TotalSegmentator ${currentCaseId} (CC-BY-4.0)`;
-  }
-
-  // Populate compartment filter options
-  Object.values(COMPARTMENTS).forEach((comp) => {
-    const opt = document.createElement('option');
-    opt.value = comp.id;
-    opt.textContent = comp.name;
-    compartmentFilter.appendChild(opt);
-  });
-
   // App state
   let layoutMode = 'split';
   let exploded = false;
   let skeletonRefVisible = true;
   let slicePlaneVisible = true;
-  let currentWindowKey = 'abdomen';
+  let currentWindowKey = initialRegionConfig.defaultWindow || 'abdomen';
   let exploreOverlayMode = 'contour';
   let activeOverlayMode = 'contour';
 
@@ -282,6 +324,87 @@ async function initApp() {
   let lastUrgentSecond = null;
   let isLoadingCase = false;
   const pressedKeys = new Set();
+
+  function populateCasesForRegion(regionId = currentRegion, selectedId = currentCaseId) {
+    const cases = getCasesForRegion(regionId);
+    if (caseSelect) {
+      caseSelect.innerHTML = '';
+      for (const c of cases) {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.label;
+        if (c.description) opt.title = c.description;
+        caseSelect.appendChild(opt);
+      }
+      if (cases.some((c) => c.id === selectedId)) {
+        caseSelect.value = selectedId;
+      }
+    }
+    if (btnNextCase) {
+      btnNextCase.disabled = cases.length <= 1;
+    }
+  }
+
+  function populateCompartmentsForRegion(regionId = currentRegion) {
+    if (!compartmentFilter) return;
+    const comps = getRegionConfig(regionId).compartments;
+    compartmentFilter.innerHTML = '';
+    const allOpt = document.createElement('option');
+    allOpt.value = 'all';
+    allOpt.textContent = 'Todos los compartimentos';
+    compartmentFilter.appendChild(allOpt);
+
+    Object.values(comps).forEach((comp) => {
+      const opt = document.createElement('option');
+      opt.value = comp.id;
+      opt.textContent = comp.name;
+      compartmentFilter.appendChild(opt);
+    });
+  }
+
+  function renderWindowButtonsForRegion(regionId = currentRegion) {
+    if (!windowBtnGroup) return;
+    const windows = getRegionConfig(regionId).windows;
+    windowBtnGroup.innerHTML = '';
+    for (const w of Object.values(windows)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'seg-btn';
+      btn.dataset.window = w.id;
+      btn.textContent = w.shortLabel || w.label;
+      btn.title = `Ventana ${w.label} (${w.ww}/${w.wl})`;
+      btn.addEventListener('click', () => {
+        sound.unlock();
+        sound.playToggle();
+        setWindow(w.id);
+      });
+      windowBtnGroup.appendChild(btn);
+    }
+    windowBtns = Array.from(windowBtnGroup.querySelectorAll('[data-window]'));
+  }
+
+  function syncRegionBranding() {
+    const cfg = activeRegionCfg();
+    appShell.dataset.region = currentRegion;
+    if (brandTitle) brandTitle.textContent = cfg.brandTitle;
+    if (brandSubtitle) brandSubtitle.textContent = cfg.brandSubtitle;
+    if (exploreEmptyTitle) exploreEmptyTitle.textContent = cfg.emptyTitle;
+    if (exploreEmptyDesc) exploreEmptyDesc.textContent = cfg.emptyDesc;
+    if (attributionNote) {
+      const regionTag = currentRegion === 'thorax' ? ' (Tórax)' : '';
+      attributionNote.textContent = `TAC real${regionTag}: TotalSegmentator ${currentCaseId} (CC-BY-4.0)`;
+    }
+    regionTabs.forEach((tab) => {
+      tab.classList.toggle('active', tab.dataset.region === currentRegion);
+      const hasCases = getCasesForRegion(tab.dataset.region).length > 0;
+      tab.disabled = !hasCases;
+    });
+  }
+
+  populateCasesForRegion(currentRegion, currentCaseId);
+  populateCompartmentsForRegion(currentRegion);
+  renderWindowButtonsForRegion(currentRegion);
+  syncRegionBranding();
 
   // 3D Raycasting
   const raycaster = new THREE.Raycaster();
@@ -385,7 +508,7 @@ async function initApp() {
 
     if (state.mode === 'assembly') {
       const placedSet = new Set(state.placedIds);
-      for (const organ of ORGANS) {
+      for (const organ of activeRegionCfg().organs) {
         organs.setOrganVisibility(organ.id, placedSet.has(organ.id) ? 'normal' : 'ghost');
       }
     } else {
@@ -397,13 +520,14 @@ async function initApp() {
 
   function renderOrganList(state) {
     const query = (organSearch.value || '').trim().toLowerCase();
-    const compOrgans = getOrgansByCompartment(state.compartment);
+    const regionComps = activeRegionCfg().compartments;
+    const compOrgans = getRegionOrgansByCompartment(currentRegion, state.compartment);
     const filtered = query
       ? compOrgans.filter(
           (o) =>
             o.name.toLowerCase().includes(query) ||
             o.latin.toLowerCase().includes(query) ||
-            (COMPARTMENTS[o.compartment]?.name || '').toLowerCase().includes(query)
+            (regionComps[o.compartment]?.name || '').toLowerCase().includes(query)
         )
       : compOrgans;
 
@@ -475,7 +599,7 @@ async function initApp() {
     exploreEmpty.classList.add('hidden');
     exploreDetail.classList.remove('hidden');
 
-    const compInfo = COMPARTMENTS[organ.compartment];
+    const compInfo = activeRegionCfg().compartments[organ.compartment];
     detailName.textContent = organ.name;
     detailLatin.textContent = organ.latin;
     detailCompartment.textContent = compInfo ? compInfo.name : organ.compartment;
@@ -596,7 +720,9 @@ async function initApp() {
           ? `Correlaciona en 3D (${currentQuestion}/${total})`
           : `Localiza en TAC / 3D (${currentQuestion}/${total})`;
       targetOrganName.textContent = state.targetOrgan.name;
-      const compName = COMPARTMENTS[state.targetOrgan.compartment]?.name || state.targetOrgan.compartment;
+      const compName =
+        activeRegionCfg().compartments[state.targetOrgan.compartment]?.name ||
+        state.targetOrgan.compartment;
       targetOrganMeta.textContent = state.hintText
         ? `Pista: ${state.hintText}`
         : `Compartimento: ${compName} · ${state.targetOrgan.latin}`;
@@ -711,7 +837,7 @@ async function initApp() {
   }
 
   function focusOrgan(organId) {
-    const organ = getOrganById(organId);
+    const organ = getRegionOrganById(currentRegion, organId);
     if (!organ) return;
     if (typeof organs.getOrganFocus === 'function') {
       const liveFocus = organs.getOrganFocus(organ.id);
@@ -862,9 +988,10 @@ async function initApp() {
   }
 
   function setWindow(windowKey) {
-    if (!CT_WINDOWS[windowKey]) return currentWindowKey;
+    const regionWindows = activeRegionCfg().windows;
+    if (!regionWindows[windowKey]) return currentWindowKey;
     currentWindowKey = windowKey;
-    const { ww, wl } = getWindowConfig(windowKey);
+    const { ww, wl } = getWindowConfig(currentRegion, windowKey);
     ctViewer.setWindow(ww, wl);
     syncSlicePlane();
     syncUI();
@@ -1027,8 +1154,10 @@ async function initApp() {
 
   let caseLoadToken = 0;
 
-  async function loadCase(caseId) {
-    const entry = manifestCases.find((c) => c.id === caseId);
+  async function loadCase(caseId, { regionId = currentRegion, nextWindowKey = null } = {}) {
+    const regionCases = getCasesForRegion(regionId);
+    const regionCfg = getRegionConfig(regionId);
+    const entry = regionCases.find((c) => c.id === caseId);
     if (!entry) return null;
 
     const token = ++caseLoadToken;
@@ -1050,11 +1179,17 @@ async function initApp() {
       }
 
       const [nextOrgans] = await Promise.all([
-        loadAbdomenOrgans({ glbUrl: entry.glbUrl, meta: nextMeta }),
+        loadAbdomenOrgans({
+          glbUrl: entry.glbUrl,
+          meta: nextMeta,
+          organsList: regionCfg.organs,
+          compartments: regionCfg.compartments,
+        }),
         ctViewer.loadVolume({
           ctUrl: entry.ctUrl,
           labelUrl: entry.labelUrl,
           meta: nextMeta,
+          organsList: regionCfg.organs,
         }),
       ]);
 
@@ -1082,14 +1217,18 @@ async function initApp() {
       studio.scene.add(organs.group);
       studio.resetView(studio.getCameraState().viewMode);
 
+      if (nextWindowKey && regionCfg.windows[nextWindowKey]) {
+        currentWindowKey = nextWindowKey;
+        const { ww, wl } = getWindowConfig(regionId, nextWindowKey);
+        ctViewer.setWindow(ww, wl);
+      }
+
       currentCaseId = entry.id;
       currentCaseEntry = entry;
       if (caseSelect) {
         caseSelect.value = currentCaseId;
       }
-      if (attributionNote) {
-        attributionNote.textContent = `TAC real: TotalSegmentator ${currentCaseId} (CC-BY-4.0)`;
-      }
+      syncRegionBranding();
 
       clearHover();
       wrongHighlightId = null;
@@ -1120,20 +1259,73 @@ async function initApp() {
           loadingBadge.classList.add('hidden');
         }
         if (caseSelect) caseSelect.disabled = false;
-        if (btnNextCase) btnNextCase.disabled = manifestCases.length <= 1;
+        if (btnNextCase) btnNextCase.disabled = getCasesForRegion(currentRegion).length <= 1;
       }
     }
   }
 
+  async function setRegion(nextRegion, { preferredCaseId = null } = {}) {
+    if (!VALID_REGIONS.includes(nextRegion)) return engine.getState();
+    const regionCases = getCasesForRegion(nextRegion);
+    if (regionCases.length === 0) return engine.getState();
+    if (nextRegion === currentRegion && !preferredCaseId) return engine.getState();
+
+    sound.playToggle();
+    clearHover();
+    clearFeedback();
+    wrongHighlightId = null;
+    wasTimerExpired = false;
+    lastUrgentSecond = null;
+    lastTimerTickMs = performance.now();
+
+    currentRegion = nextRegion;
+    const state = engine.setRegion(nextRegion);
+    const nextCfg = getRegionConfig(nextRegion);
+
+    const targetCase =
+      (preferredCaseId && regionCases.find((c) => c.id === preferredCaseId)) ||
+      regionCases.find((c) => c.id === manifestRegions[nextRegion]?.defaultCaseId) ||
+      regionCases[0];
+
+    populateCasesForRegion(nextRegion, targetCase.id);
+    populateCompartmentsForRegion(nextRegion);
+    renderWindowButtonsForRegion(nextRegion);
+    currentWindowKey = nextCfg.defaultWindow || Object.keys(nextCfg.windows)[0];
+    syncRegionBranding();
+
+    if (state.mode !== 'explore') {
+      activeOverlayMode = 'off';
+      ctViewer.setOverlayMode('off');
+    } else {
+      activeOverlayMode = exploreOverlayMode;
+      ctViewer.setOverlayMode(exploreOverlayMode);
+    }
+
+    syncUI();
+    await loadCase(targetCase.id, {
+      regionId: nextRegion,
+      nextWindowKey: currentWindowKey,
+    });
+    return engine.getState();
+  }
+
   function nextCase() {
-    if (manifestCases.length <= 1) return null;
-    const idx = manifestCases.findIndex((c) => c.id === currentCaseId);
-    const nextEntry = manifestCases[(idx + 1) % manifestCases.length];
+    const cases = getCasesForRegion(currentRegion);
+    if (cases.length <= 1) return null;
+    const idx = cases.findIndex((c) => c.id === currentCaseId);
+    const nextEntry = cases[(idx + 1) % cases.length];
     sound.playToggle();
     return loadCase(nextEntry.id);
   }
 
   // Event listeners: top controls & filters
+  regionTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      sound.unlock();
+      setRegion(tab.dataset.region);
+    });
+  });
+
   modeTabs.forEach((tab) => {
     tab.addEventListener('click', () => {
       sound.unlock();
@@ -1340,14 +1532,6 @@ async function initApp() {
     syncSlicePlane();
   });
 
-  windowBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      sound.unlock();
-      sound.playToggle();
-      setWindow(btn.dataset.window);
-    });
-  });
-
   overlayBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       sound.unlock();
@@ -1503,12 +1687,13 @@ async function initApp() {
 
     ctHuReadout.textContent = `HU: ${Number.isFinite(sample.hu) ? Math.round(sample.hu) : '—'}`;
     const mode = engine.getState().mode;
-    const organ = sample.organId ? getOrganById(sample.organId) : null;
+    const regionComps = activeRegionCfg().compartments;
+    const organ = sample.organId ? getRegionOrganById(currentRegion, sample.organId) : null;
     if (mode === 'explore') {
       ctOrganReadout.textContent = organ ? organ.name : 'Parénquima / Fondo';
     } else {
       ctOrganReadout.textContent = organ
-        ? `Compartimento: ${COMPARTMENTS[organ.compartment]?.name || organ.compartment}`
+        ? `Compartimento: ${regionComps[organ.compartment]?.name || organ.compartment}`
         : 'Sin estructura objetivo';
     }
 
@@ -1593,7 +1778,7 @@ async function initApp() {
       hoverTooltip.classList.remove('visible');
       return;
     }
-    const organ = getOrganById(organId);
+    const organ = getRegionOrganById(currentRegion, organId);
     if (!organ) {
       hoverTooltip.classList.remove('visible');
       return;
@@ -1604,9 +1789,10 @@ async function initApp() {
       tooltipName.textContent = organ.name;
       tooltipSub.textContent = `${organ.latin} · ${organ.huTypical || ''}`.trim();
     } else {
-      const compName = COMPARTMENTS[organ.compartment]?.name || organ.compartment;
+      const compName =
+        activeRegionCfg().compartments[organ.compartment]?.name || organ.compartment;
       tooltipName.textContent = `Compartimento: ${compName}`;
-      tooltipSub.textContent = 'Clic para seleccionar órgano';
+      tooltipSub.textContent = 'Clic para seleccionar estructura';
     }
 
     const maxX = window.innerWidth - 230;
@@ -1792,8 +1978,9 @@ async function initApp() {
       const cam = studio.getCameraState();
       return {
         ...state,
+        region: currentRegion,
         caseId: currentCaseId,
-        availableCases: manifestCases.map((c) => c.id),
+        availableCases: getCasesForRegion(currentRegion).map((c) => c.id),
         layoutMode,
         liteMode,
         exploded,
@@ -1815,10 +2002,11 @@ async function initApp() {
       const hitMeshCount =
         typeof organs.meshCount === 'number' ? organs.meshCount : organs.hitMeshes.length;
       return {
+        region: currentRegion,
         modelType: organs.modelType || 'procedural',
         meshCount: Math.max(totalMeshes, hitMeshCount),
         hitMeshCount,
-        organCount: ORGANS.length,
+        organCount: activeRegionCfg().organs.length,
       };
     },
     getCTState() {
@@ -1839,6 +2027,9 @@ async function initApp() {
     },
     skipTarget() {
       return triggerSkip();
+    },
+    setRegion(regionId, opts) {
+      return setRegion(regionId, opts);
     },
     loadCase(caseId) {
       return loadCase(caseId);
@@ -1938,12 +2129,17 @@ async function initApp() {
     getCameraState() {
       return studio.getCameraState();
     },
-    organIds: ORGANS.map((o) => o.id),
+    getOrganIds() {
+      return activeRegionCfg().organs.map((o) => o.id);
+    },
+    get organIds() {
+      return activeRegionCfg().organs.map((o) => o.id);
+    },
   };
 
   // Initialize defaults
   organs.setVisualPreset(VISUAL_PRESETS[0].id);
-  setWindow('abdomen');
+  setWindow(initialRegionConfig.defaultWindow || 'abdomen');
   setOverlayMode('contour');
   syncAll();
 

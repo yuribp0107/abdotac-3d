@@ -18,6 +18,15 @@ import {
   computeMasteryStats,
   applyWindowLevel,
 } from '../src/abdomen_data.js';
+import {
+  THORAX_COMPARTMENTS,
+  THORAX_WINDOWS,
+  THORAX_ORGANS,
+  REGIONS,
+  getRegionOrganById,
+  getRegionOrgansByCompartment,
+  validateRegionDataset,
+} from '../src/regions_data.js';
 
 import { createSoundFX, createGameEngine } from '../src/gameplay.js';
 import {
@@ -810,7 +819,145 @@ test('index.html includes Contrarreloj timer controls, floating CT timer, and pr
     /\.hud-select\s*\{[^}]*padding:\s*4px\s+22px\s+4px\s+7px\s*;/,
     '.hud-select in max-height: 780px must preserve right padding for dropdown arrow'
   );
+  assert.match(html, /data-region="abdomen"/);
+  assert.match(html, /data-region="thorax"/);
+  assert.match(html, /id="windowBtnGroup"/);
 });
+
+test('THORAX_ORGANS defines 15 thoracic structures (1..15) and passes validateRegionDataset + THORAX_WINDOWS', () => {
+  assert.equal(THORAX_ORGANS.length, 15);
+  assert.deepEqual(
+    THORAX_ORGANS.map((o) => o.labelIndex),
+    Array.from({ length: 15 }, (_, i) => i + 1)
+  );
+  const res = validateRegionDataset(THORAX_ORGANS, THORAX_COMPARTMENTS);
+  assert.equal(res.valid, true, `Validation errors: ${res.errors.join('; ')}`);
+
+  assert.deepEqual(Object.keys(THORAX_WINDOWS), ['mediastinum', 'lung', 'vascular', 'bone']);
+  assert.equal(THORAX_WINDOWS.mediastinum.ww, 350);
+  assert.equal(THORAX_WINDOWS.mediastinum.wl, 50);
+  assert.equal(THORAX_WINDOWS.lung.ww, 1500);
+  assert.equal(THORAX_WINDOWS.lung.wl, -600);
+  assert.equal(THORAX_WINDOWS.vascular.ww, 600);
+  assert.equal(THORAX_WINDOWS.vascular.wl, 150);
+
+  assert.equal(getRegionOrganById('thorax', 'traquea')?.labelIndex, 6);
+  assert.equal(getRegionOrgansByCompartment('thorax', 'pulmonar').length, 5);
+  assert.equal(getRegionOrgansByCompartment('thorax', 'cardiaco').length, 5);
+  assert.equal(REGIONS.thorax.defaultWindow, 'mediastinum');
+});
+
+test('GameEngine setRegion switches cleanly between abdomen and thorax with isolated storage', () => {
+  const storage = createMemoryStorage();
+  const engine = createGameEngine({ storage });
+
+  // Discover one organ in abdomen
+  const aClick = engine.handleOrganClick('higado');
+  assert.equal(aClick.outcome, 'inspected');
+  assert.deepEqual(aClick.state.discoveredIds, ['higado']);
+
+  // Switch to thorax: starts clean and persists separately
+  const thState = engine.setRegion('thorax');
+  assert.equal(thState.region, 'thorax');
+  assert.equal(thState.mastery.totalCount, 15);
+  assert.deepEqual(thState.discoveredIds, []);
+
+  // Validate thoracic compartment filtering and quiz deck
+  engine.setCompartment('cardiaco');
+  const tq = engine.startQuiz({ seed: 12 });
+  assert.equal(tq.region, 'thorax');
+  assert.equal(tq.totalQuestions, 5);
+  const hit = engine.handleOrganClick(tq.targetOrganId);
+  assert.equal(hit.outcome, 'correct');
+
+  // Switch back to abdomen: abdomen discovery must still be intact
+  const backAbdo = engine.setRegion('abdomen');
+  assert.equal(backAbdo.region, 'abdomen');
+  assert.equal(backAbdo.mastery.totalCount, 18);
+  assert.deepEqual(backAbdo.discoveredIds, ['higado']);
+
+  assert.ok(storage.getItem('abdo_tac_3d_progress_v1'));
+  assert.ok(storage.getItem('abdo_tac_3d_thorax_progress_v1'));
+  assert.throws(() => engine.setRegion('craneo'));
+});
+
+test('cases_manifest.json thorax cases have valid CT/label volumes, 15 structures > 0 voxels, orientation, and GLB < 3 MB', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const rootDir = path.resolve(testDir, '..');
+  const manifest = JSON.parse(
+    await fs.readFile(path.join(rootDir, 'assets/cases_manifest.json'), 'utf8')
+  );
+
+  assert.equal(manifest.defaultRegion, 'abdomen');
+  assert.ok(manifest.regions?.thorax?.cases?.length >= 2);
+  assert.equal(manifest.regions.thorax.defaultCaseId, 's0011');
+
+  const expectedThoraxIds = THORAX_ORGANS.map((o) => o.id);
+
+  for (const entry of manifest.regions.thorax.cases) {
+    const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
+    assert.equal(meta.caseId, entry.id);
+    assert.equal(meta.region, 'thorax');
+    const [nx, ny, nz] = meta.dims;
+    const voxelCount = nx * ny * nz;
+    assert.ok(voxelCount > 400000, `${entry.id} thorax voxelCount too small`);
+
+    const ctBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.ctUrl)));
+    assert.equal(ctBuf.byteLength, voxelCount * 2, `${entry.id} CT size mismatch`);
+    const ctInt16 = new Int16Array(ctBuf.buffer, ctBuf.byteOffset, voxelCount);
+    let minHu = Infinity;
+    let maxHu = -Infinity;
+    for (let i = 0; i < ctInt16.length; i += 1) {
+      if (ctInt16[i] < minHu) minHu = ctInt16[i];
+      if (ctInt16[i] > maxHu) maxHu = ctInt16[i];
+    }
+    assert.ok(minHu < -700 && maxHu > 500, `${entry.id} unexpected HU range [${minHu}, ${maxHu}]`);
+    assert.deepEqual([minHu, maxHu], meta.huRange);
+
+    const labelBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.labelUrl)));
+    assert.equal(labelBuf.byteLength, voxelCount, `${entry.id} label size mismatch`);
+    const counts = new Uint32Array(16);
+    for (let i = 0; i < labelBuf.length; i += 1) {
+      const lbl = labelBuf[i];
+      assert.ok(lbl <= 15, `${entry.id} unexpected label ${lbl} > 15`);
+      counts[lbl] += 1;
+    }
+
+    for (const organ of THORAX_ORGANS) {
+      assert.ok(counts[organ.labelIndex] > 0, `${entry.id}: label ${organ.labelIndex} (${organ.id}) = 0`);
+      assert.equal(meta.labelToId[String(organ.labelIndex)], organ.id);
+      assert.equal(meta.organSlices[organ.id]?.voxels, counts[organ.labelIndex]);
+    }
+
+    assert.ok(
+      meta.organSlices.pulmon_sup_der.sagittal < meta.organSlices.pulmon_sup_izq.sagittal,
+      `${entry.id}: invalid thorax X orientation`
+    );
+    assert.ok(
+      meta.organSlices.ventriculo_derecho.coronal < meta.organSlices.esofago.coronal,
+      `${entry.id}: invalid thorax Y orientation`
+    );
+    assert.ok(
+      meta.organSlices.traquea.axial > meta.organSlices.pulmon_inf_der.axial,
+      `${entry.id}: invalid thorax Z orientation`
+    );
+
+    const glbBuf = await fs.readFile(path.resolve(rootDir, entry.glbUrl));
+    assert.ok(glbBuf.byteLength > 100000, `${entry.id}: thorax GLB empty`);
+    assert.ok(glbBuf.byteLength < 3 * 1024 * 1024, `${entry.id}: thorax GLB >= 3 MB`);
+    assert.equal(glbBuf.readUInt32LE(0), 0x46546c67);
+    assert.equal(glbBuf.readUInt32LE(4), 2);
+    const chunk0Length = glbBuf.readUInt32LE(12);
+    const gltf = JSON.parse(glbBuf.toString('utf8', 20, 20 + chunk0Length).trimEnd());
+    const nodeByName = new Map((gltf.nodes || []).map((n) => [n.name, n]));
+    for (const id of [...expectedThoraxIds, 'esqueleto_ref']) {
+      const node = nodeByName.get(id);
+      assert.ok(node, `${entry.id}: missing thorax GLB node "${id}"`);
+      assert.equal(typeof node.mesh, 'number');
+    }
+  }
+});
+
 
 
 

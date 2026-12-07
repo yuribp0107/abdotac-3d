@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""
+Construye los activos reales de TAC torácico y mallas 3D para AbdoTAC 3D (región Tórax)
+a partir de un caso de MedOtter/totalsegmentator-organs (CC-BY-4.0).
+
+Uso:
+  /usr/bin/python3 scripts/build_ct_thorax_assets.py --case s0011 --out-dir assets/thorax/s0011
+
+Usa únicamente la biblioteca estándar de Python + numpy + scipy.
+"""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+from scipy.ndimage import binary_closing, binary_fill_holes
+
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from build_ct_abdomen_assets import (  # noqa: E402
+    DATASET_BASE_URL,
+    FILES,
+    best_slice_index,
+    choose_stride,
+    download_if_needed,
+    ensure_outward_winding_and_normals,
+    grid_zyx_to_world,
+    load_nifti,
+    pack_glb,
+    surface_nets,
+    taubin_smooth,
+)
+
+# Prioridad de solapamiento: vía aérea/esófago > grandes vasos > miocardio > cámaras > lóbulos pulmonares
+THORAX_ORGAN_SPECS = [
+    {"label": 6, "id": "traquea", "src": ("org", (18,)), "step": 2, "iso": 0.34, "sigma": 0.85},
+    {"label": 7, "id": "esofago", "src": ("org", (4,)), "step": 2, "iso": 0.32, "sigma": 0.85},
+    {"label": 15, "id": "vena_cava_inf_toracica", "src": ("card", (10,)), "step": 2, "iso": 0.36, "sigma": 0.85},
+    {"label": 14, "id": "arteria_pulmonar", "src": ("card", (12,)), "step": 2, "iso": 0.36, "sigma": 0.85},
+    {"label": 13, "id": "aorta_toracica", "src": ("card", (0,)), "step": 2, "iso": 0.38, "sigma": 0.85},
+    {"label": 12, "id": "miocardio", "src": ("card", (3,)), "step": 2, "iso": 0.38, "sigma": 0.85},
+    {"label": 10, "id": "auricula_izquierda", "src": ("card", (1,)), "step": 2, "iso": 0.38, "sigma": 0.85},
+    {"label": 8, "id": "auricula_derecha", "src": ("card", (2,)), "step": 2, "iso": 0.38, "sigma": 0.85},
+    {"label": 11, "id": "ventriculo_izquierdo", "src": ("card", (4,)), "step": 2, "iso": 0.38, "sigma": 0.85},
+    {"label": 9, "id": "ventriculo_derecho", "src": ("card", (5,)), "step": 2, "iso": 0.38, "sigma": 0.85},
+    {"label": 2, "id": "pulmon_med_der", "src": ("org", (11,)), "step": 3, "iso": 0.42, "sigma": 0.85},
+    {"label": 1, "id": "pulmon_sup_der", "src": ("org", (13,)), "step": 3, "iso": 0.42, "sigma": 0.85},
+    {"label": 3, "id": "pulmon_inf_der", "src": ("org", (10,)), "step": 3, "iso": 0.42, "sigma": 0.85},
+    {"label": 4, "id": "pulmon_sup_izq", "src": ("org", (12,)), "step": 3, "iso": 0.42, "sigma": 0.85},
+    {"label": 5, "id": "pulmon_inf_izq", "src": ("org", (9,)), "step": 3, "iso": 0.42, "sigma": 0.85},
+]
+
+# Estructuras cuyo contorno delimita el rango Z torácico (sin extenderse a aorta abdominal / VCI baja)
+THORAX_Z_BOUND_IDS = {
+    "pulmon_sup_der",
+    "pulmon_med_der",
+    "pulmon_inf_der",
+    "pulmon_sup_izq",
+    "pulmon_inf_izq",
+    "traquea",
+    "auricula_derecha",
+    "ventriculo_derecho",
+    "auricula_izquierda",
+    "ventriculo_izquierdo",
+    "miocardio",
+    "arteria_pulmonar",
+}
+
+
+def write_thorax_attribution(
+    dest: Path, case_id: str, meta: dict, glb_bytes: int, ct_bytes: int, lbl_bytes: int
+) -> None:
+    content = f"""# Atribución de Datos Anatómicos y TAC Torácico
+
+## Fuente de Imagen y Segmentación
+- **Dataset:** [MedOtter/totalsegmentator-organs](https://huggingface.co/datasets/MedOtter/totalsegmentator-organs) (caso `{case_id}`, derivado de **TotalSegmentator**).
+- **Licencia:** Creative Commons Attribution 4.0 International (**CC BY 4.0**).
+  - Texto de la licencia: https://creativecommons.org/licenses/by/4.0/deed.es
+
+## Activos Generados para AbdoTAC 3D · Tórax
+- `ct_volume.i16.gz`: Volumen TAC torácico real en Unidades Hounsfield (`int16` little-endian, `[Z, Y, X] = [{meta['dims'][2]}, {meta['dims'][1]}, {meta['dims'][0]}]`, {ct_bytes / 1024:.1f} KB).
+- `label_volume.u8.gz`: Máscara anatómica multi-estructura (`uint8`, etiquetas `0..15`, {lbl_bytes / 1024:.1f} KB).
+- `organs_thorax.glb`: Mallas 3D suavizadas de 15 estructuras torácicas y cardíacas + esqueleto torácico de referencia ({glb_bytes / (1024 * 1024):.2f} MB).
+"""
+    dest.write_text(content, encoding="utf-8")
+
+
+def build_thorax_case(case_id: str, assets_dir: Path) -> dict:
+    assets_dir.mkdir(parents=True, exist_ok=True)
+    base_url = f"{DATASET_BASE_URL}/{case_id}"
+    cache_dir = Path(tempfile.gettempdir()) / f"totalseg_{case_id}"
+
+    for fname in FILES:
+        print(f"[{case_id}:thorax] Verificando/descargando {fname}...")
+        download_if_needed(f"{base_url}/{fname}", cache_dir / fname)
+
+    ct_raw, raw_spacing = load_nifti(cache_dir / "ct.nii.gz", np.int32, apply_scaling=True)
+    org_raw, _ = load_nifti(cache_dir / "organs_label.nii.gz", np.uint8)
+    card_raw, _ = load_nifti(cache_dir / "cardiac_label.nii.gz", np.uint8)
+
+    union_z = np.zeros(ct_raw.shape[2], dtype=bool)
+    for spec in THORAX_ORGAN_SPECS:
+        src_arr = org_raw if spec["src"][0] == "org" else card_raw
+        m = np.zeros(ct_raw.shape, dtype=bool)
+        for ch in spec["src"][1]:
+            m |= src_arr[ch] > 127
+        if not np.any(m):
+            raise RuntimeError(f"[{case_id}:thorax] Estructura faltante en bruto: {spec['id']}")
+        if spec["id"] in THORAX_Z_BOUND_IDS:
+            union_z |= m.any(axis=(0, 1))
+
+    z_idx = np.where(union_z)[0]
+    z_lo = max(0, int(z_idx.min()) - 6)
+    z_hi = min(ct_raw.shape[2], int(z_idx.max()) + 7)
+
+    ct_crop = np.transpose(ct_raw[:, :, z_lo:z_hi], (2, 1, 0))
+    org_crop = np.transpose(org_raw[:, :, :, z_lo:z_hi], (0, 3, 2, 1))
+    card_crop = np.transpose(card_raw[:, :, :, z_lo:z_hi], (0, 3, 2, 1))
+
+    def raw_mask(oid: str) -> np.ndarray:
+        spec = next(s for s in THORAX_ORGAN_SPECS if s["id"] == oid)
+        src_arr = org_crop if spec["src"][0] == "org" else card_crop
+        m = np.zeros(ct_crop.shape, dtype=bool)
+        for ch in spec["src"][1]:
+            m |= src_arr[ch] > 127
+        return m
+
+    def centroid_axis(mask: np.ndarray, axis: int) -> float:
+        coords = np.where(mask)[axis]
+        return float(coords.mean())
+
+    # X: Derecho ('D', lado izquierdo visor) < Izquierdo ('I') => pulmon_sup_der < pulmon_sup_izq
+    if centroid_axis(raw_mask("pulmon_sup_der"), 2) > centroid_axis(raw_mask("pulmon_sup_izq"), 2):
+        ct_crop = ct_crop[:, :, ::-1]
+        org_crop = org_crop[:, :, :, ::-1]
+        card_crop = card_crop[:, :, :, ::-1]
+
+    # Y: Anterior ('A', arriba) < Posterior ('P', abajo) => ventriculo_derecho < esofago
+    if centroid_axis(raw_mask("ventriculo_derecho"), 1) > centroid_axis(raw_mask("esofago"), 1):
+        ct_crop = ct_crop[:, ::-1, :]
+        org_crop = org_crop[:, :, ::-1, :]
+        card_crop = card_crop[:, :, ::-1, :]
+
+    # Z: Inferior ('Inf', 0) -> Superior ('S', nz-1) => traquea > pulmon_inf_der
+    if centroid_axis(raw_mask("traquea"), 0) < centroid_axis(raw_mask("pulmon_inf_der"), 0):
+        ct_crop = ct_crop[::-1, :, :]
+        org_crop = org_crop[:, ::-1, :, :]
+        card_crop = card_crop[:, ::-1, :, :]
+
+    sx_raw, sy_raw, sz_raw = raw_spacing
+    nz_c, ny_c, nx_c = ct_crop.shape
+    ds_x = choose_stride(nx_c, sx_raw, max_dim=168, target_mm=3.0)
+    ds_y = choose_stride(ny_c, sy_raw, max_dim=140, target_mm=3.0)
+    ds_z = choose_stride(nz_c, sz_raw, max_dim=176, target_mm=3.0)
+
+    ct_ds = np.clip(ct_crop[::ds_z, ::ds_y, ::ds_x], -2048, 4096).astype("<i2")
+    nz, ny, nx = ct_ds.shape
+    spacing_mm = [
+        round(sx_raw * ds_x, 3),
+        round(sy_raw * ds_y, 3),
+        round(sz_raw * ds_z, 3),
+    ]
+    print(
+        f"[{case_id}:thorax] Crop Z=[{z_lo}:{z_hi}] strides=(z={ds_z},y={ds_y},x={ds_x}) "
+        f"dims=[{nx}, {ny}, {nz}] spacing={spacing_mm}"
+    )
+
+    def build_mask(spec: dict, strides_zyx: tuple[int, int, int]) -> np.ndarray:
+        sz_s, sy_s, sx_s = strides_zyx
+        src_arr = org_crop if spec["src"][0] == "org" else card_crop
+        if sz_s > 1 or sy_s > 1 or sx_s > 1:
+            src_arr = src_arr[:, ::sz_s, ::sy_s, ::sx_s]
+        m = np.zeros(src_arr.shape[1:], dtype=bool)
+        for ch in spec["src"][1]:
+            m |= src_arr[ch] > 127
+        return m
+
+    label_ds = np.zeros((nz, ny, nx), dtype=np.uint8)
+    for spec in reversed(THORAX_ORGAN_SPECS):
+        label_ds[build_mask(spec, (ds_z, ds_y, ds_x))] = spec["label"]
+
+    organ_slices = {}
+    label_to_id = {}
+    for spec in THORAX_ORGAN_SPECS:
+        lbl_idx = spec["label"]
+        oid = spec["id"]
+        m = label_ds == lbl_idx
+        voxels = int(m.sum())
+        if voxels <= 0:
+            raise RuntimeError(f"[{case_id}:thorax] La etiqueta {lbl_idx} ({oid}) quedó con 0 vóxeles tras downsampling.")
+        zs = np.where(m.any(axis=(1, 2)))[0]
+        organ_slices[oid] = {
+            "axial": best_slice_index(m, 0),
+            "coronal": best_slice_index(m, 1),
+            "sagittal": best_slice_index(m, 2),
+            "axialRange": [int(zs.min()), int(zs.max())],
+            "voxels": voxels,
+        }
+        label_to_id[str(lbl_idx)] = oid
+
+    assert organ_slices["pulmon_sup_der"]["sagittal"] < organ_slices["pulmon_sup_izq"]["sagittal"], (
+        f"[{case_id}:thorax] Orientación X inválida: der={organ_slices['pulmon_sup_der']['sagittal']} vs izq={organ_slices['pulmon_sup_izq']['sagittal']}"
+    )
+    assert organ_slices["ventriculo_derecho"]["coronal"] < organ_slices["esofago"]["coronal"], (
+        f"[{case_id}:thorax] Orientación Y inválida: vd={organ_slices['ventriculo_derecho']['coronal']} vs esof={organ_slices['esofago']['coronal']}"
+    )
+    assert organ_slices["traquea"]["axial"] > organ_slices["pulmon_inf_der"]["axial"], (
+        f"[{case_id}:thorax] Orientación Z inválida: traquea={organ_slices['traquea']['axial']} vs inf_der={organ_slices['pulmon_inf_der']['axial']}"
+    )
+
+    target_height = 1.05
+    y_base = 0.10
+    sx_mm, sy_mm, sz_mm = spacing_mm
+    phys_height_mm = max((nz - 1) * sz_mm, 1e-6)
+    scale_m_per_mm = target_height / phys_height_mm
+    half_wx = ((nx - 1) * 0.5) * sx_mm * scale_m_per_mm
+    half_wz = ((ny - 1) * 0.5) * sy_mm * scale_m_per_mm
+    world_bounds = {
+        "min": [round(-half_wx, 5), round(y_base, 5), round(-half_wz, 5)],
+        "max": [round(half_wx, 5), round(y_base + target_height, 5), round(half_wz, 5)],
+    }
+
+    def mesh_strides_for_step(step: int) -> tuple[int, int, int]:
+        return (
+            max(1, int(round(ds_z * step / 2.0))),
+            max(1, int(round(ds_y * step / 2.0))),
+            max(1, int(round(ds_x * step / 2.0))),
+        )
+
+    glb_path = assets_dir / "organs_thorax.glb"
+    glb_bytes = 0
+    thin_structures = {"traquea", "esofago", "vena_cava_inf_toracica", "arteria_pulmonar"}
+    for boost in (0, 1, 2):
+        nodes_data = []
+        for spec in THORAX_ORGAN_SPECS:
+            eff_step = spec["step"] + (boost if spec["step"] >= 2 else 0)
+            m_strides = mesh_strides_for_step(eff_step)
+            m = build_mask(spec, m_strides)
+            if spec["id"] in thin_structures:
+                m = binary_closing(m, iterations=1)
+            verts_zyx, faces = surface_nets(m, sigma=spec["sigma"], iso=spec["iso"])
+            if len(verts_zyx) == 0 or len(faces) == 0:
+                raise RuntimeError(f"[{case_id}:thorax] Malla vacía para {spec['id']}")
+            verts_zyx = taubin_smooth(verts_zyx, faces, iters=6)
+            verts_world = grid_zyx_to_world(
+                verts_zyx,
+                (nx, ny, nz),
+                (sx_mm, sy_mm, sz_mm),
+                scale_m_per_mm,
+                y_base,
+                m_strides,
+                (ds_z, ds_y, ds_x),
+            )
+            faces, norms = ensure_outward_winding_and_normals(verts_world, faces)
+            nodes_data.append({
+                "name": spec["id"],
+                "label": spec["label"],
+                "verts": verts_world,
+                "norms": norms,
+                "faces": faces,
+            })
+
+        bone_strides = mesh_strides_for_step(3 + boost)
+        bone_sub = ct_crop[:: bone_strides[0], :: bone_strides[1], :: bone_strides[2]] > 250
+        bone_mask = binary_fill_holes(binary_closing(bone_sub, iterations=1))
+        verts_zyx, faces = surface_nets(bone_mask, sigma=0.80, iso=0.40)
+        verts_zyx = taubin_smooth(verts_zyx, faces, iters=4)
+        verts_world = grid_zyx_to_world(
+            verts_zyx,
+            (nx, ny, nz),
+            (sx_mm, sy_mm, sz_mm),
+            scale_m_per_mm,
+            y_base,
+            bone_strides,
+            (ds_z, ds_y, ds_x),
+        )
+        faces, norms = ensure_outward_winding_and_normals(verts_world, faces)
+        nodes_data.append({
+            "name": "esqueleto_ref",
+            "label": 0,
+            "verts": verts_world,
+            "norms": norms,
+            "faces": faces,
+        })
+
+        glb_bytes = pack_glb(nodes_data, glb_path, case_id)
+        print(f"[{case_id}:thorax] GLB (boost={boost}): {glb_bytes / (1024 * 1024):.3f} MB")
+        if glb_bytes < int(2.9 * 1024 * 1024):
+            break
+
+    if glb_bytes >= 3 * 1024 * 1024:
+        raise RuntimeError(f"[{case_id}:thorax] GLB supera 3 MB: {glb_bytes}")
+
+    ct_gz_path = assets_dir / "ct_volume.i16.gz"
+    lbl_gz_path = assets_dir / "label_volume.u8.gz"
+    with gzip.open(ct_gz_path, "wb", compresslevel=9) as f:
+        f.write(ct_ds.tobytes(order="C"))
+    with gzip.open(lbl_gz_path, "wb", compresslevel=9) as f:
+        f.write(label_ds.tobytes(order="C"))
+
+    ct_bytes = ct_gz_path.stat().st_size
+    lbl_bytes = lbl_gz_path.stat().st_size
+    print(f"[{case_id}:thorax] Volumen TAC: {ct_gz_path} ({ct_bytes / (1024 * 1024):.3f} MB)")
+    print(f"[{case_id}:thorax] Etiquetas:   {lbl_gz_path} ({lbl_bytes / 1024:.1f} KB)")
+
+    meta = {
+        "caseId": case_id,
+        "region": "thorax",
+        "source": "TotalSegmentator (CC-BY-4.0)",
+        "dims": [int(nx), int(ny), int(nz)],
+        "spacingMm": spacing_mm,
+        "worldBounds": world_bounds,
+        "huRange": [int(ct_ds.min()), int(ct_ds.max())],
+        "labelToId": label_to_id,
+        "organSlices": organ_slices,
+    }
+    meta_path = assets_dir / "volume_meta.json"
+    meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+    write_thorax_attribution(assets_dir / "ATTRIBUTION.md", case_id, meta, glb_bytes, ct_bytes, lbl_bytes)
+    print(f"[{case_id}:thorax] Listo en {assets_dir}")
+    return meta
+
+
+def main() -> None:
+    root = Path(__file__).resolve().parent.parent
+    parser = argparse.ArgumentParser(description="Construir activos TAC torácico 2D y 3D desde TotalSegmentator")
+    parser.add_argument("--case", default="s0011", help="ID del caso en MedOtter/totalsegmentator-organs")
+    parser.add_argument("--out-dir", default="", help="Directorio de salida (por defecto assets/thorax/<case>)")
+    args = parser.parse_args()
+
+    out_dir = Path(args.out_dir) if args.out_dir else (root / "assets" / "thorax" / args.case)
+    if not out_dir.is_absolute():
+        out_dir = root / out_dir
+
+    build_thorax_case(args.case, out_dir)
+
+
+if __name__ == "__main__":
+    main()

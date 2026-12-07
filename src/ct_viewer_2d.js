@@ -45,6 +45,7 @@ export async function createCTViewer2D(
     ctUrl = './assets/ct_volume.i16.gz',
     labelUrl = './assets/label_volume.u8.gz',
     meta = null,
+    organsList = null,
   } = {}
 ) {
   let volumeMeta = meta;
@@ -57,17 +58,33 @@ export async function createCTViewer2D(
   let sy = 3;
   let sz = 3;
 
-  // Precompute organ lookup table for labels 1..32
+  // Organ lookup table for labels 1..31 (updated per anatomical region)
   const maxLabel = 32;
   const organIdByLabel = new Array(maxLabel).fill(null);
   const organRgbByLabel = new Array(maxLabel).fill(null);
-  for (let lbl = 1; lbl < maxLabel; lbl++) {
-    const organ = getOrganByLabel(lbl);
-    if (organ) {
-      organIdByLabel[lbl] = organ.id;
-      organRgbByLabel[lbl] = parseHexColor(organ.colorHex);
+
+  function setOrgansCatalog(catalog = null) {
+    organIdByLabel.fill(null);
+    organRgbByLabel.fill(null);
+    if (Array.isArray(catalog) && catalog.length > 0) {
+      for (const organ of catalog) {
+        const lbl = Number(organ?.labelIndex);
+        if (Number.isInteger(lbl) && lbl > 0 && lbl < maxLabel) {
+          organIdByLabel[lbl] = organ.id;
+          organRgbByLabel[lbl] = parseHexColor(organ.colorHex);
+        }
+      }
+      return;
+    }
+    for (let lbl = 1; lbl < maxLabel; lbl++) {
+      const organ = getOrganByLabel(lbl);
+      if (organ) {
+        organIdByLabel[lbl] = organ.id;
+        organRgbByLabel[lbl] = parseHexColor(organ.colorHex);
+      }
     }
   }
+  setOrgansCatalog(organsList);
 
   // Offscreen clean slice canvas (no edge letters) for 3D slice plane texture & crisp upscaling
   const sliceCanvas = document.createElement('canvas');
@@ -588,7 +605,11 @@ export async function createCTViewer2D(
     ctUrl: nextCtUrl = './assets/ct_volume.i16.gz',
     labelUrl: nextLabelUrl = './assets/label_volume.u8.gz',
     meta: nextMeta = null,
+    organsList: nextOrgansList = null,
   } = {}) {
+    if (Array.isArray(nextOrgansList) && nextOrgansList.length > 0) {
+      setOrgansCatalog(nextOrgansList);
+    }
     let resolvedMeta = nextMeta;
     if (!resolvedMeta) {
       const metaRes = await fetch('./assets/volume_meta.json');
@@ -661,9 +682,10 @@ export async function createCTViewer2D(
     window.addEventListener('resize', () => render());
   }
 
-  await loadVolume({ ctUrl, labelUrl, meta });
+  await loadVolume({ ctUrl, labelUrl, meta, organsList });
 
   return {
+    setOrgansCatalog,
     setPlane,
     getPlane,
     setSliceIndex,

@@ -1235,9 +1235,14 @@
       <div class="brand">
         <div class="brand-mark">AT</div>
         <div>
-          <span class="brand-title">AbdoTAC 3D</span>
-          <span class="brand-subtitle">Correlación PACS 2D + Anatomía 3D abdominal</span>
+          <span id="brandTitle" class="brand-title">AbdoTAC 3D</span>
+          <span id="brandSubtitle" class="brand-subtitle">Correlación PACS 2D + Anatomía 3D abdominal</span>
         </div>
+      </div>
+
+      <div class="seg-group" aria-label="Región anatómica">
+        <button type="button" class="seg-btn active" data-region="abdomen">Abdomen</button>
+        <button type="button" class="seg-btn" data-region="thorax">Tórax</button>
       </div>
 
       <nav class="seg-group" aria-label="Modos de estudio">
@@ -1329,7 +1334,7 @@
           </div>
 
           <div class="ct-btn-bar">
-            <div class="seg-group compact" aria-label="Ventana TAC">
+            <div id="windowBtnGroup" class="seg-group compact" aria-label="Ventana TAC">
               <button type="button" class="seg-btn active" data-window="abdomen" title="Ventana Abdomen (400/40)">Abdomen</button>
               <button type="button" class="seg-btn" data-window="liver" title="Ventana Hígado (150/60)">Hígado</button>
               <button type="button" class="seg-btn" data-window="bone" title="Ventana Hueso (1800/400)">Hueso</button>
@@ -1362,8 +1367,8 @@
           <!-- Explore Detail Card -->
           <section id="exploreCard" class="card">
             <div id="exploreEmpty">
-              <div class="organ-title">Explora abdomen y pelvis</div>
-              <p class="info-text" style="margin-top: 6px; color: var(--text-secondary);">
+              <div id="exploreEmptyTitle" class="organ-title">Explora abdomen y pelvis</div>
+              <p id="exploreEmptyDesc" class="info-text" style="margin-top: 6px; color: var(--text-secondary);">
                 Haz clic en cualquier órgano del TAC 2D, del modelo 3D o de la lista inferior para correlacionar su anatomía y densidad en Unidades Hounsfield.
               </p>
             </div>

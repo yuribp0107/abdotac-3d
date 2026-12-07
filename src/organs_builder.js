@@ -144,7 +144,17 @@ function createSlicePlaneRig(meta) {
   return { sliceGroup, update, dispose };
 }
 
-function createOrganController({ group, organMap, organGroups, hitMeshes, organStateMap, skeletonRefState, meta, modelType }) {
+function createOrganController({
+  group,
+  organMap,
+  organGroups,
+  hitMeshes,
+  organStateMap,
+  skeletonRefState,
+  meta,
+  modelType,
+  compartments = COMPARTMENTS,
+}) {
   let currentPreset = 'clinical';
   let currentCompartmentFilter = 'all';
   let currentExplodeTarget = 0;
@@ -198,10 +208,28 @@ function createOrganController({ group, organMap, organGroups, hitMeshes, organS
     const isHidden = entry.visibility === 'hidden';
     const isGhost = entry.visibility === 'ghost';
 
+    const isWrong = highlightState.wrongId === organId;
+    const isSelected = highlightState.selectedId === organId;
+    const isHint = highlightState.hintId === organId;
+    const isCorrect = highlightState.correctIds.has(organId);
+    const isHovered = highlightState.hoveredId === organId;
+    const isHighlighted = isWrong || isSelected || isHint || isCorrect || isHovered;
+
+    const isProminentInXray =
+      entry.organ.compartment === 'vascular' ||
+      entry.organ.compartment === 'vascular_toracico' ||
+      entry.organ.compartment === 'cardiaco';
+
     let opacity =
-      cfg.xray && entry.organ.compartment === 'vascular' && cfg.vesselOpacity
+      cfg.xray && isProminentInXray && cfg.vesselOpacity
         ? cfg.vesselOpacity
         : cfg.opacity;
+
+    if (!cfg.xray && Number.isFinite(entry.organ.defaultOpacity) && entry.organ.defaultOpacity < 1) {
+      opacity = isHighlighted
+        ? Math.max(entry.organ.defaultOpacity, 0.82)
+        : Math.min(opacity, entry.organ.defaultOpacity);
+    }
     if (!compActive) opacity = Math.min(opacity, 0.16);
     if (isGhost) opacity = Math.min(opacity, 0.18);
 
@@ -221,12 +249,6 @@ function createOrganController({ group, organMap, organGroups, hitMeshes, organS
     }
 
     if (isHidden) return;
-
-    const isWrong = highlightState.wrongId === organId;
-    const isSelected = highlightState.selectedId === organId;
-    const isHint = highlightState.hintId === organId;
-    const isCorrect = highlightState.correctIds.has(organId);
-    const isHovered = highlightState.hoveredId === organId;
 
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * 5.2);
 
@@ -291,7 +313,7 @@ function createOrganController({ group, organMap, organGroups, hitMeshes, organS
   }
 
   function setCompartmentFilter(compartmentId = 'all') {
-    currentCompartmentFilter = compartmentId && COMPARTMENTS[compartmentId] ? compartmentId : 'all';
+    currentCompartmentFilter = compartmentId && compartments[compartmentId] ? compartmentId : 'all';
     refreshAllAppearances(0);
   }
 
@@ -444,10 +466,11 @@ function createOrganController({ group, organMap, organGroups, hitMeshes, organS
   };
 }
 
-function createProceduralFallback(meta) {
+function createProceduralFallback(meta, organsList = ORGANS, compartments = COMPARTMENTS) {
   const group = new THREE.Group();
-  group.name = 'AbdomenProceduralFallback';
-  const organMap = new Map(ORGANS.map((o) => [o.id, o]));
+  group.name = 'AnatomyProceduralFallback';
+  const catalog = Array.isArray(organsList) && organsList.length > 0 ? organsList : ORGANS;
+  const organMap = new Map(catalog.map((o) => [o.id, o]));
   const organGroups = new Map();
   const organStateMap = new Map();
   const hitMeshes = [];
@@ -471,9 +494,24 @@ function createProceduralFallback(meta) {
     vena_porta: [-0.03, 0.83, 0.0, 0.012, 0.06, 0.012],
     arterias_iliacas: [0.0, 0.34, -0.02, 0.06, 0.12, 0.02],
     venas_iliacas: [0.0, 0.32, -0.03, 0.06, 0.12, 0.02],
+    pulmon_sup_der: [-0.11, 0.84, 0.0, 0.075, 0.11, 0.075],
+    pulmon_med_der: [-0.10, 0.66, 0.05, 0.065, 0.065, 0.06],
+    pulmon_inf_der: [-0.11, 0.56, -0.05, 0.08, 0.12, 0.08],
+    pulmon_sup_izq: [0.11, 0.82, 0.02, 0.075, 0.11, 0.075],
+    pulmon_inf_izq: [0.11, 0.56, -0.05, 0.08, 0.12, 0.08],
+    traquea: [0.0, 0.90, 0.01, 0.018, 0.12, 0.018],
+    esofago: [0.0, 0.72, -0.04, 0.015, 0.22, 0.015],
+    auricula_derecha: [-0.04, 0.62, 0.03, 0.04, 0.045, 0.04],
+    ventriculo_derecho: [0.0, 0.58, 0.07, 0.045, 0.045, 0.04],
+    auricula_izquierda: [0.03, 0.66, -0.01, 0.04, 0.038, 0.038],
+    ventriculo_izquierdo: [0.05, 0.56, 0.03, 0.042, 0.048, 0.042],
+    miocardio: [0.05, 0.56, 0.03, 0.052, 0.058, 0.052],
+    aorta_toracica: [0.02, 0.72, -0.02, 0.02, 0.20, 0.02],
+    arteria_pulmonar: [0.01, 0.70, 0.04, 0.035, 0.035, 0.035],
+    vena_cava_inf_toracica: [-0.03, 0.50, -0.02, 0.018, 0.06, 0.018],
   };
 
-  for (const organ of ORGANS) {
+  for (const organ of catalog) {
     const part = new THREE.Group();
     part.name = organ.id;
     part.userData = {
@@ -504,24 +542,31 @@ function createProceduralFallback(meta) {
     skeletonRefState: { group: null, materials: [] },
     meta,
     modelType: 'procedural',
+    compartments,
   });
 }
 
 /**
- * Carga las mallas reales de órganos abdominales TotalSegmentator (CC-BY-4.0) desde GLB.
+ * Carga las mallas reales TotalSegmentator (CC-BY-4.0) desde GLB para Abdomen o Tórax.
  * Incluye esqueleto óseo de referencia no clicable y plano de corte TAC 3D sincronizado.
  */
-export async function loadAbdomenOrgans({ glbUrl = './assets/organs_abdomen.glb', meta = null } = {}) {
+export async function loadAbdomenOrgans({
+  glbUrl = './assets/organs_abdomen.glb',
+  meta = null,
+  organsList = ORGANS,
+  compartments = COMPARTMENTS,
+} = {}) {
+  const catalog = Array.isArray(organsList) && organsList.length > 0 ? organsList : ORGANS;
   const loader = new GLTFLoader();
   try {
     const gltf = await loader.loadAsync(glbUrl);
     const group = new THREE.Group();
-    group.name = 'TotalSegmentatorAbdomen';
+    group.name = 'TotalSegmentatorAnatomy';
 
-    const organMap = new Map(ORGANS.map((o) => [o.id, o]));
-    const organGroups = new Map(ORGANS.map((o) => [o.id, []]));
+    const organMap = new Map(catalog.map((o) => [o.id, o]));
+    const organGroups = new Map(catalog.map((o) => [o.id, []]));
     const organStateMap = new Map(
-      ORGANS.map((o) => [o.id, { organ: o, visibility: 'normal', materials: [] }])
+      catalog.map((o) => [o.id, { organ: o, visibility: 'normal', materials: [] }])
     );
     const hitMeshes = [];
     const skeletonRefState = { group: null, materials: [] };
@@ -598,7 +643,7 @@ export async function loadAbdomenOrgans({ glbUrl = './assets/organs_abdomen.glb'
     });
 
     if (hitMeshes.length === 0) {
-      throw new Error('organs_abdomen.glb no contiene mallas de órganos válidas.');
+      throw new Error(`${glbUrl} no contiene mallas anatómicas válidas.`);
     }
 
     return createOrganController({
@@ -610,9 +655,10 @@ export async function loadAbdomenOrgans({ glbUrl = './assets/organs_abdomen.glb'
       skeletonRefState,
       meta,
       modelType: 'totalsegmentator',
+      compartments,
     });
   } catch (err) {
-    console.warn('No se pudo cargar organs_abdomen.glb; usando modelo procedural:', err);
-    return createProceduralFallback(meta);
+    console.warn(`No se pudo cargar ${glbUrl}; usando modelo procedural:`, err);
+    return createProceduralFallback(meta, catalog, compartments);
   }
 }
