@@ -1,6 +1,7 @@
 import { applyWindowLevel, getOrganByLabel } from './abdomen_data.js';
 import {
   XRAY_PROJECTIONS,
+  XRAY_PROJECTION_PRESETS,
   XRAY_PRESETS,
   buildAttenuationLuts,
   detectPosteriorTableY,
@@ -62,6 +63,7 @@ export async function createCTViewer2D(
     overlayMode: initialOverlayMode = null,
     viewerMode: initialViewerMode = 'slice',
     xrayAngleDeg: initialXrayAngle = 0,
+    xrayTiltDeg: initialXrayTilt = 0,
     xrayPresetKey: initialXrayPreset = 'rx_standard',
     xrayFrontalLabel: initialXrayFrontalLabel = 'PA',
     signal = null,
@@ -155,6 +157,7 @@ export async function createCTViewer2D(
 
   // X-ray (DRR) lazy state & LRU cache (zero overhead when viewerMode === 'slice')
   let xrayAngleDeg = normalizeAngleDeg(initialXrayAngle);
+  let xrayTiltDeg = normalizeAngleDeg(initialXrayTilt);
   let xrayPresetKey = XRAY_PRESETS[initialXrayPreset] ? initialXrayPreset : 'rx_standard';
   let xrayFrontalLabel = initialXrayFrontalLabel || 'PA';
   let yTableCutoff = null;
@@ -166,10 +169,12 @@ export async function createCTViewer2D(
   function ensureActiveXrayProjection() {
     if (viewerMode !== 'xray' || ctData.length === 0) return null;
     const angle = normalizeAngleDeg(xrayAngleDeg);
-    if (xrayCache.has(angle)) {
-      const cached = xrayCache.get(angle);
-      xrayCache.delete(angle);
-      xrayCache.set(angle, cached);
+    const tilt = normalizeAngleDeg(xrayTiltDeg);
+    const cacheKey = `${angle}:${tilt}`;
+    if (xrayCache.has(cacheKey)) {
+      const cached = xrayCache.get(cacheKey);
+      xrayCache.delete(cacheKey);
+      xrayCache.set(cacheKey, cached);
       return cached;
     }
     if (!xrayLuts) {
@@ -184,14 +189,15 @@ export async function createCTViewer2D(
       dims: [nx, ny, nz],
       spacingMm: [sx, sy, sz],
       angleDeg: angle,
+      tiltDeg: tilt,
       yTableCutoff,
       luts: xrayLuts,
     });
-    if (xrayCache.size >= 12) {
+    if (xrayCache.size >= 24) {
       const oldestKey = xrayCache.keys().next().value;
       xrayCache.delete(oldestKey);
     }
-    xrayCache.set(angle, proj);
+    xrayCache.set(cacheKey, proj);
     return proj;
   }
 
@@ -906,8 +912,11 @@ export async function createCTViewer2D(
     const spec = getPlaneSpec(currentPlane);
     const maxIndex = spec.maxIndex;
     const normAngle = normalizeAngleDeg(xrayAngleDeg);
+    const normTilt = normalizeAngleDeg(xrayTiltDeg);
     const index =
       viewerMode === 'xray' ? Math.floor(normAngle / 5) % 72 : sliceIndices[currentPlane];
+    const tiltIndex =
+      viewerMode === 'xray' ? Math.floor(normTilt / 5) % 72 : 0;
     return {
       plane: currentPlane,
       index,
@@ -923,6 +932,8 @@ export async function createCTViewer2D(
       dims: { nx, ny, nz },
       viewerMode,
       xrayAngleDeg: normAngle,
+      xrayTiltDeg: normTilt,
+      tiltIndex,
       xrayPresetKey,
       xrayFrontalLabel,
     };
@@ -942,11 +953,17 @@ export async function createCTViewer2D(
     return currentPlane;
   }
 
-  function setViewerMode(mode, { angleDeg = null, presetKey = null, frontalLabel = null } = {}) {
+  function setViewerMode(
+    mode,
+    { angleDeg = null, tiltDeg = null, presetKey = null, frontalLabel = null } = {}
+  ) {
     if (mode !== 'xray' && mode !== 'slice') return getSliceInfo();
     viewerMode = mode;
     if (Number.isFinite(angleDeg)) {
       xrayAngleDeg = normalizeAngleDeg(angleDeg);
+    }
+    if (Number.isFinite(tiltDeg)) {
+      xrayTiltDeg = normalizeAngleDeg(tiltDeg);
     }
     if (typeof presetKey === 'string' && XRAY_PRESETS[presetKey]) {
       xrayPresetKey = presetKey;
@@ -976,12 +993,30 @@ export async function createCTViewer2D(
     return setXrayAngle(xrayAngleDeg + (Number(deltaDeg) || 0));
   }
 
+  function setXrayTilt(deg) {
+    xrayTiltDeg = normalizeAngleDeg(deg);
+    panU = 0;
+    panV = 0;
+    render();
+    return getSliceInfo();
+  }
+
+  function stepXrayTilt(deltaDeg) {
+    return setXrayTilt(xrayTiltDeg + (Number(deltaDeg) || 0));
+  }
+
   function setXrayProjection(projName) {
     if (
       typeof projName === 'string' &&
-      Object.prototype.hasOwnProperty.call(XRAY_PROJECTIONS, projName)
+      Object.prototype.hasOwnProperty.call(XRAY_PROJECTION_PRESETS, projName)
     ) {
-      return setXrayAngle(XRAY_PROJECTIONS[projName]);
+      const preset = XRAY_PROJECTION_PRESETS[projName];
+      xrayAngleDeg = normalizeAngleDeg(preset.angleDeg);
+      xrayTiltDeg = normalizeAngleDeg(preset.tiltDeg);
+      panU = 0;
+      panV = 0;
+      render();
+      return getSliceInfo();
     }
     return getSliceInfo();
   }
@@ -1246,6 +1281,7 @@ export async function createCTViewer2D(
     plane: nextPlane = null,
     viewerMode: nextViewerMode = null,
     xrayAngleDeg: nextXrayAngle = null,
+    xrayTiltDeg: nextXrayTilt = null,
     xrayPresetKey: nextXrayPreset = null,
     xrayFrontalLabel: nextXrayFrontalLabel = null,
     signal = null,
@@ -1329,6 +1365,7 @@ export async function createCTViewer2D(
     sliceIndices.axial = Math.floor(nz / 2);
     sliceIndices.coronal = Math.floor(ny / 2);
     sliceIndices.sagittal = Math.floor(nx / 2);
+    xrayTiltDeg = 0;
     zoom = 1.0;
     panU = 0;
     panV = 0;
@@ -1357,6 +1394,9 @@ export async function createCTViewer2D(
     if (Number.isFinite(nextXrayAngle)) {
       xrayAngleDeg = normalizeAngleDeg(nextXrayAngle);
     }
+    if (Number.isFinite(nextXrayTilt)) {
+      xrayTiltDeg = normalizeAngleDeg(nextXrayTilt);
+    }
     if (typeof nextXrayPreset === 'string' && XRAY_PRESETS[nextXrayPreset]) {
       xrayPresetKey = nextXrayPreset;
     }
@@ -1378,6 +1418,7 @@ export async function createCTViewer2D(
     overlayMode: initialOverlayMode,
     viewerMode: initialViewerMode,
     xrayAngleDeg: initialXrayAngle,
+    xrayTiltDeg: initialXrayTilt,
     xrayPresetKey: initialXrayPreset,
     xrayFrontalLabel: initialXrayFrontalLabel,
     signal,
@@ -1408,6 +1449,8 @@ export async function createCTViewer2D(
     getViewerMode,
     setXrayAngle,
     stepXrayAngle,
+    setXrayTilt,
+    stepXrayTilt,
     setXrayProjection,
     setXrayPreset,
     setSliceIndex,

@@ -453,6 +453,7 @@
 
     .slice-slider {
       flex: 1;
+      min-width: 0;
       accent-color: var(--accent);
       cursor: pointer;
     }
@@ -462,8 +463,28 @@
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       color: #cffafe;
-      min-width: 52px;
+      min-width: 74px;
       text-align: right;
+    }
+
+    .xray-axis-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: #fde68a;
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.32);
+      border-radius: 5px;
+      padding: 2px 5px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .xray-tilt-row .slice-slider {
+      accent-color: #fbbf24;
+    }
+
+    .xray-tilt-row .slice-counter {
+      color: #fde68a;
     }
 
     .ct-btn-bar {
@@ -1518,8 +1539,9 @@
             <div id="xrayProjectionGroup" class="seg-group compact hidden" aria-label="Proyección radiográfica">
               <button type="button" id="btnXrayFrontal" class="seg-btn active" data-xray-proj="frontal" title="Proyección frontal (0°)">PA</button>
               <button type="button" class="seg-btn" data-xray-proj="oad" title="Oblicua Anterior Derecha (45°)">OAD</button>
-              <button type="button" class="seg-btn" data-xray-proj="lateral" title="Proyección Lateral (90°)">Lateral</button>
+              <button type="button" class="seg-btn" data-xray-proj="lateral" title="Proyección Lateral (90°)">Lat</button>
               <button type="button" class="seg-btn" data-xray-proj="oai" title="Oblicua Anterior Izquierda (315°)">OAI</button>
+              <button type="button" class="seg-btn" data-xray-proj="axial" title="Proyección Axial (0°, 270°)">Axial</button>
             </div>
           </div>
         </div>
@@ -1534,10 +1556,19 @@
           </div>
 
           <div class="ct-slice-row">
+            <span id="xrayYawTag" class="xray-axis-tag hidden" title="Rotación horizontal Derecha ↔ Izquierda">D↔I</span>
             <button type="button" id="btnSlicePrev" class="hud-btn" title="Corte anterior">−</button>
             <input type="range" id="sliceSlider" class="slice-slider" min="0" max="100" value="50" aria-label="Selector de corte TAC" />
             <button type="button" id="btnSliceNext" class="hud-btn" title="Corte siguiente">+</button>
             <span id="sliceCounter" class="slice-counter">0 / 0</span>
+          </div>
+
+          <div id="xrayTiltRow" class="ct-slice-row xray-tilt-row hidden">
+            <span class="xray-axis-tag" title="Rotación antero-posterior / cráneo-caudal">A↔P</span>
+            <button type="button" id="btnXrayTiltPrev" class="hud-btn" title="Inclinación AP -5° (Shift+rueda)">−</button>
+            <input type="range" id="xrayTiltSlider" class="slice-slider" min="0" max="71" value="0" aria-label="Inclinación antero-posterior 360°" />
+            <button type="button" id="btnXrayTiltNext" class="hud-btn" title="Inclinación AP +5° (Shift+rueda)">+</button>
+            <span id="xrayTiltCounter" class="slice-counter">0° · Neutro</span>
           </div>
 
           <div class="ct-btn-bar">

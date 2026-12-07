@@ -92,6 +92,7 @@ function createSlicePlaneRig(meta) {
     canvas = null,
     viewerMode = 'slice',
     xrayAngleDeg = 0,
+    xrayTiltDeg = 0,
   } = {}) {
     sliceGroup.visible = Boolean(visible);
     if (canvas) {
@@ -117,19 +118,31 @@ function createSlicePlaneRig(meta) {
     const cz = (min[2] + max[2]) * 0.5;
 
     if (viewerMode === 'xray') {
-      const rad = ((Number(xrayAngleDeg) || 0) * Math.PI) / 180;
-      const sinA = Math.sin(rad);
-      const cosA = Math.cos(rad);
+      const radA = ((Number(xrayAngleDeg) || 0) * Math.PI) / 180;
+      const radT = ((Number(xrayTiltDeg) || 0) * Math.PI) / 180;
+      const sinA = Math.sin(radA);
+      const cosA = Math.cos(radA);
+      const sinT = Math.sin(radT);
+      const cosT = Math.cos(radT);
       const plateW = widthX * Math.abs(cosA) + depthZ * Math.abs(sinA);
-      const backDist = 0.5 * (widthX * Math.abs(sinA) + depthZ * Math.abs(cosA)) + 0.04;
-      sliceGroup.position.set(cx - sinA * backDist, cy, cz - cosA * backDist);
-      sliceGroup.rotation.set(0, rad, 0);
-      sliceGroup.scale.set(plateW, heightY, 1);
+      const plateH =
+        (widthX * Math.abs(sinA) + depthZ * Math.abs(cosA)) * Math.abs(sinT) +
+        heightY * Math.abs(cosT);
+      const nWx = -sinA * cosT;
+      const nWy = -sinT;
+      const nWz = -cosA * cosT;
+      const backDist =
+        0.5 * (widthX * Math.abs(nWx) + heightY * Math.abs(nWy) + depthZ * Math.abs(nWz)) + 0.04;
+      sliceGroup.position.set(cx + nWx * backDist, cy + nWy * backDist, cz + nWz * backDist);
+      sliceGroup.rotation.order = 'YXZ';
+      sliceGroup.rotation.set(-radT, radA, 0);
+      sliceGroup.scale.set(plateW, plateH, 1);
       frameMat.color.setHex(0xfbbf24);
       sliceMat.opacity = 0.9;
       return;
     }
 
+    sliceGroup.rotation.order = 'XYZ';
     frameMat.color.setHex(0x38bdf8);
     sliceMat.opacity = 0.85;
     const t = Math.min(1, Math.max(0, Number(normalizedPos) || 0));

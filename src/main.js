@@ -10,7 +10,11 @@ import { loadAbdomenOrgans } from './organs_builder.js';
 import { createStudio, VISUAL_PRESETS } from './ct_studio.js';
 import { createCTViewer2D } from './ct_viewer_2d.js';
 import { createSoundFX, createGameEngine } from './gameplay.js';
-import { resolveProjectionPresetName } from './xray_projector.js';
+import {
+  XRAY_PROJECTION_PRESETS,
+  resolveProjectionPresetName,
+  resolveTiltPresetName,
+} from './xray_projector.js';
 import {
   resolveInitialLiteMode,
   persistLiteMode,
@@ -225,6 +229,9 @@ async function initApp() {
       xrayAngleDeg: Number.isFinite(initialRegionConfig.defaultAngle)
         ? initialRegionConfig.defaultAngle
         : 0,
+      xrayTiltDeg: Number.isFinite(initialRegionConfig.defaultTilt)
+        ? initialRegionConfig.defaultTilt
+        : 0,
       xrayPresetKey: initialDefaultWin?.xrayPreset || 'rx_standard',
       xrayFrontalLabel: initialRegionConfig.frontalLabel || 'PA',
     }),
@@ -257,6 +264,12 @@ async function initApp() {
   const xrayProjectionGroup = document.getElementById('xrayProjectionGroup');
   const xrayProjBtns = Array.from(document.querySelectorAll('[data-xray-proj]'));
   const btnXrayFrontal = document.getElementById('btnXrayFrontal');
+  const xrayYawTag = document.getElementById('xrayYawTag');
+  const xrayTiltRow = document.getElementById('xrayTiltRow');
+  const xrayTiltSlider = document.getElementById('xrayTiltSlider');
+  const btnXrayTiltPrev = document.getElementById('btnXrayTiltPrev');
+  const btnXrayTiltNext = document.getElementById('btnXrayTiltNext');
+  const xrayTiltCounter = document.getElementById('xrayTiltCounter');
 
   const caseSelect = document.getElementById('caseSelect');
   const btnNextCase = document.getElementById('btnNextCase');
@@ -436,6 +449,14 @@ async function initApp() {
     if (ctPanelTitle) ctPanelTitle.textContent = cfg.viewerTitle || 'Visor TAC 2D';
     if (ctPlaneGroup) ctPlaneGroup.classList.toggle('hidden', isXray);
     if (xrayProjectionGroup) xrayProjectionGroup.classList.toggle('hidden', !isXray);
+    if (xrayYawTag) xrayYawTag.classList.toggle('hidden', !isXray);
+    if (xrayTiltRow) xrayTiltRow.classList.toggle('hidden', !isXray);
+    if (btnSlicePrev) {
+      btnSlicePrev.title = isXray ? 'Rotación D↔I -5° (rueda)' : 'Corte anterior';
+    }
+    if (btnSliceNext) {
+      btnSliceNext.title = isXray ? 'Rotación D↔I +5° (rueda)' : 'Corte siguiente';
+    }
     if (btnXrayFrontal) btnXrayFrontal.textContent = cfg.frontalLabel || 'PA';
     if (btnSlicePlane) {
       btnSlicePlane.textContent = isXray
@@ -569,6 +590,7 @@ async function initApp() {
         canvas: sliceCanvas,
         viewerMode: info.viewerMode,
         xrayAngleDeg: info.xrayAngleDeg,
+        xrayTiltDeg: info.xrayTiltDeg,
       });
     }
     sliceSlider.min = '0';
@@ -576,11 +598,22 @@ async function initApp() {
     sliceSlider.value = String(info.index);
     if (info.viewerMode === 'xray') {
       const deg = Number.isFinite(info.xrayAngleDeg) ? info.xrayAngleDeg : 0;
+      const tiltDeg = Number.isFinite(info.xrayTiltDeg) ? info.xrayTiltDeg : 0;
       sliceCounter.textContent = `${deg}° · ${resolveProjectionPresetName(deg, info.xrayFrontalLabel)}`;
-      const projMap = { 0: 'frontal', 45: 'oad', 90: 'lateral', 315: 'oai' };
-      const activeProj = projMap[deg] || '';
+      if (xrayTiltSlider) {
+        xrayTiltSlider.min = '0';
+        xrayTiltSlider.max = '71';
+        xrayTiltSlider.value = String(
+          Number.isFinite(info.tiltIndex) ? info.tiltIndex : Math.floor(tiltDeg / 5) % 72
+        );
+      }
+      if (xrayTiltCounter) {
+        xrayTiltCounter.textContent = `${tiltDeg}° · ${resolveTiltPresetName(tiltDeg)}`;
+      }
       xrayProjBtns.forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.xrayProj === activeProj);
+        const preset = XRAY_PROJECTION_PRESETS[btn.dataset.xrayProj];
+        const isActive = Boolean(preset && preset.angleDeg === deg && preset.tiltDeg === tiltDeg);
+        btn.classList.toggle('active', isActive);
       });
     } else {
       sliceCounter.textContent = `${info.index + 1} / ${info.total}`;
@@ -1385,6 +1418,12 @@ async function initApp() {
                 ? regionCfg.defaultAngle
                 : 0
               : null,
+          xrayTiltDeg:
+            isRegionSwitch && regionCfg.modality === 'xray'
+              ? Number.isFinite(regionCfg.defaultTilt)
+                ? regionCfg.defaultTilt
+                : 0
+              : null,
           xrayPresetKey:
             regionCfg.modality === 'xray'
               ? regionCfg.windows?.[targetWindowKey]?.xrayPreset || 'rx_standard'
@@ -1752,6 +1791,41 @@ async function initApp() {
     syncSlicePlane();
   });
 
+  if (xrayTiltSlider) {
+    xrayTiltSlider.addEventListener('input', () => {
+      sound.unlock();
+      lastCtClickOverlap = null;
+      if (typeof ctViewer.setXrayTilt === 'function') {
+        ctViewer.setXrayTilt(Number(xrayTiltSlider.value) * 5);
+      }
+      syncSlicePlane();
+    });
+  }
+
+  if (btnXrayTiltPrev) {
+    btnXrayTiltPrev.addEventListener('click', () => {
+      sound.unlock();
+      sound.playToggle();
+      lastCtClickOverlap = null;
+      if (typeof ctViewer.stepXrayTilt === 'function') {
+        ctViewer.stepXrayTilt(-5);
+      }
+      syncSlicePlane();
+    });
+  }
+
+  if (btnXrayTiltNext) {
+    btnXrayTiltNext.addEventListener('click', () => {
+      sound.unlock();
+      sound.playToggle();
+      lastCtClickOverlap = null;
+      if (typeof ctViewer.stepXrayTilt === 'function') {
+        ctViewer.stepXrayTilt(5);
+      }
+      syncSlicePlane();
+    });
+  }
+
   overlayBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       sound.unlock();
@@ -2032,6 +2106,15 @@ async function initApp() {
       if (e.ctrlKey && typeof ctViewer.stepZoom === 'function') {
         ctViewer.stepZoom(e.deltaY < 0 ? 0.25 : -0.25);
         syncUI();
+      } else if (
+        e.shiftKey &&
+        typeof ctViewer.getViewerMode === 'function' &&
+        ctViewer.getViewerMode() === 'xray' &&
+        typeof ctViewer.stepXrayTilt === 'function'
+      ) {
+        lastCtClickOverlap = null;
+        ctViewer.stepXrayTilt(e.deltaY > 0 ? 5 : -5);
+        syncSlicePlane();
       } else {
         ctViewer.stepSlice(e.deltaY > 0 ? 1 : -1);
         syncSlicePlane();
@@ -2358,6 +2441,13 @@ async function initApp() {
       lastCtClickOverlap = null;
       const next =
         typeof ctViewer.setXrayAngle === 'function' ? ctViewer.setXrayAngle(deg) : null;
+      syncSlicePlane();
+      return next;
+    },
+    setXrayTilt(deg) {
+      lastCtClickOverlap = null;
+      const next =
+        typeof ctViewer.setXrayTilt === 'function' ? ctViewer.setXrayTilt(deg) : null;
       syncSlicePlane();
       return next;
     },

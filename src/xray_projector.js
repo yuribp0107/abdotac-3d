@@ -12,6 +12,14 @@ export const XRAY_PROJECTIONS = Object.freeze({
   oai: 315,
 });
 
+export const XRAY_PROJECTION_PRESETS = Object.freeze({
+  frontal: Object.freeze({ angleDeg: 0, tiltDeg: 0 }),
+  oad: Object.freeze({ angleDeg: 45, tiltDeg: 0 }),
+  lateral: Object.freeze({ angleDeg: 90, tiltDeg: 0 }),
+  oai: Object.freeze({ angleDeg: 315, tiltDeg: 0 }),
+  axial: Object.freeze({ angleDeg: 0, tiltDeg: 270 }),
+});
+
 export const XRAY_PRESETS = Object.freeze({
   rx_standard: Object.freeze({
     id: 'rx_standard',
@@ -62,17 +70,6 @@ export const XRAY_PRESETS = Object.freeze({
 const HU_MIN = -1024;
 const HU_LUT_SIZE = 4096;
 
-const OCTANT_EDGE_LABELS = Object.freeze([
-  Object.freeze({ left: 'D', right: 'I', top: 'S', bottom: 'Inf' }),
-  Object.freeze({ left: 'D·A', right: 'I·P', top: 'S', bottom: 'Inf' }),
-  Object.freeze({ left: 'A', right: 'P', top: 'S', bottom: 'Inf' }),
-  Object.freeze({ left: 'I·A', right: 'D·P', top: 'S', bottom: 'Inf' }),
-  Object.freeze({ left: 'I', right: 'D', top: 'S', bottom: 'Inf' }),
-  Object.freeze({ left: 'I·P', right: 'D·A', top: 'S', bottom: 'Inf' }),
-  Object.freeze({ left: 'P', right: 'A', top: 'S', bottom: 'Inf' }),
-  Object.freeze({ left: 'D·P', right: 'I·A', top: 'S', bottom: 'Inf' }),
-]);
-
 export function normalizeAngleDeg(angleDeg) {
   const num = Number(angleDeg);
   const rounded = Number.isFinite(num) ? Math.round(num) : 0;
@@ -91,9 +88,55 @@ export function resolveProjectionPresetName(angleDeg, frontalLabel = 'PA') {
   return 'Obl';
 }
 
-export function getProjectionEdgeLabels(angleDeg) {
-  const octant = Math.round(normalizeAngleDeg(angleDeg) / 45) % 8;
-  return OCTANT_EDGE_LABELS[octant];
+export function resolveTiltPresetName(tiltDeg) {
+  const deg = normalizeAngleDeg(tiltDeg);
+  if (deg === 0) return 'Neutro';
+  if (deg === 90) return 'Sup';
+  if (deg === 180) return 'Inv';
+  if (deg === 270) return 'Inf';
+  if (deg < 90) return 'Cran';
+  if (deg < 180) return 'Post-S';
+  if (deg < 270) return 'Post-I';
+  return 'Caud';
+}
+
+export function computeProjectionBasis(angleDeg = 0, tiltDeg = 0) {
+  const radA = (normalizeAngleDeg(angleDeg) * Math.PI) / 180;
+  const radT = (normalizeAngleDeg(tiltDeg) * Math.PI) / 180;
+  const cosA = Math.cos(radA);
+  const sinA = Math.sin(radA);
+  const cosT = Math.cos(radT);
+  const sinT = Math.sin(radT);
+
+  // Base ortonormal en espacio físico de vóxeles LPS (x=I, y=P, z=S)
+  // acoplada a Euler YXZ R_y(angle) * R_x(-tilt) del detector 3D.
+  return {
+    u: [cosA, sinA, 0],
+    v: [sinA * sinT, -cosA * sinT, -cosT],
+    d: [-sinA * cosT, cosA * cosT, -sinT],
+  };
+}
+
+function vectorToAxisLabel(vec) {
+  const comps = [
+    { mag: Math.abs(vec[0]), lbl: vec[0] >= 0 ? 'I' : 'D' },
+    { mag: Math.abs(vec[1]), lbl: vec[1] >= 0 ? 'P' : 'A' },
+    { mag: Math.abs(vec[2]), lbl: vec[2] >= 0 ? 'S' : 'Inf' },
+  ].sort((a, b) => b.mag - a.mag);
+  if (comps[0].mag >= 0.92 || comps[1].mag < 0.36 * comps[0].mag) {
+    return comps[0].lbl;
+  }
+  return `${comps[0].lbl}·${comps[1].lbl}`;
+}
+
+export function getProjectionEdgeLabels(angleDeg = 0, tiltDeg = 0) {
+  const { u, v } = computeProjectionBasis(angleDeg, tiltDeg);
+  return {
+    left: vectorToAxisLabel([-u[0], -u[1], -u[2]]),
+    right: vectorToAxisLabel(u),
+    top: vectorToAxisLabel([-v[0], -v[1], -v[2]]),
+    bottom: vectorToAxisLabel(v),
+  };
 }
 
 function evalSoftAttenuation(hu) {
@@ -199,6 +242,7 @@ export function computeRadiographProjection({
   dims,
   spacingMm,
   angleDeg = 0,
+  tiltDeg = 0,
   yTableCutoff = null,
   luts = null,
 } = {}) {
@@ -208,6 +252,7 @@ export function computeRadiographProjection({
   const sz = Number(spacingMm?.[2]) || 1;
 
   const angle = normalizeAngleDeg(angleDeg);
+  const tilt = normalizeAngleDeg(tiltDeg);
   const resolvedLuts = luts || buildAttenuationLuts();
   const { softLut, boneLut, salienceLut } = resolvedLuts;
 
@@ -251,7 +296,7 @@ export function computeRadiographProjection({
     primaryLabel[idx] = bestLbl;
   };
 
-  if (angle === 0 || angle === 180) {
+  if (tilt === 0 && (angle === 0 || angle === 180)) {
     const projW = nx;
     const projH = nz;
     const physW = nx * sx;
@@ -313,6 +358,7 @@ export function computeRadiographProjection({
 
     return {
       angleDeg: angle,
+      tiltDeg: 0,
       projW,
       projH,
       physW,
@@ -322,11 +368,11 @@ export function computeRadiographProjection({
       bitmaskLo,
       bitmaskHi,
       primaryLabel,
-      edgeLabels: getProjectionEdgeLabels(angle),
+      edgeLabels: getProjectionEdgeLabels(angle, 0),
     };
   }
 
-  if (angle === 90 || angle === 270) {
+  if (tilt === 0 && (angle === 90 || angle === 270)) {
     const projW = ny;
     const projH = nz;
     const physW = ny * sy;
@@ -391,6 +437,7 @@ export function computeRadiographProjection({
 
     return {
       angleDeg: angle,
+      tiltDeg: 0,
       projW,
       projH,
       physW,
@@ -400,10 +447,11 @@ export function computeRadiographProjection({
       bitmaskLo,
       bitmaskHi,
       primaryLabel,
-      edgeLabels: getProjectionEdgeLabels(angle),
+      edgeLabels: getProjectionEdgeLabels(angle, 0),
     };
   }
 
+  if (tilt === 0) {
   // Oblique angle ray-marching with precomputed per-column (X, Y) offsets
   const rad = (angle * Math.PI) / 180;
   const cosA = Math.cos(rad);
@@ -502,8 +550,475 @@ export function computeRadiographProjection({
     }
   }
 
+    return {
+      angleDeg: angle,
+      tiltDeg: 0,
+      projW,
+      projH,
+      physW,
+      physH,
+      softProj,
+      boneProj,
+      bitmaskLo,
+      bitmaskHi,
+      primaryLabel,
+      edgeLabels: getProjectionEdgeLabels(angle, 0),
+    };
+  }
+
+  // Fast Path 2: eje AP en 90° o 270° con giro D↔I en 0° o 180° (integración pura en Z axial)
+  if ((angle === 0 || angle === 180) && (tilt === 90 || tilt === 270)) {
+    const projW = nx;
+    const projH = ny;
+    const physW = nx * sx;
+    const physH = ny * sy;
+    const totalPx = projW * projH;
+    const softProj = new Float32Array(totalPx);
+    const boneProj = new Float32Array(totalPx);
+    const bitmaskLo = new Uint32Array(totalPx);
+    const bitmaskHi = new Uint32Array(totalPx);
+    const primaryLabel = new Uint8Array(totalPx);
+    const flipX = angle === 180;
+    const flipY = (angle === 0 && tilt === 90) || (angle === 180 && tilt === 270);
+
+    for (let v = 0; v < projH; v++) {
+      const y = flipY ? ny - 1 - v : v;
+      if (y >= yEff) continue;
+      const yOff = y * nx;
+      const rowOff = v * projW;
+      for (let u = 0; u < projW; u++) {
+        const x = flipX ? nx - 1 - u : u;
+        const xyOff = yOff + x;
+        let sumSoft = 0;
+        let sumBone = 0;
+        let touchedCount = 0;
+
+        for (let z = 0; z < nz; z++) {
+          const volIdx = z * strideZ + xyOff;
+          const hu = ctData[volIdx];
+          const lutIdx = hu - HU_MIN;
+          let muSoft;
+          let muBone;
+          let sal;
+          if (lutIdx >= 0 && lutIdx < HU_LUT_SIZE) {
+            muSoft = softLut[lutIdx];
+            muBone = boneLut[lutIdx];
+            sal = salienceLut[lutIdx];
+          } else {
+            muSoft = evalSoftAttenuation(hu);
+            muBone = evalBoneAttenuation(hu);
+            sal = evalSalience(hu, muBone);
+          }
+          sumSoft += muSoft;
+          sumBone += muBone;
+
+          if (hasLabels) {
+            const lbl = labelData[volIdx];
+            if (lbl > 0 && lbl < 64) {
+              if (rayScore[lbl] === 0) {
+                touched[touchedCount++] = lbl;
+              }
+              rayScore[lbl] += sal * sz;
+            }
+          }
+        }
+
+        const outIdx = rowOff + u;
+        softProj[outIdx] = sumSoft * sz;
+        boneProj[outIdx] = sumBone * sz;
+        finalizeRay(outIdx, touchedCount, bitmaskLo, bitmaskHi, primaryLabel);
+      }
+    }
+
+    return {
+      angleDeg: angle,
+      tiltDeg: tilt,
+      projW,
+      projH,
+      physW,
+      physH,
+      softProj,
+      boneProj,
+      bitmaskLo,
+      bitmaskHi,
+      primaryLabel,
+      edgeLabels: getProjectionEdgeLabels(angle, tilt),
+    };
+  }
+
+  // Fast Path 3: rotación cráneo-caudal pura en plano Y-Z (angle 0° o 180°, tilt arbitrario)
+  if (angle === 0 || angle === 180) {
+    const flipX = angle === 180;
+    const { v: vVec, d: dVec } = computeProjectionBasis(angle, tilt);
+    const vy = vVec[1];
+    const vz = vVec[2];
+    const dy = dVec[1];
+    const dz = dVec[2];
+
+    const heightMm = ny * sy * Math.abs(vy) + nz * sz * Math.abs(vz);
+    const depthMm = ny * sy * Math.abs(dy) + nz * sz * Math.abs(dz);
+    const dv = Math.max(Math.min(sy, sz), heightMm / 240);
+    const dt = Math.max(dv * 1.15, depthMm / 160);
+    const projW = nx;
+    const projH = Math.max(16, Math.round(heightMm / dv));
+    const physW = nx * sx;
+    const physH = projH * dv;
+
+    const cyMm = ny * sy * 0.5;
+    const czMm = nz * sz * 0.5;
+    const halfH = physH * 0.5;
+    const halfD = depthMm * 0.5;
+    const nSteps = Math.max(1, Math.ceil(depthMm / dt));
+    const invSy = 1 / sy;
+    const invSz = 1 / sz;
+
+    const rowOffsets = new Array(projH);
+    for (let v = 0; v < projH; v++) {
+      const vMm = (v + 0.5) * dv - halfH;
+      const baseY = cyMm + vMm * vy;
+      const baseZ = czMm + vMm * vz;
+      const tmp = [];
+      for (let s = 0; s < nSteps; s++) {
+        const t = -halfD + (s + 0.5) * dt;
+        const yi = Math.floor((baseY + t * dy) * invSy);
+        const zi = Math.floor((baseZ + t * dz) * invSz);
+        if (yi >= 0 && yi < yEff && zi >= 0 && zi < nz) {
+          tmp.push(zi * strideZ + yi * nx);
+        }
+      }
+      rowOffsets[v] = Int32Array.from(tmp);
+    }
+
+    const totalPx = projW * projH;
+    const softProj = new Float32Array(totalPx);
+    const boneProj = new Float32Array(totalPx);
+    const bitmaskLo = new Uint32Array(totalPx);
+    const bitmaskHi = new Uint32Array(totalPx);
+    const primaryLabel = new Uint8Array(totalPx);
+
+    for (let v = 0; v < projH; v++) {
+      const offsets = rowOffsets[v];
+      const kLen = offsets.length;
+      if (kLen === 0) continue;
+      const rowOff = v * projW;
+
+      for (let u = 0; u < projW; u++) {
+        const x = flipX ? nx - 1 - u : u;
+        let sumSoft = 0;
+        let sumBone = 0;
+        let touchedCount = 0;
+
+        for (let k = 0; k < kLen; k++) {
+          const volIdx = offsets[k] + x;
+          const hu = ctData[volIdx];
+          const lutIdx = hu - HU_MIN;
+          let muSoft;
+          let muBone;
+          let sal;
+          if (lutIdx >= 0 && lutIdx < HU_LUT_SIZE) {
+            muSoft = softLut[lutIdx];
+            muBone = boneLut[lutIdx];
+            sal = salienceLut[lutIdx];
+          } else {
+            muSoft = evalSoftAttenuation(hu);
+            muBone = evalBoneAttenuation(hu);
+            sal = evalSalience(hu, muBone);
+          }
+          sumSoft += muSoft;
+          sumBone += muBone;
+
+          if (hasLabels) {
+            const lbl = labelData[volIdx];
+            if (lbl > 0 && lbl < 64) {
+              if (rayScore[lbl] === 0) {
+                touched[touchedCount++] = lbl;
+              }
+              rayScore[lbl] += sal * dt;
+            }
+          }
+        }
+
+        const outIdx = rowOff + u;
+        softProj[outIdx] = sumSoft * dt;
+        boneProj[outIdx] = sumBone * dt;
+        finalizeRay(outIdx, touchedCount, bitmaskLo, bitmaskHi, primaryLabel);
+      }
+    }
+
+    return {
+      angleDeg: angle,
+      tiltDeg: tilt,
+      projW,
+      projH,
+      physW,
+      physH,
+      softProj,
+      boneProj,
+      bitmaskLo,
+      bitmaskHi,
+      primaryLabel,
+      edgeLabels: getProjectionEdgeLabels(angle, tilt),
+    };
+  }
+
+  // Fast Path 4: rotación AP sobre lateral puro en plano X-Z (angle 90° o 270°, tilt arbitrario)
+  if (angle === 90 || angle === 270) {
+    const flipY = angle === 270;
+    const { v: vVec, d: dVec } = computeProjectionBasis(angle, tilt);
+    const vx = vVec[0];
+    const vz = vVec[2];
+    const dx = dVec[0];
+    const dz = dVec[2];
+
+    const heightMm = nx * sx * Math.abs(vx) + nz * sz * Math.abs(vz);
+    const depthMm = nx * sx * Math.abs(dx) + nz * sz * Math.abs(dz);
+    const dv = Math.max(Math.min(sx, sz), heightMm / 240);
+    const dt = Math.max(dv * 1.15, depthMm / 160);
+    const projW = ny;
+    const projH = Math.max(16, Math.round(heightMm / dv));
+    const physW = ny * sy;
+    const physH = projH * dv;
+
+    const cxMm = nx * sx * 0.5;
+    const czMm = nz * sz * 0.5;
+    const halfH = physH * 0.5;
+    const halfD = depthMm * 0.5;
+    const nSteps = Math.max(1, Math.ceil(depthMm / dt));
+    const invSx = 1 / sx;
+    const invSz = 1 / sz;
+
+    const rowOffsets = new Array(projH);
+    for (let v = 0; v < projH; v++) {
+      const vMm = (v + 0.5) * dv - halfH;
+      const baseX = cxMm + vMm * vx;
+      const baseZ = czMm + vMm * vz;
+      const tmp = [];
+      for (let s = 0; s < nSteps; s++) {
+        const t = -halfD + (s + 0.5) * dt;
+        const xi = Math.floor((baseX + t * dx) * invSx);
+        const zi = Math.floor((baseZ + t * dz) * invSz);
+        if (xi >= 0 && xi < nx && zi >= 0 && zi < nz) {
+          tmp.push(zi * strideZ + xi);
+        }
+      }
+      rowOffsets[v] = Int32Array.from(tmp);
+    }
+
+    const totalPx = projW * projH;
+    const softProj = new Float32Array(totalPx);
+    const boneProj = new Float32Array(totalPx);
+    const bitmaskLo = new Uint32Array(totalPx);
+    const bitmaskHi = new Uint32Array(totalPx);
+    const primaryLabel = new Uint8Array(totalPx);
+
+    for (let u = 0; u < projW; u++) {
+      const y = flipY ? ny - 1 - u : u;
+      if (y >= yEff) continue;
+      const yOff = y * nx;
+
+      for (let v = 0; v < projH; v++) {
+        const offsets = rowOffsets[v];
+        const kLen = offsets.length;
+        if (kLen === 0) continue;
+
+        let sumSoft = 0;
+        let sumBone = 0;
+        let touchedCount = 0;
+
+        for (let k = 0; k < kLen; k++) {
+          const volIdx = offsets[k] + yOff;
+          const hu = ctData[volIdx];
+          const lutIdx = hu - HU_MIN;
+          let muSoft;
+          let muBone;
+          let sal;
+          if (lutIdx >= 0 && lutIdx < HU_LUT_SIZE) {
+            muSoft = softLut[lutIdx];
+            muBone = boneLut[lutIdx];
+            sal = salienceLut[lutIdx];
+          } else {
+            muSoft = evalSoftAttenuation(hu);
+            muBone = evalBoneAttenuation(hu);
+            sal = evalSalience(hu, muBone);
+          }
+          sumSoft += muSoft;
+          sumBone += muBone;
+
+          if (hasLabels) {
+            const lbl = labelData[volIdx];
+            if (lbl > 0 && lbl < 64) {
+              if (rayScore[lbl] === 0) {
+                touched[touchedCount++] = lbl;
+              }
+              rayScore[lbl] += sal * dt;
+            }
+          }
+        }
+
+        const outIdx = v * projW + u;
+        softProj[outIdx] = sumSoft * dt;
+        boneProj[outIdx] = sumBone * dt;
+        finalizeRay(outIdx, touchedCount, bitmaskLo, bitmaskHi, primaryLabel);
+      }
+    }
+
+    return {
+      angleDeg: angle,
+      tiltDeg: tilt,
+      projW,
+      projH,
+      physW,
+      physH,
+      softProj,
+      boneProj,
+      bitmaskLo,
+      bitmaskHi,
+      primaryLabel,
+      edgeLabels: getProjectionEdgeLabels(angle, tilt),
+    };
+  }
+
+  // General 3D Path: oblicuo compuesto (angle % 90 !== 0 && tilt !== 0) con recorte exacto ray-box
+  const { u: uVec, v: vVec, d: dVec } = computeProjectionBasis(angle, tilt);
+  const [ux, uy] = uVec;
+  const [vx, vy, vz] = vVec;
+  const [dx, dy, dz] = dVec;
+
+  const boxX = nx * sx;
+  const boxYFull = ny * sy;
+  const boxY = yEff * sy;
+  const boxZ = nz * sz;
+
+  const widthMm = boxX * Math.abs(ux) + boxYFull * Math.abs(uy);
+  const heightMm = boxX * Math.abs(vx) + boxYFull * Math.abs(vy) + boxZ * Math.abs(vz);
+  const depthMm = boxX * Math.abs(dx) + boxYFull * Math.abs(dy) + boxZ * Math.abs(dz);
+
+  const dp = Math.max(Math.min(sx, sy, sz), Math.max(widthMm, heightMm) / 220);
+  const projW = Math.max(16, Math.round(widthMm / dp));
+  const projH = Math.max(16, Math.round(heightMm / dp));
+  const physW = projW * dp;
+  const physH = projH * dp;
+  const dt = Math.max(dp * 1.2, depthMm / 160);
+
+  const cxMm = boxX * 0.5;
+  const cyMm = boxYFull * 0.5;
+  const czMm = boxZ * 0.5;
+  const halfW = physW * 0.5;
+  const halfH = physH * 0.5;
+  const invSx = 1 / sx;
+  const invSy = 1 / sy;
+  const invSz = 1 / sz;
+
+  const totalPx = projW * projH;
+  const softProj = new Float32Array(totalPx);
+  const boneProj = new Float32Array(totalPx);
+  const bitmaskLo = new Uint32Array(totalPx);
+  const bitmaskHi = new Uint32Array(totalPx);
+  const primaryLabel = new Uint8Array(totalPx);
+
+  const invDx = Math.abs(dx) > 1e-8 ? 1 / dx : 0;
+  const invDy = Math.abs(dy) > 1e-8 ? 1 / dy : 0;
+  const invDz = Math.abs(dz) > 1e-8 ? 1 / dz : 0;
+
+  for (let v = 0; v < projH; v++) {
+    const vMm = (v + 0.5) * dp - halfH;
+    const vyX = cxMm + vMm * vx;
+    const vyY = cyMm + vMm * vy;
+    const oz = czMm + vMm * vz;
+
+    let tz0 = -Infinity;
+    let tz1 = Infinity;
+    if (invDz !== 0) {
+      const a = -oz * invDz;
+      const b = (boxZ - oz) * invDz;
+      tz0 = a < b ? a : b;
+      tz1 = a < b ? b : a;
+    } else if (oz < 0 || oz >= boxZ) {
+      continue;
+    }
+
+    const rowOff = v * projW;
+    for (let u = 0; u < projW; u++) {
+      const uMm = (u + 0.5) * dp - halfW;
+      const ox = vyX + uMm * ux;
+      const oy = vyY + uMm * uy;
+
+      let tx0 = -Infinity;
+      let tx1 = Infinity;
+      if (invDx !== 0) {
+        const a = -ox * invDx;
+        const b = (boxX - ox) * invDx;
+        tx0 = a < b ? a : b;
+        tx1 = a < b ? b : a;
+      } else if (ox < 0 || ox >= boxX) {
+        continue;
+      }
+
+      let ty0 = -Infinity;
+      let ty1 = Infinity;
+      if (invDy !== 0) {
+        const a = -oy * invDy;
+        const b = (boxY - oy) * invDy;
+        ty0 = a < b ? a : b;
+        ty1 = a < b ? b : a;
+      } else if (oy < 0 || oy >= boxY) {
+        continue;
+      }
+
+      const tMin = Math.max(tx0, ty0, tz0);
+      const tMax = Math.min(tx1, ty1, tz1);
+      if (tMax <= tMin + 1e-6) continue;
+
+      let sumSoft = 0;
+      let sumBone = 0;
+      let touchedCount = 0;
+
+      for (let t = tMin + 0.5 * dt; t < tMax; t += dt) {
+        const xi = Math.floor((ox + t * dx) * invSx);
+        const yi = Math.floor((oy + t * dy) * invSy);
+        const zi = Math.floor((oz + t * dz) * invSz);
+        if (xi < 0 || xi >= nx || yi < 0 || yi >= yEff || zi < 0 || zi >= nz) {
+          continue;
+        }
+        const volIdx = zi * strideZ + yi * nx + xi;
+        const hu = ctData[volIdx];
+        const lutIdx = hu - HU_MIN;
+        let muSoft;
+        let muBone;
+        let sal;
+        if (lutIdx >= 0 && lutIdx < HU_LUT_SIZE) {
+          muSoft = softLut[lutIdx];
+          muBone = boneLut[lutIdx];
+          sal = salienceLut[lutIdx];
+        } else {
+          muSoft = evalSoftAttenuation(hu);
+          muBone = evalBoneAttenuation(hu);
+          sal = evalSalience(hu, muBone);
+        }
+        sumSoft += muSoft;
+        sumBone += muBone;
+
+        if (hasLabels) {
+          const lbl = labelData[volIdx];
+          if (lbl > 0 && lbl < 64) {
+            if (rayScore[lbl] === 0) {
+              touched[touchedCount++] = lbl;
+            }
+            rayScore[lbl] += sal * dt;
+          }
+        }
+      }
+
+      const outIdx = rowOff + u;
+      softProj[outIdx] = sumSoft * dt;
+      boneProj[outIdx] = sumBone * dt;
+      finalizeRay(outIdx, touchedCount, bitmaskLo, bitmaskHi, primaryLabel);
+    }
+  }
+
   return {
     angleDeg: angle,
+    tiltDeg: tilt,
     projW,
     projH,
     physW,
@@ -513,7 +1028,7 @@ export function computeRadiographProjection({
     bitmaskLo,
     bitmaskHi,
     primaryLabel,
-    edgeLabels: getProjectionEdgeLabels(angle),
+    edgeLabels: getProjectionEdgeLabels(angle, tilt),
   };
 }
 

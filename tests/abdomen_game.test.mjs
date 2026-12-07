@@ -59,13 +59,17 @@ import {
 } from '../src/regions_data.js';
 import {
   XRAY_PROJECTIONS,
+  XRAY_PROJECTION_PRESETS,
   XRAY_PRESETS,
   detectPosteriorTableY,
+  computeProjectionBasis,
   computeRadiographProjection,
   renderRadiographGrayscale,
   pixelHasLabel,
   getOverlappingLabelsAt,
   resolveProjectionPresetName,
+  resolveTiltPresetName,
+  getProjectionEdgeLabels,
 } from '../src/xray_projector.js';
 import { createCTViewer2D } from '../src/ct_viewer_2d.js';
 
@@ -1147,6 +1151,10 @@ test('index.html includes Brain, MSK, Skull, Upper Limb, Lower Limb, RM Lumbar, 
   assert.match(html, /data-region="upper_limb_xray"/);
   assert.match(html, /data-region="lower_limb_xray"/);
   assert.match(html, /id="xrayProjectionGroup"/);
+  assert.match(html, /data-xray-proj="axial"/);
+  assert.match(html, /id="xrayYawTag"/);
+  assert.match(html, /id="xrayTiltRow"/);
+  assert.match(html, /id="xrayTiltSlider"/);
   assert.match(html, /id="ctPanelTitle"/);
   assert.match(html, /id="btnCtSharpen"/);
 });
@@ -3112,6 +3120,113 @@ test('xray_projector physics DRR handles table removal, 0/45/90/315 projections,
     assert.ok(pObl.primaryLabel.some((l) => l === 2));
   }
 
+  assert.deepEqual(XRAY_PROJECTION_PRESETS, {
+    frontal: { angleDeg: 0, tiltDeg: 0 },
+    oad: { angleDeg: 45, tiltDeg: 0 },
+    lateral: { angleDeg: 90, tiltDeg: 0 },
+    oai: { angleDeg: 315, tiltDeg: 0 },
+    axial: { angleDeg: 0, tiltDeg: 270 },
+  });
+  for (const [deg, expected] of [
+    [0, 'Neutro'],
+    [30, 'Cran'],
+    [90, 'Sup'],
+    [135, 'Post-S'],
+    [180, 'Inv'],
+    [225, 'Post-I'],
+    [270, 'Inf'],
+    [315, 'Caud'],
+  ]) {
+    assert.equal(resolveTiltPresetName(deg), expected);
+  }
+  const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  for (const [aDeg, tDeg] of [
+    [0, 270],
+    [45, 30],
+  ]) {
+    const basis = computeProjectionBasis(aDeg, tDeg);
+    assert.ok(Math.abs(dot3(basis.u, basis.u) - 1) < 1e-6);
+    assert.ok(Math.abs(dot3(basis.v, basis.v) - 1) < 1e-6);
+    assert.ok(Math.abs(dot3(basis.d, basis.d) - 1) < 1e-6);
+    assert.ok(Math.abs(dot3(basis.u, basis.v)) < 1e-6);
+    assert.ok(Math.abs(dot3(basis.u, basis.d)) < 1e-6);
+    assert.ok(Math.abs(dot3(basis.v, basis.d)) < 1e-6);
+  }
+  const bAxial = computeProjectionBasis(0, 270);
+  assert.ok(Math.abs(bAxial.u[0] - 1) < 1e-6 && Math.abs(bAxial.u[1]) < 1e-6 && Math.abs(bAxial.u[2]) < 1e-6);
+  assert.ok(Math.abs(bAxial.v[0]) < 1e-6 && Math.abs(bAxial.v[1] - 1) < 1e-6 && Math.abs(bAxial.v[2]) < 1e-6);
+  assert.ok(Math.abs(bAxial.d[0]) < 1e-6 && Math.abs(bAxial.d[1]) < 1e-6 && Math.abs(bAxial.d[2] - 1) < 1e-6);
+
+  assert.deepEqual(getProjectionEdgeLabels(0, 90), { left: 'D', right: 'I', top: 'P', bottom: 'A' });
+  assert.deepEqual(getProjectionEdgeLabels(0, 270), { left: 'D', right: 'I', top: 'A', bottom: 'P' });
+
+  const pTilt0_30 = computeRadiographProjection({
+    ctData,
+    labelData,
+    dims,
+    spacingMm,
+    angleDeg: 0,
+    tiltDeg: 30,
+    yTableCutoff: cutoff,
+  });
+  assert.equal(pTilt0_30.projW, nx);
+  assert.ok(pTilt0_30.projH > 0);
+  assert.ok(pTilt0_30.primaryLabel.some((l) => l === 2));
+
+  const pAxial270 = computeRadiographProjection({
+    ctData,
+    labelData,
+    dims,
+    spacingMm,
+    angleDeg: 0,
+    tiltDeg: 270,
+    yTableCutoff: cutoff,
+  });
+  assert.equal(pAxial270.projW, nx);
+  assert.equal(pAxial270.projH, ny);
+  assert.deepEqual(pAxial270.edgeLabels, { left: 'D', right: 'I', top: 'A', bottom: 'P' });
+  assert.ok(pAxial270.primaryLabel.some((l) => l === 2));
+  const couchAxIdx = 25 * nx + 7;
+  assert.equal(pAxial270.softProj[couchAxIdx], 0);
+  assert.equal(pAxial270.boneProj[couchAxIdx], 0);
+
+  const pSup90 = computeRadiographProjection({
+    ctData,
+    labelData,
+    dims,
+    spacingMm,
+    angleDeg: 0,
+    tiltDeg: 90,
+    yTableCutoff: cutoff,
+  });
+  assert.equal(pSup90.projW, nx);
+  assert.equal(pSup90.projH, ny);
+  assert.deepEqual(pSup90.edgeLabels, { left: 'D', right: 'I', top: 'P', bottom: 'A' });
+
+  const pLatTilt = computeRadiographProjection({
+    ctData,
+    labelData,
+    dims,
+    spacingMm,
+    angleDeg: 90,
+    tiltDeg: 30,
+    yTableCutoff: cutoff,
+  });
+  assert.ok(pLatTilt.projW > 0 && pLatTilt.projH > 0);
+  assert.ok(pLatTilt.primaryLabel.some((l) => l === 2));
+
+  const pDualObl = computeRadiographProjection({
+    ctData,
+    labelData,
+    dims,
+    spacingMm,
+    angleDeg: 45,
+    tiltDeg: 30,
+    yTableCutoff: cutoff,
+  });
+  assert.ok(pDualObl.projW > 0 && pDualObl.projH > 0);
+  assert.ok(pDualObl.primaryLabel.some((l) => l === 2));
+
   // Test all 4 presets including inversion polarity flip
   const rStd = renderRadiographGrayscale(p0, 'rx_standard');
   const rBone = renderRadiographGrayscale(p0, 'rx_bone');
@@ -3243,6 +3358,28 @@ test('createCTViewer2D supports xray viewerMode, projection/angle navigation, ov
     assert.equal(info.xrayAngleDeg, 90);
     info = viewer.stepSlice(1);
     assert.equal(info.xrayAngleDeg, 95);
+    assert.equal(info.xrayTiltDeg, 0);
+    assert.equal(info.tiltIndex, 0);
+
+    info = viewer.setXrayTilt(30);
+    assert.equal(info.xrayTiltDeg, 30);
+    assert.equal(info.tiltIndex, 6);
+
+    info = viewer.stepXrayTilt(-35);
+    assert.equal(info.xrayTiltDeg, 355);
+    assert.equal(info.tiltIndex, 71);
+
+    info = viewer.setXrayProjection('axial');
+    assert.equal(info.xrayAngleDeg, 0);
+    assert.equal(info.xrayTiltDeg, 270);
+
+    info = viewer.setXrayProjection('frontal');
+    assert.equal(info.xrayAngleDeg, 0);
+    assert.equal(info.xrayTiltDeg, 0);
+
+    info = viewer.setViewerMode('xray', { angleDeg: 45, tiltDeg: 30 });
+    assert.equal(info.xrayAngleDeg, 45);
+    assert.equal(info.xrayTiltDeg, 30);
 
     viewer.setXrayProjection('frontal');
     const centerSample = viewer.sampleAtClientPos(120, 120);
