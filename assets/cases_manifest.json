@@ -246,6 +246,29 @@
           "glbUrl": "./assets/abdomen_mri/amos_0590/organs_abdomen_mri.glb"
         }
       ]
+    },
+    "knee_mri": {
+      "defaultCaseId": "oks003",
+      "cases": [
+        {
+          "id": "oks003",
+          "label": "RM Rodilla 1 · OKS-003 (Izq)",
+          "description": "RM 3D isotrópica rodilla izquierda femenina (25 años): 4 huesos, 4 cartílagos articulares, 2 meniscos, 4 ligamentos y 2 tendones (16 estructuras)",
+          "metaUrl": "./assets/knee_mri/oks003/volume_meta.json",
+          "ctUrl": "./assets/knee_mri/oks003/ct_volume.i16.gz",
+          "labelUrl": "./assets/knee_mri/oks003/label_volume.u8.gz",
+          "glbUrl": "./assets/knee_mri/oks003/organs_knee_mri.glb"
+        },
+        {
+          "id": "oks008",
+          "label": "RM Rodilla 2 · OKS-008 (Der)",
+          "description": "RM 3D isotrópica rodilla derecha masculina (40 años): anatomía articular completa de rodilla (16 estructuras)",
+          "metaUrl": "./assets/knee_mri/oks008/volume_meta.json",
+          "ctUrl": "./assets/knee_mri/oks008/ct_volume.i16.gz",
+          "labelUrl": "./assets/knee_mri/oks008/label_volume.u8.gz",
+          "glbUrl": "./assets/knee_mri/oks008/organs_knee_mri.glb"
+        }
+      ]
     }
   }
 }

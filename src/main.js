@@ -113,6 +113,7 @@ async function initApp() {
     lower_limb: { defaultCaseId: '', cases: [] },
     lumbar_mri: { defaultCaseId: '', cases: [] },
     abdomen_mri: { defaultCaseId: '', cases: [] },
+    knee_mri: { defaultCaseId: '', cases: [] },
   };
   let defaultRegion = 'abdomen';
 

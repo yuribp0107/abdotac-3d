@@ -1,0 +1,214 @@
+{
+  "caseId": "oks008",
+  "specimenId": "oks008",
+  "side": "right",
+  "region": "knee_mri",
+  "modality": "MRI-3D-T1",
+  "source": "Open Knee(s) (CC-BY-4.0)",
+  "dims": [
+    166,
+    156,
+    261
+  ],
+  "spacingMm": [
+    0.801,
+    0.798,
+    0.799
+  ],
+  "worldBounds": {
+    "min": [
+      -0.32446,
+      0.12,
+      -0.30366
+    ],
+    "max": [
+      0.32446,
+      1.14,
+      0.30366
+    ]
+  },
+  "huRange": [
+    0,
+    1200
+  ],
+  "labelToId": {
+    "1": "femur_distal",
+    "2": "tibia_proximal",
+    "3": "rotula",
+    "4": "perone_proximal",
+    "5": "cartilago_femoral",
+    "6": "cartilago_tibial_medial",
+    "7": "cartilago_tibial_lateral",
+    "8": "cartilago_rotuliano",
+    "9": "menisco_medial",
+    "10": "menisco_lateral",
+    "11": "ligamento_cruzado_anterior",
+    "12": "ligamento_cruzado_posterior",
+    "13": "ligamento_colateral_medial",
+    "14": "ligamento_colateral_lateral",
+    "15": "tendon_rotuliano",
+    "16": "tendon_cuadriceps"
+  },
+  "organSlices": {
+    "femur_distal": {
+      "axial": 134,
+      "coronal": 92,
+      "sagittal": 64,
+      "axialRange": [
+        98,
+        239
+      ],
+      "voxels": 452839
+    },
+    "tibia_proximal": {
+      "axial": 83,
+      "coronal": 95,
+      "sagittal": 76,
+      "axialRange": [
+        15,
+        107
+      ],
+      "voxels": 300242
+    },
+    "rotula": {
+      "axial": 161,
+      "coronal": 32,
+      "sagittal": 88,
+      "axialRange": [
+        127,
+        180
+      ],
+      "voxels": 43496
+    },
+    "perone_proximal": {
+      "axial": 58,
+      "coronal": 124,
+      "sagittal": 38,
+      "axialRange": [
+        15,
+        81
+      ],
+      "voxels": 35553
+    },
+    "cartilago_femoral": {
+      "axial": 112,
+      "coronal": 128,
+      "sagittal": 71,
+      "axialRange": [
+        95,
+        157
+      ],
+      "voxels": 26298
+    },
+    "cartilago_tibial_medial": {
+      "axial": 93,
+      "coronal": 94,
+      "sagittal": 102,
+      "axialRange": [
+        85,
+        107
+      ],
+      "voxels": 5515
+    },
+    "cartilago_tibial_lateral": {
+      "axial": 99,
+      "coronal": 106,
+      "sagittal": 62,
+      "axialRange": [
+        88,
+        109
+      ],
+      "voxels": 7417
+    },
+    "cartilago_rotuliano": {
+      "axial": 155,
+      "coronal": 45,
+      "sagittal": 78,
+      "axialRange": [
+        137,
+        179
+      ],
+      "voxels": 10066
+    },
+    "menisco_medial": {
+      "axial": 95,
+      "coronal": 113,
+      "sagittal": 125,
+      "axialRange": [
+        91,
+        102
+      ],
+      "voxels": 5008
+    },
+    "menisco_lateral": {
+      "axial": 102,
+      "coronal": 119,
+      "sagittal": 38,
+      "axialRange": [
+        97,
+        109
+      ],
+      "voxels": 4217
+    },
+    "ligamento_cruzado_anterior": {
+      "axial": 105,
+      "coronal": 105,
+      "sagittal": 86,
+      "axialRange": [
+        98,
+        143
+      ],
+      "voxels": 2078
+    },
+    "ligamento_cruzado_posterior": {
+      "axial": 116,
+      "coronal": 114,
+      "sagittal": 93,
+      "axialRange": [
+        86,
+        125
+      ],
+      "voxels": 4263
+    },
+    "ligamento_colateral_medial": {
+      "axial": 122,
+      "coronal": 97,
+      "sagittal": 144,
+      "axialRange": [
+        60,
+        151
+      ],
+      "voxels": 4524
+    },
+    "ligamento_colateral_lateral": {
+      "axial": 107,
+      "coronal": 114,
+      "sagittal": 26,
+      "axialRange": [
+        62,
+        135
+      ],
+      "voxels": 858
+    },
+    "tendon_rotuliano": {
+      "axial": 118,
+      "coronal": 50,
+      "sagittal": 66,
+      "axialRange": [
+        43,
+        140
+      ],
+      "voxels": 15066
+    },
+    "tendon_cuadriceps": {
+      "axial": 209,
+      "coronal": 40,
+      "sagittal": 87,
+      "axialRange": [
+        171,
+        245
+      ],
+      "voxels": 17805
+    }
+  }
+}

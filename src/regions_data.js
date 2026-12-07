@@ -1,5 +1,5 @@
 /**
- * Definición multi-región (Abdomen, Tórax, Cerebro, MSK, Cráneo, Ext. Sup., Ext. Inf., RM Lumbar y RM Abdomen) para AbdoTAC 3D.
+ * Definición multi-región (Abdomen, Tórax, Cerebro, MSK, Cráneo, Ext. Sup., Ext. Inf., RM Lumbar, RM Abdomen y RM Rodilla) para AbdoTAC 3D.
  * Módulo ES puro sin dependencias de Three.js (compatible con node --test).
  */
 
@@ -21,6 +21,7 @@ export const VALID_REGIONS = Object.freeze([
   'lower_limb',
   'lumbar_mri',
   'abdomen_mri',
+  'knee_mri',
 ]);
 
 export const THORAX_COMPARTMENTS = Object.freeze({
@@ -3422,6 +3423,375 @@ export const ABDOMEN_MRI_ORGANS = Object.freeze([
   }),
 ]);
 
+export const KNEE_MRI_COMPARTMENTS = Object.freeze({
+  huesos_rodilla: Object.freeze({
+    id: 'huesos_rodilla',
+    name: 'Huesos de la Rodilla',
+    color: '#cbd5e1',
+    accent: '#e2e8f0',
+  }),
+  cartilago_articular: Object.freeze({
+    id: 'cartilago_articular',
+    name: 'Cartílago Articular',
+    color: '#38bdf8',
+    accent: '#7dd3fc',
+  }),
+  meniscos: Object.freeze({
+    id: 'meniscos',
+    name: 'Meniscos',
+    color: '#f59e0b',
+    accent: '#fcd34d',
+  }),
+  ligamentos_tendones: Object.freeze({
+    id: 'ligamentos_tendones',
+    name: 'Ligamentos y Tendones',
+    color: '#f43f5e',
+    accent: '#fda4af',
+  }),
+});
+
+export const KNEE_MRI_WINDOWS = Object.freeze({
+  knee_t1: Object.freeze({
+    id: 'knee_t1',
+    label: 'Rodilla 3D',
+    shortLabel: 'Rodilla',
+    ww: 820,
+    wl: 420,
+  }),
+  cartilage: Object.freeze({
+    id: 'cartilage',
+    label: 'Cartílago / Interfaz',
+    shortLabel: 'Cartílago',
+    ww: 460,
+    wl: 360,
+  }),
+  ligaments: Object.freeze({
+    id: 'ligaments',
+    label: 'Meniscos / Ligamentos',
+    shortLabel: 'Ligam.',
+    ww: 520,
+    wl: 240,
+  }),
+  wide: Object.freeze({
+    id: 'wide',
+    label: 'Rango Amplio',
+    shortLabel: 'Amplia',
+    ww: 1150,
+    wl: 550,
+  }),
+});
+
+export const KNEE_MRI_ORGANS = Object.freeze([
+  Object.freeze({
+    labelIndex: 1,
+    id: 'femur_distal',
+    name: 'Fémur Distal',
+    latin: 'Os femoris (extremitas distalis)',
+    compartment: 'huesos_rodilla',
+    colorHex: '#e2e8f0',
+    difficulty: 1,
+    huTypical: 'RM T1: médula ósea epifisaria hiperintensa con cortical negra',
+    explodeOffset: Object.freeze([0.0, 0.22, 0.0]),
+    cameraOffset: Object.freeze([0.48, 0.18, 0.36]),
+    description:
+      'Extremidad distal ensanchada del fémur, formada por los cóndilos femoral medial y lateral separados posteriormente por la escotadura intercondílea y unidos anteriormente en la tróclea femoral.',
+    ctLandmarks:
+      'Epífisis superior de la articulación; en T1 su hueso esponjoso es muy brillante por la médula grasa, delineado por un halo cortical fino negro bajo el cartílago femoral.',
+    clinicalPearl:
+      'El cóndilo femoral medial desciende ligeramente más que el lateral en coronal y se articula con la cara patelar asimétrica de la tróclea femoral.',
+    clue: 'Gran hueso epifisario superior de la rodilla con dos cóndilos y una tróclea anterior.',
+  }),
+  Object.freeze({
+    labelIndex: 2,
+    id: 'tibia_proximal',
+    name: 'Tibia Proximal',
+    latin: 'Tibia (extremitas proximalis)',
+    compartment: 'huesos_rodilla',
+    colorHex: '#cbd5e1',
+    difficulty: 1,
+    huTypical: 'RM T1: médula ósea epifisaria brillante y mesetas tibiales delimitadas',
+    explodeOffset: Object.freeze([0.0, -0.22, 0.0]),
+    cameraOffset: Object.freeze([0.48, -0.14, 0.36]),
+    description:
+      'Extremo proximal de la tibia con los platillos o mesetas tibiales medial (cóncava) y lateral (ligeramente convexa), separados por la eminencia intercondílea con las espinas tibiales.',
+    ctLandmarks:
+      'Epífisis inferior principal que soporta la carga axial; en su cara anterior destaca la tuberosidad tibial donde se inserta el tendón rotuliano.',
+    clinicalPearl:
+      'En secuencias con saturación grasa, un patrón de contusión ósea en "beso" entre el cóndilo femoral lateral y el platillo tibial posterolateral es clásico de rotura aguda del LCA.',
+    clue: 'Hueso principal inferior que forma los dos platillos articulares de la rodilla.',
+  }),
+  Object.freeze({
+    labelIndex: 3,
+    id: 'rotula',
+    name: 'Rótula (Patela)',
+    latin: 'Patella',
+    compartment: 'huesos_rodilla',
+    colorHex: '#f1f5f9',
+    difficulty: 1,
+    huTypical: 'RM T1: médula esponjosa hiperintensa encapsulada en cortical hipointensa',
+    explodeOffset: Object.freeze([0.0, 0.05, 0.24]),
+    cameraOffset: Object.freeze([0.44, 0.06, 0.38]),
+    description:
+      'El mayor hueso sesamoideo del cuerpo humano, engastado en el aparato extensor de la rodilla por delante de la tróclea femoral.',
+    ctLandmarks:
+      'Situada en el plano más anterior de la articulación, entre la inserción proximal del tendón del cuádriceps y el origen distal del tendón rotuliano.',
+    clinicalPearl:
+      'La relación entre la longitud del tendón rotuliano y el diámetro diagonal rotuliano (índice de Insall-Salvati, normal 0.8–1.2) permite diagnosticar patela alta o baja.',
+    clue: 'Hueso sesamoideo anterior deslizable frente a la tróclea femoral.',
+  }),
+  Object.freeze({
+    labelIndex: 4,
+    id: 'perone_proximal',
+    name: 'Peroné (Fíbula) Proximal',
+    latin: 'Fibula (caput et collum)',
+    compartment: 'huesos_rodilla',
+    colorHex: '#94a3b8',
+    difficulty: 2,
+    huTypical: 'RM T1: médula ósea brillante posterolateral a la tibia',
+    explodeOffset: Object.freeze([0.16, -0.22, -0.10]),
+    cameraOffset: Object.freeze([0.48, -0.12, -0.24]),
+    description:
+      'Cabeza y tercio proximal del peroné, articulados con el cóndilo tibial lateral en la articulación tibioperonea proximal sin participar directamente en la carga tibiofemoral.',
+    ctLandmarks:
+      'Situado en la vertiente posterolateral e inferior de la rodilla; su vértice estiloides recibe la inserción del ligamento colateral lateral y el bíceps femoral.',
+    clinicalPearl:
+      'El nervio peroneo común rodea directamente el cuello del peroné, haciéndolo vulnerable a neuropraxia tras luxaciones de rodilla o lesiones de la esquina posterolateral.',
+    clue: 'Hueso delgado posterolateral y por debajo del platillo tibial externo, inserción del LCL.',
+  }),
+  Object.freeze({
+    labelIndex: 5,
+    id: 'cartilago_femoral',
+    name: 'Cartílago Articular Femoral',
+    latin: 'Cartilago articularis femoris',
+    compartment: 'cartilago_articular',
+    colorHex: '#38bdf8',
+    defaultOpacity: 0.85,
+    difficulty: 1,
+    huTypical: 'RM T1: banda laminar continua de señal intermedia sobre cóndilos y tróclea',
+    explodeOffset: Object.freeze([0.0, 0.14, 0.02]),
+    cameraOffset: Object.freeze([0.42, 0.08, 0.36]),
+    description:
+      'Capa lisa de cartílago hialino que recubre ambos cóndilos femorales y el surco troclear anterior para distribuir cargas y reducir la fricción articular.',
+    ctLandmarks:
+      'Ribete curvo de señal gris intermedia interpuesto inmediatamente por debajo de la cortical negra distal del fémur.',
+    clinicalPearl:
+      'La RM de alta resolución permite graduar defectos condrales focales y adelgazamiento osteoartrítico en los compartimentos medial, lateral y troclear.',
+    clue: 'Manto curvo de cartílago hialino que tapiza los cóndilos femorales y la tróclea.',
+  }),
+  Object.freeze({
+    labelIndex: 6,
+    id: 'cartilago_tibial_medial',
+    name: 'Cartílago Articular Tibial Medial',
+    latin: 'Cartilago articularis tibiae medialis',
+    compartment: 'cartilago_articular',
+    colorHex: '#0ea5e9',
+    defaultOpacity: 0.88,
+    difficulty: 2,
+    huTypical: 'RM T1: banda articular cóncava de señal intermedia en el platillo medial',
+    explodeOffset: Object.freeze([-0.08, -0.10, 0.0]),
+    cameraOffset: Object.freeze([-0.40, 0.04, 0.36]),
+    description:
+      'Revestimiento condral hialino del platillo tibial medial, de perfil ligeramente cóncavo para acoger el cóndilo femoral medial y protegido periféricamente por el menisco medial.',
+    ctLandmarks:
+      'Lámina de señal intermedia apoyada directamente sobre la cortical subcondral medial de la tibia y cubierta en su periferia por el menisco medial.',
+    clinicalPearl:
+      'El compartimento tibiofemoral medial soporta ~60 % de la carga durante la marcha y es el sitio más frecuente de desgaste condral en gonartrosis en varo.',
+    clue: 'Revestimiento cartilaginoso del platillo tibial medial, cóncavo y debajo del menisco interno.',
+  }),
+  Object.freeze({
+    labelIndex: 7,
+    id: 'cartilago_tibial_lateral',
+    name: 'Cartílago Articular Tibial Lateral',
+    latin: 'Cartilago articularis tibiae lateralis',
+    compartment: 'cartilago_articular',
+    colorHex: '#0284c7',
+    defaultOpacity: 0.88,
+    difficulty: 2,
+    huTypical: 'RM T1: capa cartilaginosa convexa de señal intermedia en el platillo lateral',
+    explodeOffset: Object.freeze([0.08, -0.10, 0.0]),
+    cameraOffset: Object.freeze([0.40, 0.04, 0.36]),
+    description:
+      'Cartílago hialino del platillo tibial lateral, ligeramente convexo anteroposteriormente y más grueso en su zona central descubierta por el menisco lateral.',
+    ctLandmarks:
+      'Lámina de señal intermedia sobre la meseta tibial externa, del mismo lado que la cabeza del peroné y el LCL.',
+    clinicalPearl:
+      'A diferencia del platillo medial, el cartílago tibial lateral es más grueso para compensar la congruencia convexa con el cóndilo femoral lateral.',
+    clue: 'Capa articular sobre el platillo tibial externo, del mismo lado que el peroné.',
+  }),
+  Object.freeze({
+    labelIndex: 8,
+    id: 'cartilago_rotuliano',
+    name: 'Cartílago Articular Rotuliano',
+    latin: 'Cartilago articularis patellae',
+    compartment: 'cartilago_articular',
+    colorHex: '#7dd3fc',
+    defaultOpacity: 0.88,
+    difficulty: 2,
+    huTypical: 'RM T1: banda condral muy gruesa (hasta 5–6 mm) de señal intermedia posterior a la rótula',
+    explodeOffset: Object.freeze([0.0, 0.05, 0.16]),
+    cameraOffset: Object.freeze([0.42, 0.06, 0.32]),
+    description:
+      'El cartílago articular más grueso del cuerpo humano, tapizando las carillas medial, lateral y crestal de la cara posterior de la rótula frente a la tróclea femoral.',
+    ctLandmarks:
+      'Cojín semicircular de señal gris intermedia adherido a la cara posterior de la rótula y confrontado con la tróclea del cartílago femoral.',
+    clinicalPearl:
+      'La condromalacia rotuliana se manifiesta precozmente como abombamiento, fisuras lineales hiperintensas en T2/DP o pérdida de grosor del cartílago retropatelar.',
+    clue: 'Gruesa capa de cartílago adherida a la cara posterior de la rótula.',
+  }),
+  Object.freeze({
+    labelIndex: 9,
+    id: 'menisco_medial',
+    name: 'Menisco Medial (Interno)',
+    latin: 'Meniscus medialis',
+    compartment: 'meniscos',
+    colorHex: '#f59e0b',
+    difficulty: 1,
+    huTypical: 'RM T1: fibrocartílago hipointenso (negro) en forma de «C» abierta y cuña triangular',
+    explodeOffset: Object.freeze([-0.14, 0.0, 0.04]),
+    cameraOffset: Object.freeze([-0.42, 0.06, 0.34]),
+    description:
+      'Fibrocartílago semilunar en forma de «C» abierta con cuerno posterior notablemente más ancho que el anterior, firmemente anclado a la cápsula y al ligamento colateral medial.',
+    ctLandmarks:
+      'En los cortes sagitales mediales aparece como dos triángulos negros (cuernos anterior y posterior) enfrentados vértice con vértice entre fémur y tibia mediales.',
+    clinicalPearl:
+      'Su escasa movilidad por estar adherido al LCM lo hace mucho más propenso a roturas (especialmente del cuerno posterior y raíz posterior) que el menisco lateral.',
+    clue: 'Menisco interno en forma de «C» abierta con cuerno posterior más ancho, adherido al LCM.',
+  }),
+  Object.freeze({
+    labelIndex: 10,
+    id: 'menisco_lateral',
+    name: 'Menisco Lateral (Externo)',
+    latin: 'Meniscus lateralis',
+    compartment: 'meniscos',
+    colorHex: '#fbbf24',
+    difficulty: 1,
+    huTypical: 'RM T1: fibrocartílago hipointenso en anillo cerrado casi simétrico',
+    explodeOffset: Object.freeze([0.14, 0.0, 0.04]),
+    cameraOffset: Object.freeze([0.42, 0.06, 0.34]),
+    description:
+      'Fibrocartílago externo de radio más cerrado y uniforme ("en O" incompleta) que cubre un mayor porcentaje del platillo tibial lateral, sin unirse al LCL por el paso del tendón poplíteo.',
+    ctLandmarks:
+      'En sagital externo sus cuernos anterior y posterior muestran altura similar («corbata de moño»); situado del mismo lado que el peroné y el LCL.',
+    clinicalPearl:
+      'Un menisco lateral discoide congénito pierde la forma semilunar y muestra continuidad en > 3 cortes sagitales contiguos de 4 mm en "pajarita".',
+    clue: 'Menisco externo en anillo casi cerrado de espesor uniforme, del lado del peroné.',
+  }),
+  Object.freeze({
+    labelIndex: 11,
+    id: 'ligamento_cruzado_anterior',
+    name: 'Ligamento Cruzado Anterior (LCA)',
+    latin: 'Ligamentum cruciatum anterius',
+    compartment: 'ligamentos_tendones',
+    colorHex: '#f43f5e',
+    difficulty: 1,
+    huTypical: 'RM T1: banda oblicua estriada hipointensa paralela al techo de Blumensaat',
+    explodeOffset: Object.freeze([0.0, 0.04, 0.04]),
+    cameraOffset: Object.freeze([0.40, 0.08, 0.30]),
+    description:
+      'Principal estabilizador frente a la traslación tibial anterior y rotación interna; discurre oblicuamente desde la cara medial del cóndilo femoral lateral hasta el área intercondílea anterior tibial.',
+    ctLandmarks:
+      'Banda recta en la escotadura intercondílea central, anterior al LCP, con fibras oblicuas hacia adelante e inferiormente (~45–55°) paralelas a la línea de Blumensaat.',
+    clinicalPearl:
+      'La discontinuidad focal, orientación horizontalizada u edema difuso ("signo de la escotadura vacía") en sagital/coronal confirman la rotura completa del LCA.',
+    clue: 'Ligamento intraarticular oblicuo desde cóndilo externo posterior hacia meseta tibial anterior.',
+  }),
+  Object.freeze({
+    labelIndex: 12,
+    id: 'ligamento_cruzado_posterior',
+    name: 'Ligamento Cruzado Posterior (LCP)',
+    latin: 'Ligamentum cruciatum posterius',
+    compartment: 'ligamentos_tendones',
+    colorHex: '#e11d48',
+    difficulty: 1,
+    huTypical: 'RM T1: cordón grueso y homogéneamente negro en curva de «palo de hockey»',
+    explodeOffset: Object.freeze([0.0, 0.02, -0.06]),
+    cameraOffset: Object.freeze([0.40, 0.08, -0.32]),
+    description:
+      'Ligamento más grueso y resistente de la rodilla; limita el desplazamiento tibial posterior extendiéndose desde la cara lateral del cóndilo femoral medial hacia el borde posterior tibial.',
+    ctLandmarks:
+      'Cordón posterior al LCA en el centro articular, característico por su arco cóncavo hacia delante y su señal negra densa y uniforme en extensión.',
+    clinicalPearl:
+      'En flexión pasiva o reposo normal adopta una curva suave; una señal focal intrasustancia y engrosamiento > 7 mm en sagital sugieren desgarro del LCP.',
+    clue: 'Ligamento grueso y muy oscuro en forma de «palo de hockey», posterior al LCA.',
+  }),
+  Object.freeze({
+    labelIndex: 13,
+    id: 'ligamento_colateral_medial',
+    name: 'Ligamento Colateral Medial (LCM)',
+    latin: 'Ligamentum collaterale tibiale',
+    compartment: 'ligamentos_tendones',
+    colorHex: '#a855f7',
+    difficulty: 2,
+    huTypical: 'RM T1: banda plana hipointensa medial que une epicóndilo medial y tibia',
+    explodeOffset: Object.freeze([-0.20, 0.0, 0.0]),
+    cameraOffset: Object.freeze([-0.46, 0.06, 0.24]),
+    description:
+      'Complejo ligamentoso plano en el flanco interno de la rodilla (fascículos superficial y profundo meniscofemoral/meniscotibial), principal freno frente al estrés en valgo.',
+    ctLandmarks:
+      'Visible de arriba abajo en cortes coronales mediales como una cinta negra adherida a la cara externa del menisco medial.',
+    clinicalPearl:
+      'La "tríada desgraciada de O’Donoghue" asocia rotura del LCA, lesión del LCM y desgarro meniscal tras traumatismo en valgo y rotación.',
+    clue: 'Banda laminar vertical en el borde interno de la rodilla, fusionada al menisco medial.',
+  }),
+  Object.freeze({
+    labelIndex: 14,
+    id: 'ligamento_colateral_lateral',
+    name: 'Ligamento Colateral Lateral (LCL)',
+    latin: 'Ligamentum collaterale fibulare',
+    compartment: 'ligamentos_tendones',
+    colorHex: '#c084fc',
+    difficulty: 2,
+    huTypical: 'RM T1: cordón redondeado hipointenso extracapsular hacia la cabeza del peroné',
+    explodeOffset: Object.freeze([0.20, 0.0, -0.04]),
+    cameraOffset: Object.freeze([0.46, 0.06, -0.22]),
+    description:
+      'Cordón fibroso tenso del compartimento externo que desciende oblicuamente posterior desde el epicóndilo femoral lateral hasta la cara lateral de la cabeza del peroné, separado del menisco lateral.',
+    ctLandmarks:
+      'Trayecto oblicuo superoanterior a inferoposterior en cortes coronales y sagitales externos hasta confluir en la cabeza del peroné junto al tendón del bíceps.',
+    clinicalPearl:
+      'A diferencia del LCM, el LCL es extracapsular y no se inserta en el menisco lateral; raramente se lesiona de forma aislada fuera de lesiones posterolaterales.',
+    clue: 'Cordón fibroso externo que baja oblicuo desde el fémur hasta la cabeza del peroné.',
+  }),
+  Object.freeze({
+    labelIndex: 15,
+    id: 'tendon_rotuliano',
+    name: 'Tendón / Ligamento Rotuliano',
+    latin: 'Ligamentum patellae',
+    compartment: 'ligamentos_tendones',
+    colorHex: '#34d399',
+    difficulty: 1,
+    huTypical: 'RM T1: cinta plana y densa muy hipointensa desde ápex rotuliano a tuberosidad tibial',
+    explodeOffset: Object.freeze([0.0, -0.08, 0.24]),
+    cameraOffset: Object.freeze([0.44, -0.02, 0.40]),
+    description:
+      'Continuación distal del aparato extensor desde el polo inferior de la rótula hasta la tuberosidad anterior de la tibia (TAT), inmediatamente anterior a la grasa de Hoffa.',
+    ctLandmarks:
+      'Cinta longitudinal anterior en plano sagital medio, rectilínea y negra, situada detrás del tejido subcutáneo y por delante del cuerpo adiposo infrapatelar.',
+    clinicalPearl:
+      'La tendinopatía rotuliana proximal ("rodilla del saltador") produce engrosamiento focal y señal hiperintensa en el polo inferior rotuliano.',
+    clue: 'Cinta tendinosa anterior que une el vértice inferior de la rótula con la tibia proximal.',
+  }),
+  Object.freeze({
+    labelIndex: 16,
+    id: 'tendon_cuadriceps',
+    name: 'Tendón del Cuádriceps',
+    latin: 'Tendo musculi quadricipitis femoris',
+    compartment: 'ligamentos_tendones',
+    colorHex: '#10b981',
+    difficulty: 2,
+    huTypical: 'RM T1: banda multilaminar hipointensa superior a la rótula',
+    explodeOffset: Object.freeze([0.0, 0.16, 0.20]),
+    cameraOffset: Object.freeze([0.44, 0.14, 0.38]),
+    description:
+      'Tendón ancho formado por la convergencia trifascicular del recto femoral, vasto medial/lateral y vasto intermedio, insertado en la base o polo superior de la rótula.',
+    ctLandmarks:
+      'Estructura laminar hipointensa en la región anterior suprapatelar, justo por encima del receso articular suprarrotuliano y anterior a la diáfisis femoral.',
+    clinicalPearl:
+      'En RM sagital se distingue normalmente su arquitectura estratificada en capas trilaminares con finas vetas grasas interfasciculares.',
+    clue: 'Tendón ancho anterior situado inmediatamente por encima del polo superior de la rótula.',
+  }),
+]);
+
 export const REGIONS = Object.freeze({
   abdomen: Object.freeze({
     id: 'abdomen',
@@ -3683,6 +4053,35 @@ export const REGIONS = Object.freeze({
     compartments: ABDOMEN_MRI_COMPARTMENTS,
     windows: ABDOMEN_MRI_WINDOWS,
     organs: ABDOMEN_MRI_ORGANS,
+  }),
+  knee_mri: Object.freeze({
+    id: 'knee_mri',
+    label: 'RM Rodilla',
+    modality: 'mri',
+    defaultPlane: 'sagittal',
+    brandTitle: 'AbdoTAC 3D · RM Rodilla',
+    brandSubtitle: 'Correlación RM 3D Isotrópica + Anatomía Articular de Rodilla',
+    pageTitle: 'AbdoTAC 3D · RM Rodilla — Atlas Articular RM 3D + PACS',
+    viewerTitle: 'Visor RM 2D (3D T1)',
+    intensityLabel: 'RM T1',
+    detailIntensityPrefix: 'Señal RM',
+    landmarksLabel: 'Referencias en RM',
+    listTitle: 'Estructuras articulares',
+    searchPlaceholder: 'Buscar hueso, cartílago, menisco o ligamento...',
+    focusButtonLabel: 'Sincronizar corte RM y cámara 3D',
+    hoverPrompt: 'Pasa el cursor por la RM',
+    attributionPrefix: 'RM Rodilla real (3D T1): Open Knee(s)',
+    attributionSource: 'RM Rodilla real (3D T1): Open Knee(s)',
+    attributionCaseSeparator: ' · ',
+    attributionLicense: 'CC-BY-4.0',
+    emptyTitle: 'Explora la articulación de la rodilla en RM 3D',
+    emptyDesc:
+      'Haz clic en huesos, cartílagos articulares, meniscos, ligamentos cruzados/colaterales o tendones en la RM 2D o el modelo 3D.',
+    defaultWindow: 'knee_t1',
+    storageKey: 'abdo_tac_3d_knee_mri_progress_v1',
+    compartments: KNEE_MRI_COMPARTMENTS,
+    windows: KNEE_MRI_WINDOWS,
+    organs: KNEE_MRI_ORGANS,
   }),
 });
 

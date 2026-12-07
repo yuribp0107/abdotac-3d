@@ -138,6 +138,13 @@
       line-height: 1.1;
     }
 
+    .region-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
     .seg-group {
       display: inline-flex;
       align-items: center;
@@ -146,6 +153,31 @@
       background: rgba(15, 23, 42, 0.78);
       border: 1px solid rgba(148, 163, 184, 0.18);
       border-radius: 10px;
+    }
+
+    .seg-group.region-group {
+      flex-wrap: wrap;
+    }
+
+    .seg-tag {
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #67e8f9;
+      background: rgba(34, 211, 238, 0.12);
+      border: 1px solid rgba(34, 211, 238, 0.28);
+      padding: 3px 6px;
+      border-radius: 6px;
+      margin: 0 2px;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .seg-tag.mri {
+      color: #6ee7b7;
+      background: rgba(52, 211, 153, 0.14);
+      border-color: rgba(52, 211, 153, 0.34);
     }
 
     .seg-btn {
@@ -1372,16 +1404,23 @@
         </div>
       </div>
 
-      <div class="seg-group" aria-label="Región anatómica">
-        <button type="button" class="seg-btn active" data-region="abdomen">Abdomen</button>
-        <button type="button" class="seg-btn" data-region="thorax">Tórax</button>
-        <button type="button" class="seg-btn" data-region="brain">Cerebro</button>
-        <button type="button" class="seg-btn" data-region="msk">MSK</button>
-        <button type="button" class="seg-btn" data-region="skull">Cráneo</button>
-        <button type="button" class="seg-btn" data-region="upper_limb" title="Extremidad Superior (Hombro, Brazo, Antebrazo y Mano)">Ext. Sup.</button>
-        <button type="button" class="seg-btn" data-region="lower_limb" title="Extremidad Inferior (Cadera, Muslo, Pierna y Pie)">Ext. Inf.</button>
-        <button type="button" class="seg-btn" data-region="lumbar_mri" title="RM T2-SPACE Columna Lumbar (SPIDER)">RM Lumbar</button>
-        <button type="button" class="seg-btn" data-region="abdomen_mri" title="RM T1 Abdomen Multi-Órgano (AMOS22)">RM Abdomen</button>
+      <div class="region-bar" aria-label="Selector de regiones anatómicas">
+        <div class="seg-group region-group" aria-label="Regiones TAC">
+          <span class="seg-tag">TAC</span>
+          <button type="button" class="seg-btn active" data-region="abdomen">Abdomen</button>
+          <button type="button" class="seg-btn" data-region="thorax">Tórax</button>
+          <button type="button" class="seg-btn" data-region="msk">MSK</button>
+          <button type="button" class="seg-btn" data-region="skull">Cráneo</button>
+          <button type="button" class="seg-btn" data-region="upper_limb" title="Extremidad Superior (Hombro, Brazo, Antebrazo y Mano)">Ext. Sup.</button>
+          <button type="button" class="seg-btn" data-region="lower_limb" title="Extremidad Inferior (Cadera, Muslo, Pierna y Pie)">Ext. Inf.</button>
+        </div>
+        <div class="seg-group region-group" aria-label="Regiones RM">
+          <span class="seg-tag mri">RM</span>
+          <button type="button" class="seg-btn" data-region="brain">Cerebro</button>
+          <button type="button" class="seg-btn" data-region="lumbar_mri" title="RM T2-SPACE Columna Lumbar (SPIDER)">Lumbar</button>
+          <button type="button" class="seg-btn" data-region="abdomen_mri" title="RM T1 Abdomen Multi-Órgano (AMOS22)">Abdomen</button>
+          <button type="button" class="seg-btn" data-region="knee_mri" title="RM 3D Rodilla — Articulación completa (Open Knee(s))">Rodilla</button>
+        </div>
       </div>
 
       <nav class="seg-group" aria-label="Modos de estudio">

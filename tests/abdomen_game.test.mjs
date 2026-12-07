@@ -43,6 +43,9 @@ import {
   ABDOMEN_MRI_COMPARTMENTS,
   ABDOMEN_MRI_WINDOWS,
   ABDOMEN_MRI_ORGANS,
+  KNEE_MRI_COMPARTMENTS,
+  KNEE_MRI_WINDOWS,
+  KNEE_MRI_ORGANS,
   REGIONS,
   VALID_REGIONS,
   getRegionOrganById,
@@ -1111,7 +1114,7 @@ test('cases_manifest.json brain cases have valid MRI T1/label volumes, 16 struct
   }
 });
 
-test('index.html includes Brain, MSK, Skull, Upper Limb, Lower Limb, RM Lumbar & RM Abdomen region selectors, ctPanelTitle header, and PACS sharpen toggle', async () => {
+test('index.html includes Brain, MSK, Skull, Upper Limb, Lower Limb, RM Lumbar, RM Abdomen & RM Rodilla region selectors, ctPanelTitle header, and PACS sharpen toggle', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const html = await fs.readFile(path.resolve(testDir, '../index.html'), 'utf8');
   assert.match(html, /data-region="brain"/);
@@ -1121,16 +1124,25 @@ test('index.html includes Brain, MSK, Skull, Upper Limb, Lower Limb, RM Lumbar &
   assert.match(html, /data-region="lower_limb"/);
   assert.match(html, /data-region="lumbar_mri"/);
   assert.match(html, /data-region="abdomen_mri"/);
+  assert.match(html, /data-region="knee_mri"/);
   assert.match(html, /id="ctPanelTitle"/);
   assert.match(html, /id="btnCtSharpen"/);
 });
 
-test('Generated volume_meta.json assets have native 1.0mm brain, <=1.05mm lumbar MRI & axial skull, <=1.75mm abdomen MRI, <=1.95mm axial limb, and <=1.6mm axial abdomen/thorax/MSK spacing', async () => {
+test('Generated volume_meta.json assets have <=0.90mm knee MRI, native 1.0mm brain, <=1.05mm lumbar MRI & axial skull, <=1.75mm abdomen MRI, <=1.95mm axial limb, and <=1.6mm axial abdomen/thorax/MSK spacing', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const rootDir = path.resolve(testDir, '..');
   const manifest = JSON.parse(
     await fs.readFile(path.join(rootDir, 'assets/cases_manifest.json'), 'utf8')
   );
+
+  for (const entry of manifest.regions.knee_mri.cases) {
+    const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
+    assert.ok(Array.isArray(meta.spacingMm) && meta.spacingMm.length === 3);
+    for (const sp of meta.spacingMm) {
+      assert.ok(sp <= 0.90, `${entry.id} knee_mri spacing ${sp}mm exceeds 0.90mm`);
+    }
+  }
 
   for (const entry of manifest.regions.brain.cases) {
     const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
@@ -1884,7 +1896,7 @@ test('cases_manifest.json upper_limb cases have valid CT/label volumes, 23 struc
   }
 });
 
-test('formatRegionAttribution formats accurate non-duplicated attributions for all 9 regions and REGIONS defines frozen UI strings', () => {
+test('formatRegionAttribution formats accurate non-duplicated attributions for all 10 regions and REGIONS defines frozen UI strings', () => {
   assert.equal(Object.isFrozen(REGIONS), true);
   assert.deepEqual(VALID_REGIONS, [
     'abdomen',
@@ -1896,6 +1908,7 @@ test('formatRegionAttribution formats accurate non-duplicated attributions for a
     'lower_limb',
     'lumbar_mri',
     'abdomen_mri',
+    'knee_mri',
   ]);
 
   const requiredUiFields = [
@@ -1911,6 +1924,7 @@ test('formatRegionAttribution formats accurate non-duplicated attributions for a
     brain: 'Referencias en RM T1',
     lumbar_mri: 'Referencias en RM T2',
     abdomen_mri: 'Referencias en RM',
+    knee_mri: 'Referencias en RM',
   };
   for (const regionId of VALID_REGIONS) {
     const cfg = REGIONS[regionId];
@@ -2016,6 +2030,14 @@ test('formatRegionAttribution formats accurate non-duplicated attributions for a
   assert.equal(
     formatRegionAttribution('abdomen_mri', ''),
     'RM Abdomen real: AMOS22 Dataset (CC-BY-4.0)'
+  );
+  assert.equal(
+    formatRegionAttribution('knee_mri', 'oks003'),
+    'RM Rodilla real (3D T1): Open Knee(s) · oks003 (CC-BY-4.0)'
+  );
+  assert.equal(
+    formatRegionAttribution('knee_mri', ''),
+    'RM Rodilla real (3D T1): Open Knee(s) (CC-BY-4.0)'
   );
 
   assert.equal(
@@ -2290,7 +2312,7 @@ test('index.html, src/main.js, src/regions_data.js, and src/organs_builder.js en
     fs.readFile(path.join(rootDir, 'src/organs_builder.js'), 'utf8'),
   ]);
 
-  // Regions header comment lists all 9 regions
+  // Regions header comment lists all 10 regions
   const headerComment = regionsSrc.slice(0, 300);
   for (const label of [
     'Abdomen',
@@ -2302,6 +2324,7 @@ test('index.html, src/main.js, src/regions_data.js, and src/organs_builder.js en
     'Ext. Inf.',
     'RM Lumbar',
     'RM Abdomen',
+    'RM Rodilla',
   ]) {
     assert.ok(headerComment.includes(label), `src/regions_data.js header missing "${label}"`);
   }
@@ -2609,4 +2632,155 @@ test('cases_manifest.json abdomen_mri cases have valid MRI T1/label volumes, 13 
     }
   }
 });
+
+test('KNEE_MRI_ORGANS defines 16 knee MRI structures (1..16) and passes validateRegionDataset + KNEE_MRI_WINDOWS', () => {
+  assert.equal(KNEE_MRI_ORGANS.length, 16);
+  assert.deepEqual(
+    KNEE_MRI_ORGANS.map((o) => o.labelIndex),
+    Array.from({ length: 16 }, (_, i) => i + 1)
+  );
+  const res = validateRegionDataset(KNEE_MRI_ORGANS, KNEE_MRI_COMPARTMENTS);
+  assert.equal(res.valid, true, `Knee MRI validation errors: ${res.errors.join('; ')}`);
+  assert.equal(res.errors.length, 0);
+
+  assert.equal(Object.isFrozen(KNEE_MRI_WINDOWS), true);
+  assert.ok(KNEE_MRI_WINDOWS.knee_t1);
+  assert.equal(REGIONS.knee_mri.modality, 'mri');
+  assert.equal(REGIONS.knee_mri.defaultWindow, 'knee_t1');
+  assert.equal(REGIONS.knee_mri.defaultPlane, 'sagittal');
+
+  assert.equal(getRegionOrganById('knee_mri', 'ligamento_cruzado_anterior')?.labelIndex, 11);
+  assert.equal(getRegionOrgansByCompartment('knee_mri', 'huesos_rodilla').length, 4);
+  assert.equal(getRegionOrgansByCompartment('knee_mri', 'cartilago_articular').length, 4);
+  assert.equal(getRegionOrgansByCompartment('knee_mri', 'meniscos').length, 2);
+  assert.equal(getRegionOrgansByCompartment('knee_mri', 'ligamentos_tendones').length, 6);
+});
+
+test('GameEngine setRegion("knee_mri") tracks 16 structures in isolated knee_mri storage', () => {
+  const storage = createMemoryStorage();
+  const engine = createGameEngine({ storage });
+
+  engine.handleOrganClick('higado');
+
+  const kneeState = engine.setRegion('knee_mri');
+  assert.equal(kneeState.region, 'knee_mri');
+  assert.equal(kneeState.mastery.totalCount, 16);
+  assert.deepEqual(kneeState.discoveredIds, []);
+
+  const clickRes = engine.handleOrganClick('ligamento_cruzado_anterior');
+  assert.deepEqual(clickRes.state.discoveredIds, ['ligamento_cruzado_anterior']);
+  assert.ok(storage.getItem('abdo_tac_3d_knee_mri_progress_v1'));
+
+  assert.deepEqual(engine.setRegion('abdomen').discoveredIds, ['higado']);
+  assert.deepEqual(engine.setRegion('knee_mri').discoveredIds, ['ligamento_cruzado_anterior']);
+});
+
+test('cases_manifest.json knee_mri cases have valid MRI 3D/label volumes, 16 structures > 0 voxels, orientation, and GLB < 3 MB', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const rootDir = path.resolve(testDir, '..');
+  const manifest = JSON.parse(
+    await fs.readFile(path.join(rootDir, 'assets/cases_manifest.json'), 'utf8')
+  );
+
+  assert.ok(manifest.regions?.knee_mri?.cases?.length >= 2);
+  assert.equal(manifest.regions.knee_mri.defaultCaseId, 'oks003');
+  assert.deepEqual(
+    manifest.regions.knee_mri.cases.map((c) => c.id),
+    ['oks003', 'oks008']
+  );
+
+  const expectedKneeIds = KNEE_MRI_ORGANS.map((o) => o.id);
+
+  for (const entry of manifest.regions.knee_mri.cases) {
+    const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
+    assert.equal(meta.caseId, entry.id);
+    assert.equal(meta.region, 'knee_mri');
+    const [nx, ny, nz] = meta.dims;
+    const voxelCount = nx * ny * nz;
+    assert.ok(voxelCount > 2000000, `${entry.id} knee_mri voxelCount too small`);
+
+    const volBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.ctUrl)));
+    assert.equal(volBuf.byteLength, voxelCount * 2, `${entry.id} knee_mri volume size mismatch`);
+    const volInt16 = new Int16Array(volBuf.buffer, volBuf.byteOffset, voxelCount);
+    let minVal = Infinity;
+    let maxVal = -Infinity;
+    for (let i = 0; i < volInt16.length; i += 1) {
+      if (volInt16[i] < minVal) minVal = volInt16[i];
+      if (volInt16[i] > maxVal) maxVal = volInt16[i];
+    }
+    assert.ok(minVal >= 0 && maxVal >= 900, `${entry.id} unexpected knee_mri range [${minVal}, ${maxVal}]`);
+    assert.deepEqual([minVal, maxVal], meta.huRange);
+
+    const labelBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.labelUrl)));
+    assert.equal(labelBuf.byteLength, voxelCount, `${entry.id} knee_mri label size mismatch`);
+    const counts = new Uint32Array(17);
+    for (let i = 0; i < labelBuf.length; i += 1) {
+      const lbl = labelBuf[i];
+      assert.ok(lbl <= 16, `${entry.id} unexpected knee_mri label ${lbl} > 16`);
+      counts[lbl] += 1;
+    }
+
+    for (const organ of KNEE_MRI_ORGANS) {
+      assert.ok(counts[organ.labelIndex] > 0, `${entry.id}: label ${organ.labelIndex} (${organ.id}) = 0`);
+      assert.equal(meta.labelToId[String(organ.labelIndex)], organ.id);
+      assert.equal(meta.organSlices[organ.id]?.voxels, counts[organ.labelIndex]);
+    }
+
+    // Z orientation (Inferior < Superior)
+    assert.ok(
+      meta.organSlices.tendon_cuadriceps.axial > meta.organSlices.femur_distal.axial &&
+        meta.organSlices.femur_distal.axial > meta.organSlices.menisco_medial.axial &&
+        meta.organSlices.menisco_medial.axial > meta.organSlices.tibia_proximal.axial &&
+        meta.organSlices.tibia_proximal.axial > meta.organSlices.perone_proximal.axial &&
+        meta.organSlices.tendon_cuadriceps.axial > meta.organSlices.rotula.axial &&
+        meta.organSlices.rotula.axial > meta.organSlices.tendon_rotuliano.axial &&
+        meta.organSlices.femur_distal.axial > meta.organSlices.cartilago_femoral.axial &&
+        meta.organSlices.cartilago_femoral.axial > meta.organSlices.cartilago_tibial_medial.axial &&
+        meta.organSlices.cartilago_tibial_medial.axial > meta.organSlices.tibia_proximal.axial,
+      `${entry.id}: invalid knee MRI IS Z orientation`
+    );
+
+    // Y orientation (Anterior < Posterior)
+    assert.ok(
+      meta.organSlices.rotula.coronal < meta.organSlices.cartilago_rotuliano.coronal &&
+        meta.organSlices.cartilago_rotuliano.coronal < meta.organSlices.femur_distal.coronal &&
+        meta.organSlices.tendon_rotuliano.coronal < meta.organSlices.ligamento_cruzado_anterior.coronal &&
+        meta.organSlices.tendon_rotuliano.coronal < meta.organSlices.ligamento_cruzado_posterior.coronal,
+      `${entry.id}: invalid knee MRI AP Y orientation`
+    );
+
+    // X orientation (side-aware Medial/Lateral)
+    if (meta.side === 'left') {
+      assert.ok(
+        meta.organSlices.menisco_medial.sagittal < meta.organSlices.menisco_lateral.sagittal &&
+          meta.organSlices.ligamento_colateral_medial.sagittal <
+            meta.organSlices.ligamento_colateral_lateral.sagittal &&
+          meta.organSlices.tibia_proximal.sagittal < meta.organSlices.perone_proximal.sagittal,
+        `${entry.id}: invalid left knee RL X orientation`
+      );
+    } else {
+      assert.ok(
+        meta.organSlices.menisco_lateral.sagittal < meta.organSlices.menisco_medial.sagittal &&
+          meta.organSlices.ligamento_colateral_lateral.sagittal <
+            meta.organSlices.ligamento_colateral_medial.sagittal &&
+          meta.organSlices.perone_proximal.sagittal < meta.organSlices.tibia_proximal.sagittal,
+        `${entry.id}: invalid right knee RL X orientation`
+      );
+    }
+
+    const glbBuf = await fs.readFile(path.resolve(rootDir, entry.glbUrl));
+    assert.ok(glbBuf.byteLength < 3 * 1024 * 1024, `${entry.id} knee_mri GLB exceeds 3 MB`);
+    assert.equal(glbBuf.readUInt32LE(0), 0x46546c67, `${entry.id} invalid GLB magic`);
+    const jsonChunkLen = glbBuf.readUInt32LE(12);
+    assert.equal(glbBuf.readUInt32LE(16), 0x4e4f534a, `${entry.id} expected JSON GLB chunk`);
+    const gltf = JSON.parse(glbBuf.subarray(20, 20 + jsonChunkLen).toString('utf8'));
+    const nodeByName = new Map((gltf.nodes || []).map((n) => [n.name, n]));
+    for (const id of [...expectedKneeIds, 'esqueleto_ref']) {
+      const node = nodeByName.get(id);
+      assert.ok(node, `${entry.id}: missing knee_mri GLB node "${id}"`);
+      assert.equal(typeof node.mesh, 'number');
+    }
+  }
+});
+
 
