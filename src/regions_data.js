@@ -11,7 +11,7 @@ import {
   computeMasteryStats,
 } from './abdomen_data.js';
 
-export const VALID_REGIONS = Object.freeze(['abdomen', 'thorax', 'brain', 'msk', 'skull']);
+export const VALID_REGIONS = Object.freeze(['abdomen', 'thorax', 'brain', 'msk', 'skull', 'lower_limb']);
 
 export const THORAX_COMPARTMENTS = Object.freeze({
   pulmonar: Object.freeze({
@@ -1825,6 +1825,469 @@ export const SKULL_ORGANS = Object.freeze([
   }),
 ]);
 
+export const LOWER_LIMB_COMPARTMENTS = Object.freeze({
+  cadera_muslo: Object.freeze({
+    id: 'cadera_muslo',
+    name: 'Cadera, Muslo y Rodilla',
+    color: '#f59e0b',
+    accent: '#fcd34d',
+  }),
+  pierna: Object.freeze({
+    id: 'pierna',
+    name: 'Pierna (Tibia y Peroné)',
+    color: '#38bdf8',
+    accent: '#7dd3fc',
+  }),
+  tarso: Object.freeze({
+    id: 'tarso',
+    name: 'Tarso (Retropié y Mediopié)',
+    color: '#a78bfa',
+    accent: '#c4b5fd',
+  }),
+  metatarso: Object.freeze({
+    id: 'metatarso',
+    name: 'Metatarso (1.º–5.º)',
+    color: '#34d399',
+    accent: '#6ee7b7',
+  }),
+  falanges_pie: Object.freeze({
+    id: 'falanges_pie',
+    name: 'Falanges del Pie (1.º–5.º)',
+    color: '#f472b6',
+    accent: '#f9a8d4',
+  }),
+});
+
+export const LOWER_LIMB_WINDOWS = Object.freeze({
+  bone: Object.freeze({
+    id: 'bone',
+    label: 'Hueso',
+    shortLabel: 'Hueso',
+    ww: 2000,
+    wl: 450,
+  }),
+  joint: Object.freeze({
+    id: 'joint',
+    label: 'Articular',
+    shortLabel: 'Articular',
+    ww: 1500,
+    wl: 350,
+  }),
+  muscle: Object.freeze({
+    id: 'muscle',
+    label: 'Músculo',
+    shortLabel: 'Músculo',
+    ww: 350,
+    wl: 50,
+  }),
+  soft: Object.freeze({
+    id: 'soft',
+    label: 'Blandas',
+    shortLabel: 'Blandas',
+    ww: 400,
+    wl: 40,
+  }),
+});
+
+export const LOWER_LIMB_ORGANS = Object.freeze([
+  Object.freeze({
+    id: 'coxal',
+    labelIndex: 1,
+    name: 'Hueso Coxal Derecho',
+    latin: 'Os coxae dextrum',
+    compartment: 'cadera_muslo',
+    colorHex: '#f59e0b',
+    huTypical: '350 a 1200 UH (cortical y esponjosa pélvica)',
+    difficulty: 1,
+    description:
+      'Hueso plano e irregular de la cintura pélvica derecha resultante de la fusión de ilion, isquion y pubis alrededor del acetábulo.',
+    ctLandmarks:
+      'Corona superior del volumen: cresta ilíaca lateral, espina ilíaca anterosuperior, rama iliopubiana, isquion posterior y copa acetabular abrazando la cabeza femoral.',
+    clinicalPearl:
+      'En trauma pélvico y acetabular, la TAC axial con reconstrucciones MPR identifica fragmentos intraarticulares y trazos en columnas anterior y posterior de Judet-Letournel.',
+    clue: 'Hueso de la hemipelvis derecha que forma el acetábulo donde encaja la cabeza del fémur.',
+    explodeOffset: Object.freeze([-0.14, 0.14, 0.0]),
+  }),
+  Object.freeze({
+    id: 'femur',
+    labelIndex: 2,
+    name: 'Fémur Derecho',
+    latin: 'Femur dextrum',
+    compartment: 'cadera_muslo',
+    colorHex: '#eab308',
+    huTypical: '450 a 1450 UH (diáfisis cortical muy gruesa)',
+    difficulty: 1,
+    description:
+      'Hueso largo más voluminoso y resistente del cuerpo; comprende cabeza, cuello anatómico, trocánteres mayor y menor, diáfisis cilíndrica y cóndilos femorales distales.',
+    ctLandmarks:
+      'Se extiende desde el acetábulo hasta los cóndilos medial y lateral sobre la meseta tibial, con canal medular adiposo central rodeado por gruesa cortical diafisaria.',
+    clinicalPearl:
+      'La relación entre los cóndilos femorales posteriores y la línea epicondílea es referencia obligada para medir la versión femoral y alinear prótesis de rodilla.',
+    clue: 'Hueso único y más largo del muslo derecho desde la cadera hasta los cóndilos de la rodilla.',
+    explodeOffset: Object.freeze([-0.08, 0.04, 0.04]),
+  }),
+  Object.freeze({
+    id: 'rotula',
+    labelIndex: 3,
+    name: 'Rótula (Patela) Derecha',
+    latin: 'Patella dextra',
+    compartment: 'cadera_muslo',
+    colorHex: '#fef08a',
+    huTypical: '400 a 1150 UH (mayor hueso sesamoideo)',
+    difficulty: 1,
+    description:
+      'Mayor hueso sesamoideo del organismo, triangular de vértice inferior, incluido en el tendón del cuádriceps delante de la tróclea femoral.',
+    ctLandmarks:
+      'En corte axial se proyecta estrictamente anterior a los cóndilos femorales; su carilla lateral es más amplia que la medial.',
+    clinicalPearl:
+      'Las fracturas transversas de rótula con desplazamiento > 2–3 mm alteran el aparato extensor y requieren osteosíntesis con banda de tensión.',
+    clue: 'Hueso sesamoideo triangular situado delante de la articulación de la rodilla.',
+    explodeOffset: Object.freeze([-0.04, 0.0, 0.24]),
+  }),
+  Object.freeze({
+    id: 'tibia',
+    labelIndex: 4,
+    name: 'Tibia Derecha',
+    latin: 'Tibia dextra',
+    compartment: 'pierna',
+    colorHex: '#38bdf8',
+    huTypical: '450 a 1400 UH (meseta y diáfisis triangular)',
+    difficulty: 1,
+    description:
+      'Hueso largo medial y principal soporte de carga de la pierna derecha; incluye los platillos tibiales, eminencia intercondílea, diáfisis prismática triangular, pilón tibial y maléolo medial.',
+    ctLandmarks:
+      'Medial al peroné en toda la pierna; en tobillo desciende internamente como maléolo medial y su techo horizontal (plafón tibial) articula sobre la tróclea del astrágalo.',
+    clinicalPearl:
+      'La clasificación de Schatzker para fracturas de meseta tibial exige evaluación en TAC para cuantificar el hundimiento del platillo y planificar elevación e injerto.',
+    clue: 'Hueso grueso e interno de la pierna que soporta la carga desde la rodilla hasta el maléolo medial.',
+    explodeOffset: Object.freeze([0.06, -0.06, 0.04]),
+  }),
+  Object.freeze({
+    id: 'perone',
+    labelIndex: 5,
+    name: 'Peroné (Fíbula) Derecho',
+    latin: 'Fibula dextra',
+    compartment: 'pierna',
+    colorHex: '#06b6d4',
+    huTypical: '400 a 1300 UH (cortical delgada estilizada)',
+    difficulty: 1,
+    description:
+      'Hueso largo y delgado situado lateralmente en la pierna derecha; se articula con la tibia en las sindesmosis tibioperoneas proximal y distal y forma el maléolo lateral del tobillo.',
+    ctLandmarks:
+      'Más lateral y posterior respecto a la tibia en corte axial; su extremo distal desciende más que el maléolo tibial formando la pared externa de la mortaja tibioperoneoastragalina.',
+    clinicalPearl:
+      'La abertura de la sindesmosis tibioperonea distal o el desplazamiento del maléolo lateral altera la congruencia de la mortaja del tobillo incluso con mínimos milímetros.',
+    clue: 'Hueso delgado y externo (lateral) de la pierna que culmina abajo en el maléolo lateral.',
+    explodeOffset: Object.freeze([-0.18, -0.06, -0.02]),
+  }),
+  Object.freeze({
+    id: 'astragalo',
+    labelIndex: 6,
+    name: 'Astrágalo (Talus) Derecho',
+    latin: 'Talus dexter',
+    compartment: 'tarso',
+    colorHex: '#a78bfa',
+    huTypical: '350 a 1100 UH (tróclea cubierta por cartílago)',
+    difficulty: 2,
+    description:
+      'Hueso clave del retropié sin inserciones musculares que transmite todo el peso corporal desde la mortaja tibioperonea hacia el calcáneo (inferiormente) y el navicular (anteriormente).',
+    ctLandmarks:
+      'Encajado entre ambos maléolos en superior, sobre las carillas subtalares del calcáneo en inferior y detrás del hueso navicular en anterior.',
+    clinicalPearl:
+      'Las fracturas del cuello astragalino con luxación (Hawkins III–IV) presentan elevado riesgo de necrosis avascular del cuerpo astragalino por vascularización retrógrada.',
+    clue: 'Hueso superior del tarso que encaja dentro de la pinza bimaleolar del tobillo.',
+    explodeOffset: Object.freeze([0.02, -0.10, 0.0]),
+  }),
+  Object.freeze({
+    id: 'calcaneo',
+    labelIndex: 7,
+    name: 'Calcáneo Derecho',
+    latin: 'Calcaneus dexter',
+    compartment: 'tarso',
+    colorHex: '#c084fc',
+    huTypical: '250 a 950 UH (esponjosa trabecular densa bajo corteza)',
+    difficulty: 1,
+    description:
+      'Mayor hueso del pie que forma la prominencia posterior del talón, sostiene al astrágalo mediante el sustentaculum tali y articula anteriormente con el cuboides.',
+    ctLandmarks:
+      'En el extremo más posterior e inferior del pie; debajo de la articulación subtalar, con trabéculas óseas orientadas según líneas de carga plantar y tuberosidad posterior.',
+    clinicalPearl:
+      'La clasificación de Sanders en TAC coronal clasifica las fracturas intraarticulares del calcáneo según el número y desplazamiento de trazos en la carilla subtalar posterior.',
+    clue: 'Hueso voluminoso del talón situado debajo del astrágalo en la parte posterior del pie.',
+    explodeOffset: Object.freeze([-0.02, -0.18, -0.16]),
+  }),
+  Object.freeze({
+    id: 'navicular',
+    labelIndex: 8,
+    name: 'Navicular (Escafoides Tarsiano)',
+    latin: 'Os naviculare dextrum',
+    compartment: 'tarso',
+    colorHex: '#818cf8',
+    huTypical: '350 a 1050 UH (forma de bote medial)',
+    difficulty: 2,
+    description:
+      'Hueso en forma de barquilla del mediopié medial, interpuesto entre la cabeza del astrágalo por detrás y las tres cuñas (cuneiformes) por delante.',
+    ctLandmarks:
+      'Borde medial del mediopié, anterior a la cabeza astragalina y medial al hueso cuboides.',
+    clinicalPearl:
+      'Las fracturas por estrés del tercio central avascular del navicular son características en deportistas corredores y pueden pasar inadvertidas en radiografía simple.',
+    clue: 'Hueso en media luna de la columna medial del tarso, entre el astrágalo y las cuñas.',
+    explodeOffset: Object.freeze([0.08, -0.12, 0.12]),
+  }),
+  Object.freeze({
+    id: 'cuboides',
+    labelIndex: 9,
+    name: 'Cuboides Derecho',
+    latin: 'Os cuboideum dextrum',
+    compartment: 'tarso',
+    colorHex: '#6366f1',
+    huTypical: '300 a 1000 UH (columna lateral del mediopié)',
+    difficulty: 2,
+    description:
+      'Hueso cúbico del borde lateral del tarso que articula con el calcáneo atrás, el cuneiforme lateral y navicular medialmente, y los metatarsianos 4.º y 5.º delante.',
+    ctLandmarks:
+      'Columnata externa del mediopié entre la apófisis anterior del calcáneo y las bases de los dos últimos metatarsianos; más lateral que el navicular y las cuñas.',
+    clinicalPearl:
+      'El aplastamiento en cascanueces («nutcracker») del cuboides ocurre por abducción forzada del antepié contra el calcáneo y requiere restaurar la longitud de la columna lateral.',
+    clue: 'Hueso cúbico del borde lateral del mediopié delante del calcáneo y detrás del 4.º y 5.º metatarsianos.',
+    explodeOffset: Object.freeze([-0.14, -0.14, 0.10]),
+  }),
+  Object.freeze({
+    id: 'cuneiforme_medial',
+    labelIndex: 10,
+    name: 'Cuneiforme Medial (1.ª Cuña)',
+    latin: 'Os cuneiforme mediale dextrum',
+    compartment: 'tarso',
+    colorHex: '#e879f9',
+    huTypical: '350 a 1050 UH (cuña tarsiana mayor)',
+    difficulty: 2,
+    description:
+      'Mayor de las tres cuñas del tarso, situada en el borde medial anterior al navicular y proximal a la base del primer metatarsiano.',
+    ctLandmarks:
+      'Extremo más interno del mediopié distal; unido lateralmente al cuneiforme intermedio y a la base del 2.º metatarsiano en la articulación de Lisfranc.',
+    clinicalPearl:
+      'La diastasis > 2 mm entre el cuneiforme medial y la base del 2.º metatarsiano en TAC indica rotura del ligamento de Lisfranc.',
+    clue: 'Cuña tarsiana más grande y medial, inmediatamente detrás del primer metatarsiano.',
+    explodeOffset: Object.freeze([0.12, -0.14, 0.18]),
+  }),
+  Object.freeze({
+    id: 'cuneiforme_intermedio',
+    labelIndex: 11,
+    name: 'Cuneiforme Intermedio (2.ª Cuña)',
+    latin: 'Os cuneiforme intermedium dextrum',
+    compartment: 'tarso',
+    colorHex: '#d946ef',
+    huTypical: '350 a 1050 UH (menor de las tres cuñas)',
+    difficulty: 3,
+    description:
+      'Hueso en cuña más pequeño del mediopié, encajado entre los cuneiformes medial y lateral, proximal a la base empotrada del 2.º metatarsiano.',
+    ctLandmarks:
+      'En posición central dentro de la fila distal del tarso entre la 1.ª y 3.ª cuña; forma el nicho («mortaja») donde se enclava la base del 2.º metatarsiano.',
+    clinicalPearl:
+      'Su menor profundidad anteroposterior respecto a sus vecinos crea la mortaja ósea estabilizadora clave de la articulación tarsometatarsiana de Lisfranc.',
+    clue: 'Cuña más pequeña situada justo entre el cuneiforme medial y el lateral.',
+    explodeOffset: Object.freeze([0.02, -0.14, 0.20]),
+  }),
+  Object.freeze({
+    id: 'cuneiforme_lateral',
+    labelIndex: 12,
+    name: 'Cuneiforme Lateral (3.ª Cuña)',
+    latin: 'Os cuneiforme laterale dextrum',
+    compartment: 'tarso',
+    colorHex: '#a855f7',
+    huTypical: '350 a 1050 UH (fila distal lateral de cuñas)',
+    difficulty: 3,
+    description:
+      'Cuña externa de la segunda fila tarsiana situada entre el cuneiforme intermedio medialmente y el cuboides lateralmente, frente al tercer metatarsiano.',
+    ctLandmarks:
+      'Adyacente medial al hueso cuboides y proximal a la base del 3.er metatarsiano sobre la cara anterior del navicular.',
+    clinicalPearl:
+      'Las avulsiones del borde lateral del cuneiforme lateral o bases metatarsianas vecinas son signos sutiles en TAC de lesión compleja del mediopié.',
+    clue: 'Tercera cuña situada entre la 2.ª cuña y el cuboides, detrás del 3.er metatarsiano.',
+    explodeOffset: Object.freeze([-0.06, -0.14, 0.18]),
+  }),
+  Object.freeze({
+    id: 'metatarsiano_1',
+    labelIndex: 13,
+    name: '1.er Metatarsiano Derecho',
+    latin: 'Os metatarsi I dextrum',
+    compartment: 'metatarso',
+    colorHex: '#34d399',
+    huTypical: '400 a 1300 UH (el más corto y grueso)',
+    difficulty: 1,
+    description:
+      'Primer rayo largo del pie: el más corto, robusto y ancho del metatarso; articula proximalmente con el cuneiforme medial y distalmente apoya sobre ambos huesos sesamoideos del hallux.',
+    ctLandmarks:
+      'Borde medial (interno) del antepié, grueso en cortes transversales y acompañado inferiormente en su cabeza por dos sesamoideos plantares.',
+    clinicalPearl:
+      'Soporta alrededor del doble de carga respecto a los metatarsianos menores; el aumento patológico del ángulo intermetatarsiano M1–M2 define el hallux valgus.',
+    clue: 'Metatarsiano medial más corto y robusto correspondiente al primer dedo (hallux).',
+    explodeOffset: Object.freeze([0.16, -0.18, 0.24]),
+  }),
+  Object.freeze({
+    id: 'metatarsiano_2',
+    labelIndex: 14,
+    name: '2.º Metatarsiano Derecho',
+    latin: 'Os metatarsi II dextrum',
+    compartment: 'metatarso',
+    colorHex: '#10b981',
+    huTypical: '400 a 1300 UH (eje más largo y empotrado)',
+    difficulty: 2,
+    description:
+      'Hueso más largo del metatarso cuya base encaja profundamente entre el cuneiforme medial y lateral articulando principalmente con el cuneiforme intermedio.',
+    ctLandmarks:
+      'Segundo rayo desde medial; su base retrocede proximalmente formando la piedra angular anatómica del complejo de Lisfranc.',
+    clinicalPearl:
+      'Por su longitud y rigidez proximal es el asiento más común de fracturas de estrés («fractura de marcha») en reclutas y corredores.',
+    clue: 'Metatarsiano más largo cuya base encaja como piedra angular entre las cuñas.',
+    explodeOffset: Object.freeze([0.08, -0.18, 0.26]),
+  }),
+  Object.freeze({
+    id: 'metatarsiano_3',
+    labelIndex: 15,
+    name: '3.er Metatarsiano Derecho',
+    latin: 'Os metatarsi III dextrum',
+    compartment: 'metatarso',
+    colorHex: '#2dd4bf',
+    huTypical: '400 a 1300 UH (rayo central del antepié)',
+    difficulty: 2,
+    description:
+      'Metatarsiano central del pie derecho que articula proximalmente con el cuneiforme lateral y distalmente con la falange proximal del tercer dedo.',
+    ctLandmarks:
+      'Rayo intermedio situado entre el 2.º y el 4.º metatarsianos; su diáfisis delgada se observa alineada con el eje central del antepié.',
+    clinicalPearl:
+      'Las fracturas múltiples de cuello metatarsiano de M2–M4 sin reducción pueden generar metatarsalgia por transferencia crónica de carga plantar.',
+    clue: 'Metatarsiano central derecho articulado proximalmente con el cuneiforme lateral.',
+    explodeOffset: Object.freeze([0.0, -0.18, 0.26]),
+  }),
+  Object.freeze({
+    id: 'metatarsiano_4',
+    labelIndex: 16,
+    name: '4.º Metatarsiano Derecho',
+    latin: 'Os metatarsi IV dextrum',
+    compartment: 'metatarso',
+    colorHex: '#14b8a6',
+    huTypical: '400 a 1300 UH (rayo móvil lateral)',
+    difficulty: 2,
+    description:
+      'Cuarto metatarsiano perteneciente a la columna lateral flexible del pie; articula proximalmente con la porción medial del cuboides.',
+    ctLandmarks:
+      'Ubicado entre el 3.er y 5.º metatarsianos; su alineación oblicua marca la transición hacia el arco transverso lateral del pie.',
+    clinicalPearl:
+      'A diferencia de la columna media rígida (M1–M3), la movilidad de M4 y M5 en la articulación cuboideometatarsiana permite adaptar el pie a terreno irregular.',
+    clue: 'Cuarto hueso largo del antepié situado entre el 3.º y el 5.º metatarsianos.',
+    explodeOffset: Object.freeze([-0.08, -0.18, 0.24]),
+  }),
+  Object.freeze({
+    id: 'metatarsiano_5',
+    labelIndex: 17,
+    name: '5.º Metatarsiano Derecho',
+    latin: 'Os metatarsi V dextrum',
+    compartment: 'metatarso',
+    colorHex: '#4ade80',
+    huTypical: '400 a 1300 UH (apófisis estiloides lateral)',
+    difficulty: 2,
+    description:
+      'Metatarsiano más lateral (externo) del pie; destaca su prominente tuberosidad proximal (apófisis estiloides) donde se inserta el tendón del peroneo corto.',
+    ctLandmarks:
+      'Borde más externo del antepié frente al cuboides; fácilmente identificable por la apófisis estiloides saliente hacia afuera en su base.',
+    clinicalPearl:
+      'Debe diferenciarse la fractura por avulsión de la tuberosidad (zona 1) de la fractura de Jones en la unión metafisodiafisaria (zona 2), propensa a seudoartrosis.',
+    clue: 'Metatarsiano más externo con una llamativa tuberosidad basal lateral (apófisis estiloides).',
+    explodeOffset: Object.freeze([-0.16, -0.18, 0.22]),
+  }),
+  Object.freeze({
+    id: 'falanges_dedo_1',
+    labelIndex: 18,
+    name: 'Falanges del 1.er Dedo (Hallux)',
+    latin: 'Phalanges hallucis dextri',
+    compartment: 'falanges_pie',
+    colorHex: '#f472b6',
+    huTypical: '350 a 1150 UH (falange proximal y distal robustas)',
+    difficulty: 1,
+    description:
+      'Conjunto de las dos únicas falanges (proximal y distal) del primer dedo o dedo gordo del pie derecho, mucho más gruesas que las de los dedos menores.',
+    ctLandmarks:
+      'En el extremo anteromedial más robusto del antepié, distales a la cabeza del primer metatarsiano.',
+    clinicalPearl:
+      'La articulación metatarsofalángica del hallux es el sitio clásico de artritis gotosa aguda y de hallux rigidus degenerativo con osteofitos dorsales.',
+    clue: 'Las dos gruesas falanges del dedo gordo (hallux) en el extremo anterointerno del pie.',
+    explodeOffset: Object.freeze([0.20, -0.22, 0.34]),
+  }),
+  Object.freeze({
+    id: 'falanges_dedo_2',
+    labelIndex: 19,
+    name: 'Falanges del 2.º Dedo del Pie',
+    latin: 'Phalanges digiti II pedis dextri',
+    compartment: 'falanges_pie',
+    colorHex: '#ec4899',
+    huTypical: '300 a 1050 UH (proximal, media y distal)',
+    difficulty: 3,
+    description:
+      'Cadena ósea de tres falanges (proximal, media y distal) correspondiente al segundo dedo del pie derecho, en continuidad con el 2.º metatarsiano.',
+    ctLandmarks:
+      'Segundo dedo desde el borde medial; frecuentemente alcanza la posición más anterior del pie en morfología griega.',
+    clinicalPearl:
+      'La hiperextensión metatarsofalángica y flexión interfalángica proximal de las falanges del 2.º dedo produce la deformidad en martillo asociada con sobrecarga de M2.',
+    clue: 'Tres pequeñas falanges alineadas distalmente al 2.º metatarsiano, contiguas al hallux.',
+    explodeOffset: Object.freeze([0.10, -0.22, 0.36]),
+  }),
+  Object.freeze({
+    id: 'falanges_dedo_3',
+    labelIndex: 20,
+    name: 'Falanges del 3.er Dedo del Pie',
+    latin: 'Phalanges digiti III pedis dextri',
+    compartment: 'falanges_pie',
+    colorHex: '#fb7185',
+    huTypical: '300 a 1050 UH (proximal, media y distal)',
+    difficulty: 3,
+    description:
+      'Tres falanges pequeñas (proximal, media y distal) del tercer dedo del pie derecho situadas inmediatamente distales a la cabeza del 3.er metatarsiano.',
+    ctLandmarks:
+      'Dedo central entre el 2.º y el 4.º dedo en la porción más anterior e inferior del estudio.',
+    clinicalPearl:
+      'Los traumatismos axiales directos o por aplastamiento suelen originar fracturas conminutas de la falange distal cuyo manejo suele ser conservador mediante sindactilia.',
+    clue: 'Falanges del dedo central del pie situadas delante del 3.er metatarsiano.',
+    explodeOffset: Object.freeze([0.0, -0.22, 0.36]),
+  }),
+  Object.freeze({
+    id: 'falanges_dedo_4',
+    labelIndex: 21,
+    name: 'Falanges del 4.º Dedo del Pie',
+    latin: 'Phalanges digiti IV pedis dextri',
+    compartment: 'falanges_pie',
+    colorHex: '#f43f5e',
+    huTypical: '300 a 1050 UH (huesecillos cortos distales)',
+    difficulty: 3,
+    description:
+      'Conjunto trifalángico (proximal, media y distal) del cuarto dedo del pie derecho, articulado con la cabeza del 4.º metatarsiano.',
+    ctLandmarks:
+      'Cuarto rayo desde medial, interpuesto entre el 3.er dedo y el 5.º dedo en el antepié distal lateral.',
+    clinicalPearl:
+      'La fusión o sinfalangismo de las falanges media y distal ocurre como variante anatómica fisiológica frecuente en los dedos laterales sin significado patológico.',
+    clue: 'Falanges del penúltimo dedo del pie entre el dedo central y el quinto dedo.',
+    explodeOffset: Object.freeze([-0.10, -0.22, 0.34]),
+  }),
+  Object.freeze({
+    id: 'falanges_dedo_5',
+    labelIndex: 22,
+    name: 'Falanges del 5.º Dedo del Pie',
+    latin: 'Phalanges digiti V pedis dextri',
+    compartment: 'falanges_pie',
+    colorHex: '#fb923c',
+    huTypical: '300 a 1050 UH (dedo más pequeño y lateral)',
+    difficulty: 2,
+    description:
+      'Falanges del quinto y más externo dedo del pie derecho (frecuentemente bifalángicas por fusión media-distal), distales al 5.º metatarsiano.',
+    ctLandmarks:
+      'Extremo más lateral (derecho anatómico) y distal del antepié en cortes axiales inferiores.',
+    clinicalPearl:
+      'La falange proximal del 5.º dedo es el dedo del pie más lesionado por golpes directos descalzo contra muebles («fractura del caminante nocturno»).',
+    clue: 'Falanges del dedo pequeño en el extremo anteroexterno más lateral del pie.',
+    explodeOffset: Object.freeze([-0.20, -0.22, 0.30]),
+  }),
+]);
+
 export const REGIONS = Object.freeze({
   abdomen: Object.freeze({
     id: 'abdomen',
@@ -1915,6 +2378,24 @@ export const REGIONS = Object.freeze({
     compartments: SKULL_COMPARTMENTS,
     windows: SKULL_WINDOWS,
     organs: SKULL_ORGANS,
+  }),
+  lower_limb: Object.freeze({
+    id: 'lower_limb',
+    label: 'Ext. Inf.',
+    brandTitle: 'AbdoTAC 3D · Ext. Inf.',
+    brandSubtitle: 'Correlación PACS 2D + Osteología 3D de Extremidad Inferior',
+    viewerTitle: 'Visor TAC 2D',
+    intensityLabel: 'HU',
+    detailIntensityPrefix: 'UH',
+    attributionPrefix: 'TAC Ext. Inf. real: Visible Human / BoneHub',
+    emptyTitle: 'Explora extremidad inferior y pie',
+    emptyDesc:
+      'Haz clic en coxal, fémur, rótula, tibia, peroné, huesos del tarso, metatarsianos o falanges en el TAC 2D o el modelo 3D.',
+    defaultWindow: 'bone',
+    storageKey: 'abdo_tac_3d_lower_limb_progress_v1',
+    compartments: LOWER_LIMB_COMPARTMENTS,
+    windows: LOWER_LIMB_WINDOWS,
+    organs: LOWER_LIMB_ORGANS,
   }),
 });
 

@@ -31,6 +31,9 @@ import {
   SKULL_COMPARTMENTS,
   SKULL_WINDOWS,
   SKULL_ORGANS,
+  LOWER_LIMB_COMPARTMENTS,
+  LOWER_LIMB_WINDOWS,
+  LOWER_LIMB_ORGANS,
   REGIONS,
   getRegionOrganById,
   getRegionOrgansByCompartment,
@@ -1096,17 +1099,18 @@ test('cases_manifest.json brain cases have valid MRI T1/label volumes, 16 struct
   }
 });
 
-test('index.html includes Brain, MSK & Skull region selectors, ctPanelTitle header, and PACS sharpen toggle', async () => {
+test('index.html includes Brain, MSK, Skull & Lower Limb region selectors, ctPanelTitle header, and PACS sharpen toggle', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const html = await fs.readFile(path.resolve(testDir, '../index.html'), 'utf8');
   assert.match(html, /data-region="brain"/);
   assert.match(html, /data-region="msk"/);
   assert.match(html, /data-region="skull"/);
+  assert.match(html, /data-region="lower_limb"/);
   assert.match(html, /id="ctPanelTitle"/);
   assert.match(html, /id="btnCtSharpen"/);
 });
 
-test('Generated volume_meta.json assets have native 1.0mm brain, <=1.05mm axial skull, and <=1.6mm axial abdomen/thorax/MSK spacing', async () => {
+test('Generated volume_meta.json assets have native 1.0mm brain, <=1.05mm axial skull, <=1.95mm axial lower-limb, and <=1.6mm axial abdomen/thorax/MSK spacing', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const rootDir = path.resolve(testDir, '..');
   const manifest = JSON.parse(
@@ -1127,6 +1131,14 @@ test('Generated volume_meta.json assets have native 1.0mm brain, <=1.05mm axial 
     assert.ok(meta.spacingMm[0] <= 1.05, `${entry.id} skull X spacing ${meta.spacingMm[0]}mm exceeds 1.05mm`);
     assert.ok(meta.spacingMm[1] <= 1.05, `${entry.id} skull Y spacing ${meta.spacingMm[1]}mm exceeds 1.05mm`);
     assert.ok(meta.spacingMm[2] <= 2.1, `${entry.id} skull Z spacing ${meta.spacingMm[2]}mm exceeds 2.1mm`);
+  }
+
+  for (const entry of manifest.regions.lower_limb.cases) {
+    const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
+    assert.ok(Array.isArray(meta.spacingMm) && meta.spacingMm.length === 3);
+    assert.ok(meta.spacingMm[0] <= 1.95, `${entry.id} lower_limb X spacing ${meta.spacingMm[0]}mm exceeds 1.95mm`);
+    assert.ok(meta.spacingMm[1] <= 1.95, `${entry.id} lower_limb Y spacing ${meta.spacingMm[1]}mm exceeds 1.95mm`);
+    assert.ok(meta.spacingMm[2] <= 3.1, `${entry.id} lower_limb Z spacing ${meta.spacingMm[2]}mm exceeds 3.1mm`);
   }
 
   for (const entry of [
@@ -1460,6 +1472,185 @@ test('cases_manifest.json skull cases have valid CT/label volumes, 22 structures
     for (const id of [...expectedSkullIds, 'esqueleto_ref']) {
       const node = nodeByName.get(id);
       assert.ok(node, `${entry.id}: missing skull GLB node "${id}"`);
+      assert.equal(typeof node.mesh, 'number');
+    }
+  }
+});
+
+test('LOWER_LIMB_ORGANS covers 22 sequential lower-limb & foot bone structures and valid LOWER_LIMB_WINDOWS', () => {
+  assert.equal(LOWER_LIMB_ORGANS.length, 22);
+  assert.deepEqual(
+    LOWER_LIMB_ORGANS.map((o) => o.labelIndex),
+    Array.from({ length: 22 }, (_, i) => i + 1)
+  );
+  const res = validateRegionDataset(LOWER_LIMB_ORGANS, LOWER_LIMB_COMPARTMENTS);
+  assert.equal(res.valid, true, `Lower-limb validation errors: ${res.errors.join('; ')}`);
+
+  assert.deepEqual(Object.keys(LOWER_LIMB_WINDOWS), ['bone', 'joint', 'muscle', 'soft']);
+  assert.equal(LOWER_LIMB_WINDOWS.bone.ww, 2000);
+  assert.equal(LOWER_LIMB_WINDOWS.bone.wl, 450);
+  assert.equal(LOWER_LIMB_WINDOWS.joint.ww, 1500);
+  assert.equal(LOWER_LIMB_WINDOWS.joint.wl, 350);
+  assert.equal(LOWER_LIMB_WINDOWS.muscle.ww, 350);
+  assert.equal(LOWER_LIMB_WINDOWS.muscle.wl, 50);
+  assert.equal(LOWER_LIMB_WINDOWS.soft.ww, 400);
+  assert.equal(LOWER_LIMB_WINDOWS.soft.wl, 40);
+
+  assert.equal(getRegionOrganById('lower_limb', 'coxal')?.labelIndex, 1);
+  assert.equal(getRegionOrganById('lower_limb', 'femur')?.labelIndex, 2);
+  assert.equal(getRegionOrganById('lower_limb', 'rotula')?.labelIndex, 3);
+  assert.equal(getRegionOrganById('lower_limb', 'tibia')?.labelIndex, 4);
+  assert.equal(getRegionOrganById('lower_limb', 'perone')?.labelIndex, 5);
+  assert.equal(getRegionOrganById('lower_limb', 'astragalo')?.labelIndex, 6);
+  assert.equal(getRegionOrganById('lower_limb', 'metatarsiano_1')?.labelIndex, 13);
+  assert.equal(getRegionOrganById('lower_limb', 'falanges_dedo_5')?.labelIndex, 22);
+
+  assert.equal(getRegionOrgansByCompartment('lower_limb', 'cadera_muslo').length, 3);
+  assert.equal(getRegionOrgansByCompartment('lower_limb', 'pierna').length, 2);
+  assert.equal(getRegionOrgansByCompartment('lower_limb', 'tarso').length, 7);
+  assert.equal(getRegionOrgansByCompartment('lower_limb', 'metatarso').length, 5);
+  assert.equal(getRegionOrgansByCompartment('lower_limb', 'falanges_pie').length, 5);
+  assert.equal(REGIONS.lower_limb.defaultWindow, 'bone');
+});
+
+test('GameEngine setRegion("lower_limb") tracks 22 structures in isolated lower_limb storage', () => {
+  const storage = createMemoryStorage();
+  const engine = createGameEngine({ storage });
+
+  engine.handleOrganClick('higado');
+  engine.setRegion('brain');
+  engine.handleOrganClick('hipocampo');
+  engine.setRegion('msk');
+  engine.handleOrganClick('vertebra_l1');
+  engine.setRegion('skull');
+  engine.handleOrganClick('frontal');
+
+  const lowerState = engine.setRegion('lower_limb');
+  assert.equal(lowerState.region, 'lower_limb');
+  assert.equal(lowerState.mastery.totalCount, 22);
+  assert.deepEqual(lowerState.discoveredIds, []);
+
+  engine.setCompartment('tarso');
+  const sq = engine.startQuiz({ seed: 18 });
+  assert.equal(sq.region, 'lower_limb');
+  assert.equal(sq.totalQuestions, 7);
+  const hit = engine.handleOrganClick(sq.targetOrganId);
+  assert.equal(hit.outcome, 'correct');
+
+  assert.deepEqual(engine.setRegion('abdomen').discoveredIds, ['higado']);
+  assert.deepEqual(engine.setRegion('brain').discoveredIds, ['hipocampo']);
+  assert.deepEqual(engine.setRegion('msk').discoveredIds, ['vertebra_l1']);
+  assert.deepEqual(engine.setRegion('skull').discoveredIds, ['frontal']);
+  assert.ok(storage.getItem('abdo_tac_3d_lower_limb_progress_v1'));
+});
+
+test('cases_manifest.json lower_limb cases have valid CT/label volumes, 22 structures > 0 voxels, orientation, and GLB < 3 MB', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const rootDir = path.resolve(testDir, '..');
+  const manifest = JSON.parse(
+    await fs.readFile(path.join(rootDir, 'assets/cases_manifest.json'), 'utf8')
+  );
+
+  assert.ok(manifest.regions?.lower_limb?.cases?.length >= 2);
+  assert.equal(manifest.regions.lower_limb.defaultCaseId, 'vh_male');
+  assert.deepEqual(
+    manifest.regions.lower_limb.cases.map((c) => c.id),
+    ['vh_male', 'vh_female']
+  );
+
+  const expectedLowerLimbIds = LOWER_LIMB_ORGANS.map((o) => o.id);
+
+  for (const entry of manifest.regions.lower_limb.cases) {
+    const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
+    assert.equal(meta.caseId, entry.id);
+    assert.equal(meta.region, 'lower_limb');
+    const [nx, ny, nz] = meta.dims;
+    const voxelCount = nx * ny * nz;
+    assert.ok(voxelCount > 2000000, `${entry.id} lower_limb voxelCount too small`);
+
+    const ctBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.ctUrl)));
+    assert.equal(ctBuf.byteLength, voxelCount * 2, `${entry.id} lower_limb CT size mismatch`);
+    const ctInt16 = new Int16Array(ctBuf.buffer, ctBuf.byteOffset, voxelCount);
+    let minHu = Infinity;
+    let maxHu = -Infinity;
+    for (let i = 0; i < ctInt16.length; i += 1) {
+      if (ctInt16[i] < minHu) minHu = ctInt16[i];
+      if (ctInt16[i] > maxHu) maxHu = ctInt16[i];
+    }
+    assert.ok(minHu < -500 && maxHu > 500, `${entry.id} unexpected lower_limb HU range [${minHu}, ${maxHu}]`);
+    assert.deepEqual([minHu, maxHu], meta.huRange);
+
+    const labelBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.labelUrl)));
+    assert.equal(labelBuf.byteLength, voxelCount, `${entry.id} lower_limb label size mismatch`);
+    const counts = new Uint32Array(23);
+    for (let i = 0; i < labelBuf.length; i += 1) {
+      const lbl = labelBuf[i];
+      assert.ok(lbl <= 22, `${entry.id} unexpected lower_limb label ${lbl} > 22`);
+      counts[lbl] += 1;
+    }
+
+    for (const organ of LOWER_LIMB_ORGANS) {
+      assert.ok(counts[organ.labelIndex] > 0, `${entry.id}: label ${organ.labelIndex} (${organ.id}) = 0`);
+      assert.equal(meta.labelToId[String(organ.labelIndex)], organ.id);
+      assert.equal(meta.organSlices[organ.id]?.voxels, counts[organ.labelIndex]);
+    }
+
+    // X orientation (Right Lateral < Medial)
+    assert.ok(
+      meta.organSlices.perone.sagittal < meta.organSlices.tibia.sagittal,
+      `${entry.id}: invalid fibula/tibia X orientation`
+    );
+    assert.ok(
+      meta.organSlices.cuboides.sagittal < meta.organSlices.cuneiforme_medial.sagittal,
+      `${entry.id}: invalid cuboid/medial cuneiform X orientation`
+    );
+    assert.ok(
+      meta.organSlices.metatarsiano_5.sagittal < meta.organSlices.metatarsiano_1.sagittal,
+      `${entry.id}: invalid metatarsal 5/1 X orientation`
+    );
+    assert.ok(
+      meta.organSlices.falanges_dedo_5.sagittal < meta.organSlices.falanges_dedo_1.sagittal,
+      `${entry.id}: invalid toe phalanges 5/1 X orientation`
+    );
+
+    // Y orientation (Anterior < Posterior)
+    assert.ok(
+      meta.organSlices.rotula.coronal < meta.organSlices.femur.coronal,
+      `${entry.id}: invalid patella/femur Y orientation`
+    );
+    assert.ok(
+      meta.organSlices.falanges_dedo_1.coronal < meta.organSlices.metatarsiano_1.coronal &&
+        meta.organSlices.metatarsiano_1.coronal < meta.organSlices.navicular.coronal &&
+        meta.organSlices.navicular.coronal < meta.organSlices.calcaneo.coronal,
+      `${entry.id}: invalid foot AP Y orientation`
+    );
+
+    // Z orientation (Inferior < Superior)
+    assert.ok(
+      meta.organSlices.coxal.axial > meta.organSlices.rotula.axial &&
+        meta.organSlices.rotula.axial > meta.organSlices.astragalo.axial &&
+        meta.organSlices.astragalo.axial > meta.organSlices.metatarsiano_1.axial &&
+        meta.organSlices.metatarsiano_1.axial > meta.organSlices.falanges_dedo_1.axial,
+      `${entry.id}: invalid lower-limb superior->inferior Z orientation`
+    );
+    assert.ok(
+      meta.organSlices.coxal.axial > meta.organSlices.femur.axial &&
+        meta.organSlices.femur.axial > meta.organSlices.tibia.axial &&
+        meta.organSlices.tibia.axial > meta.organSlices.calcaneo.axial &&
+        meta.organSlices.calcaneo.axial > meta.organSlices.falanges_dedo_1.axial,
+      `${entry.id}: invalid femur/tibia/calcaneus Z orientation`
+    );
+
+    const glbBuf = await fs.readFile(path.resolve(rootDir, entry.glbUrl));
+    assert.ok(glbBuf.byteLength < 3 * 1024 * 1024, `${entry.id} lower_limb GLB exceeds 3 MB`);
+    assert.equal(glbBuf.readUInt32LE(0), 0x46546c67, `${entry.id} invalid GLB magic`);
+    const jsonChunkLen = glbBuf.readUInt32LE(12);
+    assert.equal(glbBuf.readUInt32LE(16), 0x4e4f534a, `${entry.id} expected JSON GLB chunk`);
+    const gltf = JSON.parse(glbBuf.subarray(20, 20 + jsonChunkLen).toString('utf8'));
+    const nodeByName = new Map((gltf.nodes || []).map((n) => [n.name, n]));
+    for (const id of [...expectedLowerLimbIds, 'esqueleto_ref']) {
+      const node = nodeByName.get(id);
+      assert.ok(node, `${entry.id}: missing lower_limb GLB node "${id}"`);
       assert.equal(typeof node.mesh, 'number');
     }
   }

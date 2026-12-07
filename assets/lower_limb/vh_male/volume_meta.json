@@ -1,0 +1,278 @@
+{
+  "caseId": "vh_male",
+  "subjectId": "01_Male",
+  "region": "lower_limb",
+  "source": "Visible Human Project / BoneHub (CC-BY-4.0)",
+  "dims": [
+    141,
+    138,
+    384
+  ],
+  "spacingMm": [
+    1.875,
+    1.875,
+    3.0
+  ],
+  "worldBounds": {
+    "min": [
+      -0.14164,
+      0.04,
+      -0.13861
+    ],
+    "max": [
+      0.14164,
+      1.28,
+      0.13861
+    ]
+  },
+  "huRange": [
+    -1000,
+    1676
+  ],
+  "labelToId": {
+    "1": "coxal",
+    "2": "femur",
+    "3": "rotula",
+    "4": "tibia",
+    "5": "perone",
+    "6": "astragalo",
+    "7": "calcaneo",
+    "8": "navicular",
+    "9": "cuboides",
+    "10": "cuneiforme_medial",
+    "11": "cuneiforme_intermedio",
+    "12": "cuneiforme_lateral",
+    "13": "metatarsiano_1",
+    "14": "metatarsiano_2",
+    "15": "metatarsiano_3",
+    "16": "metatarsiano_4",
+    "17": "metatarsiano_5",
+    "18": "falanges_dedo_1",
+    "19": "falanges_dedo_2",
+    "20": "falanges_dedo_3",
+    "21": "falanges_dedo_4",
+    "22": "falanges_dedo_5"
+  },
+  "organSlices": {
+    "coxal": {
+      "axial": 354,
+      "coronal": 84,
+      "sagittal": 91,
+      "axialRange": [
+        310,
+        381
+      ],
+      "voxels": 36207
+    },
+    "femur": {
+      "axial": 189,
+      "coronal": 69,
+      "sagittal": 58,
+      "axialRange": [
+        179,
+        340
+      ],
+      "voxels": 61572
+    },
+    "rotula": {
+      "axial": 194,
+      "coronal": 50,
+      "sagittal": 55,
+      "axialRange": [
+        188,
+        202
+      ],
+      "voxels": 2308
+    },
+    "tibia": {
+      "axial": 176,
+      "coronal": 82,
+      "sagittal": 43,
+      "axialRange": [
+        47,
+        182
+      ],
+      "voxels": 37750
+    },
+    "perone": {
+      "axial": 172,
+      "coronal": 99,
+      "sagittal": 31,
+      "axialRange": [
+        45,
+        177
+      ],
+      "voxels": 6206
+    },
+    "astragalo": {
+      "axial": 45,
+      "coronal": 90,
+      "sagittal": 31,
+      "axialRange": [
+        37,
+        52
+      ],
+      "voxels": 4073
+    },
+    "calcaneo": {
+      "axial": 37,
+      "coronal": 111,
+      "sagittal": 35,
+      "axialRange": [
+        30,
+        46
+      ],
+      "voxels": 7779
+    },
+    "navicular": {
+      "axial": 36,
+      "coronal": 69,
+      "sagittal": 31,
+      "axialRange": [
+        33,
+        41
+      ],
+      "voxels": 1047
+    },
+    "cuboides": {
+      "axial": 26,
+      "coronal": 81,
+      "sagittal": 23,
+      "axialRange": [
+        23,
+        34
+      ],
+      "voxels": 1451
+    },
+    "cuneiforme_medial": {
+      "axial": 31,
+      "coronal": 65,
+      "sagittal": 37,
+      "axialRange": [
+        27,
+        36
+      ],
+      "voxels": 1030
+    },
+    "cuneiforme_intermedio": {
+      "axial": 31,
+      "coronal": 64,
+      "sagittal": 30,
+      "axialRange": [
+        28,
+        35
+      ],
+      "voxels": 371
+    },
+    "cuneiforme_lateral": {
+      "axial": 29,
+      "coronal": 69,
+      "sagittal": 23,
+      "axialRange": [
+        25,
+        34
+      ],
+      "voxels": 624
+    },
+    "metatarsiano_1": {
+      "axial": 25,
+      "coronal": 46,
+      "sagittal": 42,
+      "axialRange": [
+        12,
+        29
+      ],
+      "voxels": 1828
+    },
+    "metatarsiano_2": {
+      "axial": 27,
+      "coronal": 57,
+      "sagittal": 32,
+      "axialRange": [
+        8,
+        30
+      ],
+      "voxels": 811
+    },
+    "metatarsiano_3": {
+      "axial": 24,
+      "coronal": 63,
+      "sagittal": 29,
+      "axialRange": [
+        7,
+        26
+      ],
+      "voxels": 787
+    },
+    "metatarsiano_4": {
+      "axial": 22,
+      "coronal": 69,
+      "sagittal": 25,
+      "axialRange": [
+        6,
+        24
+      ],
+      "voxels": 764
+    },
+    "metatarsiano_5": {
+      "axial": 20,
+      "coronal": 76,
+      "sagittal": 20,
+      "axialRange": [
+        6,
+        23
+      ],
+      "voxels": 971
+    },
+    "falanges_dedo_1": {
+      "axial": 11,
+      "coronal": 36,
+      "sagittal": 48,
+      "axialRange": [
+        6,
+        15
+      ],
+      "voxels": 651
+    },
+    "falanges_dedo_2": {
+      "axial": 8,
+      "coronal": 36,
+      "sagittal": 38,
+      "axialRange": [
+        3,
+        11
+      ],
+      "voxels": 320
+    },
+    "falanges_dedo_3": {
+      "axial": 8,
+      "coronal": 41,
+      "sagittal": 32,
+      "axialRange": [
+        2,
+        10
+      ],
+      "voxels": 261
+    },
+    "falanges_dedo_4": {
+      "axial": 6,
+      "coronal": 47,
+      "sagittal": 25,
+      "axialRange": [
+        2,
+        8
+      ],
+      "voxels": 237
+    },
+    "falanges_dedo_5": {
+      "axial": 5,
+      "coronal": 54,
+      "sagittal": 17,
+      "axialRange": [
+        2,
+        7
+      ],
+      "voxels": 192
+    }
+  }
+}

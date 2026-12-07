@@ -154,6 +154,29 @@
           "glbUrl": "./assets/skull/vh_female/organs_skull.glb"
         }
       ]
+    },
+    "lower_limb": {
+      "defaultCaseId": "vh_male",
+      "cases": [
+        {
+          "id": "vh_male",
+          "label": "Ext. Inf. 1 · VH Masculino",
+          "description": "Extremidad inferior derecha completa: coxal, fémur, rótula, tibia, peroné y pie (22 huesos)",
+          "metaUrl": "./assets/lower_limb/vh_male/volume_meta.json",
+          "ctUrl": "./assets/lower_limb/vh_male/ct_volume.i16.gz",
+          "labelUrl": "./assets/lower_limb/vh_male/label_volume.u8.gz",
+          "glbUrl": "./assets/lower_limb/vh_male/organs_lower_limb.glb"
+        },
+        {
+          "id": "vh_female",
+          "label": "Ext. Inf. 2 · VH Femenino",
+          "description": "Extremidad inferior derecha completa: coxal, fémur, rótula, tibia, peroné y pie (22 huesos)",
+          "metaUrl": "./assets/lower_limb/vh_female/volume_meta.json",
+          "ctUrl": "./assets/lower_limb/vh_female/ct_volume.i16.gz",
+          "labelUrl": "./assets/lower_limb/vh_female/label_volume.u8.gz",
+          "glbUrl": "./assets/lower_limb/vh_female/organs_lower_limb.glb"
+        }
+      ]
     }
   }
 }
