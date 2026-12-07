@@ -57,6 +57,7 @@ async function initApp() {
   const viewport = document.getElementById('viewport');
   const ctCanvas = document.getElementById('ctCanvas');
   const loadingBadge = document.getElementById('loadingBadge');
+  const loadingBadgeText = document.getElementById('loadingBadgeText');
 
   const storage = getSafeStorage();
   const prefersReducedMotion =
@@ -86,9 +87,44 @@ async function initApp() {
   }
   studio.update(0.016, 0, null, { forceRender: true });
 
+  const FALLBACK_CASES = [
+    {
+      id: 's0004',
+      label: 'Caso 1 · s0004',
+      description: 'Abdomen y pelvis completo (18 estructuras)',
+      metaUrl: './assets/volume_meta.json',
+      ctUrl: './assets/ct_volume.i16.gz',
+      labelUrl: './assets/label_volume.u8.gz',
+      glbUrl: './assets/organs_abdomen.glb',
+    },
+  ];
+
+  let manifestCases = FALLBACK_CASES;
+  try {
+    const manifestResp = await fetch('./assets/cases_manifest.json');
+    if (manifestResp.ok) {
+      const manifestData = await manifestResp.json();
+      if (Array.isArray(manifestData?.cases) && manifestData.cases.length > 0) {
+        manifestCases = manifestData.cases;
+      }
+    }
+  } catch (err) {
+    console.warn('No se pudo cargar cases_manifest.json:', err);
+  }
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const requestedCaseId = (urlParams.get('case') || '').trim();
+  let currentCaseEntry =
+    manifestCases.find((c) => c.id === requestedCaseId) || manifestCases[0];
+  let currentCaseId = currentCaseEntry.id;
+
+  if (loadingBadgeText) {
+    loadingBadgeText.textContent = `Cargando ${currentCaseEntry.label}...`;
+  }
+
   let meta = null;
   try {
-    const resp = await fetch('./assets/volume_meta.json');
+    const resp = await fetch(currentCaseEntry.metaUrl);
     if (resp.ok) {
       meta = await resp.json();
     }
@@ -96,15 +132,16 @@ async function initApp() {
     console.warn('No se pudo cargar volume_meta.json:', err);
   }
 
-  const [organs, ctViewer] = await Promise.all([
-    loadAbdomenOrgans({ glbUrl: './assets/organs_abdomen.glb', meta }),
+  const [initialOrgans, ctViewer] = await Promise.all([
+    loadAbdomenOrgans({ glbUrl: currentCaseEntry.glbUrl, meta }),
     createCTViewer2D(ctCanvas, {
-      ctUrl: './assets/ct_volume.i16.gz',
-      labelUrl: './assets/label_volume.u8.gz',
+      ctUrl: currentCaseEntry.ctUrl,
+      labelUrl: currentCaseEntry.labelUrl,
       meta,
     }),
   ]);
 
+  let organs = initialOrgans;
   if (typeof organs.setLiteMode === 'function') {
     organs.setLiteMode(liteMode);
   }
@@ -122,6 +159,8 @@ async function initApp() {
   const layoutTabs = Array.from(document.querySelectorAll('[data-layout]'));
   const planeTabs = Array.from(document.querySelectorAll('[data-plane]'));
 
+  const caseSelect = document.getElementById('caseSelect');
+  const btnNextCase = document.getElementById('btnNextCase');
   const compartmentFilter = document.getElementById('compartmentFilter');
   const btnExplode = document.getElementById('btnExplode');
   const btnSkeletonRef = document.getElementById('btnSkeletonRef');
@@ -171,6 +210,7 @@ async function initApp() {
   const targetOrganMeta = document.getElementById('targetOrganMeta');
   const feedbackBanner = document.getElementById('feedbackBanner');
   const btnHint = document.getElementById('btnHint');
+  const btnSkipTarget = document.getElementById('btnSkipTarget');
   const btnRestartRound = document.getElementById('btnRestartRound');
 
   const organListSection = document.getElementById('organListSection');
@@ -179,6 +219,7 @@ async function initApp() {
   const organSearch = document.getElementById('organSearch');
   const organList = document.getElementById('organList');
 
+  const attributionNote = document.getElementById('attributionNote');
   const masteryLabel = document.getElementById('masteryLabel');
   const masteryBar = document.getElementById('masteryBar');
   const btnResetProgress = document.getElementById('btnResetProgress');
@@ -186,6 +227,24 @@ async function initApp() {
   const hoverTooltip = document.getElementById('hoverTooltip');
   const tooltipName = document.getElementById('tooltipName');
   const tooltipSub = document.getElementById('tooltipSub');
+
+  if (caseSelect) {
+    caseSelect.innerHTML = '';
+    for (const c of manifestCases) {
+      const opt = document.createElement('option');
+      opt.value = c.id;
+      opt.textContent = c.label;
+      if (c.description) opt.title = c.description;
+      caseSelect.appendChild(opt);
+    }
+    caseSelect.value = currentCaseId;
+  }
+  if (btnNextCase) {
+    btnNextCase.disabled = manifestCases.length <= 1;
+  }
+  if (attributionNote) {
+    attributionNote.textContent = `TAC real: TotalSegmentator ${currentCaseId} (CC-BY-4.0)`;
+  }
 
   // Populate compartment filter options
   Object.values(COMPARTMENTS).forEach((comp) => {
@@ -430,6 +489,7 @@ async function initApp() {
 
     const total = state.totalQuestions;
     const done = state.completedCount;
+    const currentQuestion = Math.min((state.deckIndex || 0) + 1, total);
     roundProgressText.textContent = `${done}/${total}`;
 
     if (state.roundCompleted) {
@@ -439,8 +499,8 @@ async function initApp() {
     } else if (state.targetOrgan) {
       targetPromptLabel.textContent =
         state.mode === 'assembly'
-          ? `Correlaciona en 3D (${done + 1}/${total})`
-          : `Localiza en TAC / 3D (${done + 1}/${total})`;
+          ? `Correlaciona en 3D (${currentQuestion}/${total})`
+          : `Localiza en TAC / 3D (${currentQuestion}/${total})`;
       targetOrganName.textContent = state.targetOrgan.name;
       const compName = COMPARTMENTS[state.targetOrgan.compartment]?.name || state.targetOrgan.compartment;
       targetOrganMeta.textContent = state.hintText
@@ -451,6 +511,10 @@ async function initApp() {
       targetOrganName.textContent = 'Ajusta los filtros';
       targetOrganMeta.textContent = '';
     }
+
+    const disableChallengeActions = state.roundCompleted || !state.targetOrgan;
+    if (btnHint) btnHint.disabled = disableChallengeActions;
+    if (btnSkipTarget) btnSkipTarget.disabled = disableChallengeActions;
 
     if (feedbackState.text) {
       feedbackBanner.textContent = feedbackState.text;
@@ -820,6 +884,135 @@ async function initApp() {
     return isFullscreen();
   }
 
+  function triggerSkip() {
+    const res = engine.skipTarget();
+    if (res.outcome === 'ignored') return res;
+
+    wrongHighlightId = null;
+    sound.playToggle();
+
+    if (res.outcome === 'completed') {
+      setFeedback(
+        'info',
+        `Última estructura saltada (${res.skippedOrgan?.name || ''}). Ronda finalizada: ${res.state.completedCount}/${res.state.totalQuestions} aciertos · ${res.state.score} pts.`
+      );
+    } else {
+      setFeedback(
+        'info',
+        `Saltado: ${res.skippedOrgan?.name || ''}. Siguiente estructura: ${res.nextOrgan?.name || ''}.`
+      );
+      jumpCTToTarget(res.state);
+    }
+
+    syncAll();
+    return res;
+  }
+
+  let caseLoadToken = 0;
+
+  async function loadCase(caseId) {
+    const entry = manifestCases.find((c) => c.id === caseId);
+    if (!entry) return null;
+
+    const token = ++caseLoadToken;
+    if (loadingBadgeText) {
+      loadingBadgeText.textContent = `Cargando ${entry.label}...`;
+    }
+    if (loadingBadge) {
+      loadingBadge.classList.remove('hidden');
+    }
+    if (caseSelect) caseSelect.disabled = true;
+    if (btnNextCase) btnNextCase.disabled = true;
+
+    try {
+      let nextMeta = null;
+      const metaResp = await fetch(entry.metaUrl);
+      if (metaResp.ok) {
+        nextMeta = await metaResp.json();
+      }
+
+      const [nextOrgans] = await Promise.all([
+        loadAbdomenOrgans({ glbUrl: entry.glbUrl, meta: nextMeta }),
+        ctViewer.loadVolume({
+          ctUrl: entry.ctUrl,
+          labelUrl: entry.labelUrl,
+          meta: nextMeta,
+        }),
+      ]);
+
+      if (token !== caseLoadToken) {
+        if (typeof nextOrgans.dispose === 'function') {
+          nextOrgans.dispose();
+        }
+        return null;
+      }
+
+      const prevOrgans = organs;
+      if (prevOrgans) {
+        studio.scene.remove(prevOrgans.group);
+        if (typeof prevOrgans.dispose === 'function') {
+          prevOrgans.dispose();
+        }
+      }
+
+      organs = nextOrgans;
+      if (typeof organs.setLiteMode === 'function') {
+        organs.setLiteMode(liteMode);
+      }
+      organs.setVisualPreset(studio.getPreset().id);
+      organs.setExploded(exploded ? 1 : 0);
+      studio.scene.add(organs.group);
+      studio.resetView(studio.getCameraState().viewMode);
+
+      currentCaseId = entry.id;
+      currentCaseEntry = entry;
+      if (caseSelect) {
+        caseSelect.value = currentCaseId;
+      }
+      if (attributionNote) {
+        attributionNote.textContent = `TAC real: TotalSegmentator ${currentCaseId} (CC-BY-4.0)`;
+      }
+
+      clearHover();
+      wrongHighlightId = null;
+
+      const curState = engine.getState();
+      if (curState.mode !== 'explore' && curState.targetOrganId) {
+        jumpCTToTarget(curState);
+      } else if (curState.selectedOrganId) {
+        focusOrgan(curState.selectedOrganId);
+      }
+
+      syncAll();
+      studio.requestRender();
+      return entry;
+    } catch (err) {
+      console.warn(`No se pudo cargar el caso ${entry.id}:`, err);
+      if (caseSelect) {
+        caseSelect.value = currentCaseId;
+      }
+      setFeedback('wrong', `No se pudo cargar ${entry.label}. Inténtalo de nuevo.`);
+      syncUI();
+      return null;
+    } finally {
+      if (token === caseLoadToken) {
+        if (loadingBadge) {
+          loadingBadge.classList.add('hidden');
+        }
+        if (caseSelect) caseSelect.disabled = false;
+        if (btnNextCase) btnNextCase.disabled = manifestCases.length <= 1;
+      }
+    }
+  }
+
+  function nextCase() {
+    if (manifestCases.length <= 1) return null;
+    const idx = manifestCases.findIndex((c) => c.id === currentCaseId);
+    const nextEntry = manifestCases[(idx + 1) % manifestCases.length];
+    sound.playToggle();
+    return loadCase(nextEntry.id);
+  }
+
   // Event listeners: top controls & filters
   modeTabs.forEach((tab) => {
     tab.addEventListener('click', () => {
@@ -842,6 +1035,21 @@ async function initApp() {
       setPlane(tab.dataset.plane);
     });
   });
+
+  if (caseSelect) {
+    caseSelect.addEventListener('change', () => {
+      sound.unlock();
+      sound.playToggle();
+      loadCase(caseSelect.value);
+    });
+  }
+
+  if (btnNextCase) {
+    btnNextCase.addEventListener('click', () => {
+      sound.unlock();
+      nextCase();
+    });
+  }
 
   compartmentFilter.addEventListener('change', () => {
     sound.unlock();
@@ -958,6 +1166,13 @@ async function initApp() {
     sound.unlock();
     triggerHint();
   });
+
+  if (btnSkipTarget) {
+    btnSkipTarget.addEventListener('click', () => {
+      sound.unlock();
+      triggerSkip();
+    });
+  }
 
   btnRestartRound.addEventListener('click', () => {
     sound.unlock();
@@ -1257,6 +1472,12 @@ async function initApp() {
     } else if (key === 'h') {
       sound.unlock();
       triggerHint();
+    } else if (key === 'n') {
+      sound.unlock();
+      triggerSkip();
+    } else if (key === 'k') {
+      sound.unlock();
+      nextCase();
     } else if (key === 'm') {
       toggleMute();
     } else if (key === 'l') {
@@ -1286,6 +1507,8 @@ async function initApp() {
       const cam = studio.getCameraState();
       return {
         ...state,
+        caseId: currentCaseId,
+        availableCases: manifestCases.map((c) => c.id),
         layoutMode,
         liteMode,
         exploded,
@@ -1328,6 +1551,15 @@ async function initApp() {
     },
     clickOrgan(organId) {
       return processOrganClick(organId);
+    },
+    skipTarget() {
+      return triggerSkip();
+    },
+    loadCase(caseId) {
+      return loadCase(caseId);
+    },
+    nextCase() {
+      return nextCase();
     },
     setMode(mode) {
       return setMode(mode);

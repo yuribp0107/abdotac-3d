@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """
 Construye los activos reales de TAC abdominal y mallas 3D para AbdoTAC 3D
-a partir del caso s0004 de MedOtter/totalsegmentator-organs (CC-BY-4.0).
+a partir de un caso de MedOtter/totalsegmentator-organs (CC-BY-4.0).
+
+Uso:
+  python3 scripts/build_ct_abdomen_assets.py --case s0010 --out-dir assets/cases/s0010
 
 Usa únicamente la biblioteca estándar de Python + numpy + scipy.
 """
 
 from __future__ import annotations
 
+import argparse
 import gzip
 import json
-import os
 import struct
 import tempfile
 import urllib.request
@@ -19,12 +22,23 @@ from pathlib import Path
 import numpy as np
 from scipy.ndimage import binary_closing, binary_fill_holes, gaussian_filter
 
-BASE_URL = "https://huggingface.co/datasets/MedOtter/totalsegmentator-organs/resolve/main/s0004"
+DATASET_BASE_URL = "https://huggingface.co/datasets/MedOtter/totalsegmentator-organs/resolve/main"
 FILES = ("ct.nii.gz", "organs_label.nii.gz", "cardiac_label.nii.gz")
 
 GLB_MAGIC = 0x46546C67  # 'glTF'
 CHUNK_JSON = 0x4E4F534A  # 'JSON'
 CHUNK_BIN = 0x004E4942   # 'BIN\0'
+
+NIFTI_DTYPES = {
+    2: np.dtype("<u1"),
+    4: np.dtype("<i2"),
+    8: np.dtype("<i4"),
+    16: np.dtype("<f4"),
+    64: np.dtype("<f8"),
+    256: np.dtype("<i1"),
+    512: np.dtype("<u2"),
+    768: np.dtype("<u4"),
+}
 
 # Prioridad de solapamiento: adrenals > gallbladder > vessels > pancreas > duodenum >
 # kidneys > bladder > spleen > stomach > liver > small bowel > colon
@@ -60,16 +74,30 @@ def download_if_needed(url: str, dest: Path) -> Path:
     return dest
 
 
-def load_nifti(path: Path, dtype: np.dtype) -> tuple[np.ndarray, tuple[float, float, float]]:
+def load_nifti(path: Path, dtype: np.dtype | None = None, apply_scaling: bool = False) -> tuple[np.ndarray, tuple[float, float, float]]:
     with gzip.open(path, "rb") as f:
         raw = f.read()
     dim = struct.unpack_from("<8h", raw, 40)
+    datatype_code = struct.unpack_from("<h", raw, 70)[0]
     pixdim = struct.unpack_from("<8f", raw, 76)
     vox_offset = int(struct.unpack_from("<f", raw, 108)[0])
+    scl_slope = float(struct.unpack_from("<f", raw, 112)[0])
+    scl_inter = float(struct.unpack_from("<f", raw, 116)[0])
+
     ndim = dim[0]
     shape_f = dim[1 : 1 + ndim]
-    arr = np.frombuffer(raw, dtype=dtype, offset=vox_offset).reshape(shape_f, order="F")
-    spacing = (float(pixdim[1]), float(pixdim[2]), float(pixdim[3]))
+    file_dtype = NIFTI_DTYPES.get(datatype_code, np.dtype(dtype) if dtype is not None else np.dtype("<f4"))
+    arr = np.frombuffer(raw, dtype=file_dtype, offset=vox_offset).reshape(shape_f, order="F")
+
+    if apply_scaling and np.isfinite(scl_slope) and scl_slope != 0.0:
+        inter = scl_inter if np.isfinite(scl_inter) else 0.0
+        if scl_slope != 1.0 or inter != 0.0:
+            arr = arr.astype(np.float32) * scl_slope + inter
+
+    if dtype is not None and arr.dtype != np.dtype(dtype):
+        arr = arr.astype(dtype)
+
+    spacing = (abs(float(pixdim[1])), abs(float(pixdim[2])), abs(float(pixdim[3])))
     return arr, spacing
 
 
@@ -234,20 +262,31 @@ def ensure_outward_winding_and_normals(verts: np.ndarray, faces: np.ndarray) -> 
     return faces, vn
 
 
-def grid_zyx_to_world(verts_zyx: np.ndarray, dims_xyz: tuple[int, int, int], scale_m: float, y_base: float, step: int) -> np.ndarray:
+def grid_zyx_to_world(
+    verts_zyx: np.ndarray,
+    dims_xyz: tuple[int, int, int],
+    spacing_mm: tuple[float, float, float],
+    scale_m_per_mm: float,
+    y_base: float,
+    mesh_strides_zyx: tuple[int, int, int],
+    ds_strides_zyx: tuple[int, int, int],
+) -> np.ndarray:
     nx, ny, nz = dims_xyz
-    ratio = step / 2.0
-    z_g = verts_zyx[:, 0] * ratio
-    y_g = verts_zyx[:, 1] * ratio
-    x_g = verts_zyx[:, 2] * ratio
+    sx, sy, sz = spacing_mm
+    sz_step, sy_step, sx_step = mesh_strides_zyx
+    ds_z, ds_y, ds_x = ds_strides_zyx
 
-    wx = (x_g - (nx - 1) * 0.5) * scale_m
-    wy = y_base + z_g * scale_m
-    wz = ((ny - 1) * 0.5 - y_g) * scale_m
+    z_g = verts_zyx[:, 0] * (sz_step / float(ds_z))
+    y_g = verts_zyx[:, 1] * (sy_step / float(ds_y))
+    x_g = verts_zyx[:, 2] * (sx_step / float(ds_x))
+
+    wx = (x_g - (nx - 1) * 0.5) * (sx * scale_m_per_mm)
+    wy = y_base + z_g * (sz * scale_m_per_mm)
+    wz = ((ny - 1) * 0.5 - y_g) * (sy * scale_m_per_mm)
     return np.stack([wx, wy, wz], axis=1).astype(np.float32)
 
 
-def pack_glb(nodes_data: list[dict], output_path: Path) -> int:
+def pack_glb(nodes_data: list[dict], output_path: Path, case_id: str) -> int:
     bin_buf = bytearray()
     buffer_views = []
     accessors = []
@@ -270,7 +309,7 @@ def pack_glb(nodes_data: list[dict], output_path: Path) -> int:
         })
         return bv_idx
 
-    for idx, item in enumerate(nodes_data):
+    for item in nodes_data:
         verts = item["verts"].astype(np.float32)
         norms = item["norms"].astype(np.float32)
         faces = item["faces"].astype(np.uint32)
@@ -342,7 +381,7 @@ def pack_glb(nodes_data: list[dict], output_path: Path) -> int:
     gltf = {
         "asset": {
             "version": "2.0",
-            "generator": "AbdoTAC 3D build_ct_abdomen_assets.py (TotalSegmentator s0004 CC-BY-4.0)",
+            "generator": f"AbdoTAC 3D build_ct_abdomen_assets.py (TotalSegmentator {case_id} CC-BY-4.0)",
         },
         "scene": 0,
         "scenes": [{"name": "AbdomenScene", "nodes": list(range(len(nodes)))}],
@@ -387,11 +426,18 @@ def best_slice_index(mask: np.ndarray, axis: int) -> int:
     return int(np.argmax(areas))
 
 
-def write_attribution(dest: Path, meta: dict, glb_bytes: int, ct_bytes: int, lbl_bytes: int) -> None:
+def choose_stride(dim_len: int, spacing_mm: float, max_dim: int, target_mm: float = 3.0) -> int:
+    s = max(1, int(round(target_mm / max(spacing_mm, 0.2))))
+    while (dim_len + s - 1) // s > max_dim:
+        s += 1
+    return s
+
+
+def write_attribution(dest: Path, case_id: str, meta: dict, glb_bytes: int, ct_bytes: int, lbl_bytes: int) -> None:
     content = f"""# Atribución de Datos Anatómicos y TAC Abdominal
 
 ## Fuente de Imagen y Segmentación
-- **Dataset:** [MedOtter/totalsegmentator-organs](https://huggingface.co/datasets/MedOtter/totalsegmentator-organs) (caso `s0004`, derivado de **TotalSegmentator**).
+- **Dataset:** [MedOtter/totalsegmentator-organs](https://huggingface.co/datasets/MedOtter/totalsegmentator-organs) (caso `{case_id}`, derivado de **TotalSegmentator**).
 - **Licencia:** Creative Commons Attribution 4.0 International (**CC BY 4.0**).
   - Texto de la licencia: https://creativecommons.org/licenses/by/4.0/deed.es
 
@@ -403,51 +449,104 @@ def write_attribution(dest: Path, meta: dict, glb_bytes: int, ct_bytes: int, lbl
     dest.write_text(content, encoding="utf-8")
 
 
-def main() -> None:
-    root = Path(__file__).resolve().parent.parent
-    assets_dir = root / "assets"
+def build_case(case_id: str, assets_dir: Path) -> dict:
     assets_dir.mkdir(parents=True, exist_ok=True)
+    base_url = f"{DATASET_BASE_URL}/{case_id}"
+    cache_dir = Path(tempfile.gettempdir()) / f"totalseg_{case_id}"
 
-    cache_dir = Path(tempfile.gettempdir()) / "totalseg_s0004"
     for fname in FILES:
-        print(f"Verificando/descargando {fname}...")
-        download_if_needed(f"{BASE_URL}/{fname}", cache_dir / fname)
+        print(f"[{case_id}] Verificando/descargando {fname}...")
+        download_if_needed(f"{base_url}/{fname}", cache_dir / fname)
 
-    ct_raw, raw_spacing = load_nifti(cache_dir / "ct.nii.gz", np.int32)
+    ct_raw, raw_spacing = load_nifti(cache_dir / "ct.nii.gz", np.int32, apply_scaling=True)
     org_raw, _ = load_nifti(cache_dir / "organs_label.nii.gz", np.uint8)
     card_raw, _ = load_nifti(cache_dir / "cardiac_label.nii.gz", np.uint8)
 
-    # Recortar z in [24, 332] -> (255, 177, 308) y reorientar:
-    # X: Right(0) -> Left(nx-1)  [invertir X original]
-    # Y: Anterior(0) -> Posterior(ny-1) [invertir Y original]
-    # Z: Inferior(0) -> Superior(nz-1)
-    ct_crop = np.transpose(ct_raw[::-1, ::-1, 24:332], (2, 1, 0))
-    org_crop = np.transpose(org_raw[:, ::-1, ::-1, 24:332], (0, 3, 2, 1))
-    card_crop = np.transpose(card_raw[:, ::-1, ::-1, 24:332], (0, 3, 2, 1))
+    # Verificar los 18 órganos en bruto y calcular bounding box Z
+    union_z = np.zeros(ct_raw.shape[2], dtype=bool)
+    for spec in ORGAN_SPECS:
+        src_arr = org_raw if spec["src"][0] == "org" else card_raw
+        m = np.zeros(ct_raw.shape, dtype=bool)
+        for ch in spec["src"][1]:
+            m |= src_arr[ch] > 127
+        if not np.any(m):
+            raise RuntimeError(f"[{case_id}] Órgano faltante en segmentación bruta: {spec['id']}")
+        union_z |= m.any(axis=(0, 1))
 
-    # Downsample 2x -> [Z, Y, X] = (154, 89, 128)
-    ct_ds = np.clip(ct_crop[::2, ::2, ::2], -2048, 4096).astype("<i2")
-    nz, ny, nx = ct_ds.shape
-    spacing_mm = [round(raw_spacing[0] * 2.0, 3), round(raw_spacing[1] * 2.0, 3), round(raw_spacing[2] * 2.0, 3)]
+    z_idx = np.where(union_z)[0]
+    z_lo = max(0, int(z_idx.min()) - 6)
+    z_hi = min(ct_raw.shape[2], int(z_idx.max()) + 7)
+    if case_id == "s0004" and ct_raw.shape[2] >= 332:
+        z_lo, z_hi = 24, 332
 
-    # Construir label_volume con orden de prioridad estricto
-    org_ds = org_crop[:, ::2, ::2, ::2]
-    card_ds = card_crop[:, ::2, ::2, ::2]
-    label_ds = np.zeros((nz, ny, nx), dtype=np.uint8)
+    # Transponer a [Z, Y, X]
+    ct_crop = np.transpose(ct_raw[:, :, z_lo:z_hi], (2, 1, 0))
+    org_crop = np.transpose(org_raw[:, :, :, z_lo:z_hi], (0, 3, 2, 1))
+    card_crop = np.transpose(card_raw[:, :, :, z_lo:z_hi], (0, 3, 2, 1))
 
-    def build_mask(spec: dict, step: int) -> np.ndarray:
+    # Alinear orientación radiológica usando centroides de órganos clave
+    def raw_mask(oid: str) -> np.ndarray:
+        spec = next(s for s in ORGAN_SPECS if s["id"] == oid)
         src_arr = org_crop if spec["src"][0] == "org" else card_crop
-        if step > 1:
-            src_arr = src_arr[:, ::step, ::step, ::step]
+        m = np.zeros(ct_crop.shape, dtype=bool)
+        for ch in spec["src"][1]:
+            m |= src_arr[ch] > 127
+        return m
+
+    def centroid_axis(mask: np.ndarray, axis: int) -> float:
+        coords = np.where(mask)[axis]
+        return float(coords.mean())
+
+    # X: Derecho ('D', lado izquierdo visor) < Izquierdo ('I') => higado < bazo
+    if centroid_axis(raw_mask("higado"), 2) > centroid_axis(raw_mask("bazo"), 2):
+        ct_crop = ct_crop[:, :, ::-1]
+        org_crop = org_crop[:, :, :, ::-1]
+        card_crop = card_crop[:, :, :, ::-1]
+
+    # Y: Anterior ('A', arriba) < Posterior ('P', abajo) => estomago < aorta
+    if centroid_axis(raw_mask("estomago"), 1) > centroid_axis(raw_mask("aorta"), 1):
+        ct_crop = ct_crop[:, ::-1, :]
+        org_crop = org_crop[:, :, ::-1, :]
+        card_crop = card_crop[:, :, ::-1, :]
+
+    # Z: Inferior ('Inf', 0) -> Superior ('S', nz-1) => higado > vejiga
+    if centroid_axis(raw_mask("higado"), 0) < centroid_axis(raw_mask("vejiga"), 0):
+        ct_crop = ct_crop[::-1, :, :]
+        org_crop = org_crop[:, ::-1, :, :]
+        card_crop = card_crop[:, ::-1, :, :]
+
+    sx_raw, sy_raw, sz_raw = raw_spacing
+    nz_c, ny_c, nx_c = ct_crop.shape
+    ds_x = choose_stride(nx_c, sx_raw, max_dim=168, target_mm=3.0)
+    ds_y = choose_stride(ny_c, sy_raw, max_dim=140, target_mm=3.0)
+    ds_z = choose_stride(nz_c, sz_raw, max_dim=176, target_mm=3.0)
+
+    ct_ds = np.clip(ct_crop[::ds_z, ::ds_y, ::ds_x], -2048, 4096).astype("<i2")
+    nz, ny, nx = ct_ds.shape
+    spacing_mm = [
+        round(sx_raw * ds_x, 3),
+        round(sy_raw * ds_y, 3),
+        round(sz_raw * ds_z, 3),
+    ]
+    print(
+        f"[{case_id}] Crop Z=[{z_lo}:{z_hi}] strides=(z={ds_z},y={ds_y},x={ds_x}) "
+        f"dims=[{nx}, {ny}, {nz}] spacing={spacing_mm}"
+    )
+
+    def build_mask(spec: dict, strides_zyx: tuple[int, int, int]) -> np.ndarray:
+        sz_s, sy_s, sx_s = strides_zyx
+        src_arr = org_crop if spec["src"][0] == "org" else card_crop
+        if sz_s > 1 or sy_s > 1 or sx_s > 1:
+            src_arr = src_arr[:, ::sz_s, ::sy_s, ::sx_s]
         m = np.zeros(src_arr.shape[1:], dtype=bool)
         for ch in spec["src"][1]:
             m |= src_arr[ch] > 127
         return m
 
+    label_ds = np.zeros((nz, ny, nx), dtype=np.uint8)
     for spec in reversed(ORGAN_SPECS):
-        label_ds[build_mask(spec, 2)] = spec["label"]
+        label_ds[build_mask(spec, (ds_z, ds_y, ds_x))] = spec["label"]
 
-    # Verificar que las 18 etiquetas tengan > 0 vóxeles
     organ_slices = {}
     label_to_id = {}
     for spec in ORGAN_SPECS:
@@ -455,7 +554,8 @@ def main() -> None:
         oid = spec["id"]
         m = label_ds == lbl_idx
         voxels = int(m.sum())
-        assert voxels > 0, f"La etiqueta {lbl_idx} ({oid}) quedó con 0 vóxeles."
+        if voxels <= 0:
+            raise RuntimeError(f"[{case_id}] La etiqueta {lbl_idx} ({oid}) quedó con 0 vóxeles tras downsampling.")
         zs = np.where(m.any(axis=(1, 2)))[0]
         organ_slices[oid] = {
             "axial": best_slice_index(m, 0),
@@ -466,55 +566,101 @@ def main() -> None:
         }
         label_to_id[str(lbl_idx)] = oid
 
+    # Verificar las 3 desigualdades de orientación radiológica en organ_slices
+    assert organ_slices["higado"]["sagittal"] < organ_slices["bazo"]["sagittal"], (
+        f"[{case_id}] Orientación X inválida: higado={organ_slices['higado']['sagittal']} vs bazo={organ_slices['bazo']['sagittal']}"
+    )
+    assert organ_slices["estomago"]["coronal"] < organ_slices["aorta"]["coronal"], (
+        f"[{case_id}] Orientación Y inválida: estomago={organ_slices['estomago']['coronal']} vs aorta={organ_slices['aorta']['coronal']}"
+    )
+    assert organ_slices["higado"]["axial"] > organ_slices["vejiga"]["axial"], (
+        f"[{case_id}] Orientación Z inválida: higado={organ_slices['higado']['axial']} vs vejiga={organ_slices['vejiga']['axial']}"
+    )
+
     # Escala mundial: altura ~1.10 m, inferior en y >= 0.08
     target_height = 1.10
     y_base = 0.08
-    scale_m = target_height / float(nz - 1)
+    sx_mm, sy_mm, sz_mm = spacing_mm
+    phys_height_mm = max((nz - 1) * sz_mm, 1e-6)
+    scale_m_per_mm = target_height / phys_height_mm
+    half_wx = ((nx - 1) * 0.5) * sx_mm * scale_m_per_mm
+    half_wz = ((ny - 1) * 0.5) * sy_mm * scale_m_per_mm
     world_bounds = {
-        "min": [round(-((nx - 1) * 0.5) * scale_m, 5), round(y_base, 5), round(-((ny - 1) * 0.5) * scale_m, 5)],
-        "max": [round(((nx - 1) * 0.5) * scale_m, 5), round(y_base + target_height, 5), round(((ny - 1) * 0.5) * scale_m, 5)],
+        "min": [round(-half_wx, 5), round(y_base, 5), round(-half_wz, 5)],
+        "max": [round(half_wx, 5), round(y_base + target_height, 5), round(half_wz, 5)],
     }
 
-    # Generar mallas 3D suaves para los 18 órganos + esqueleto_ref
-    nodes_data = []
-    for spec in ORGAN_SPECS:
-        step = spec["step"]
-        m = build_mask(spec, step)
-        if spec["id"] in ("suprarrenal_izquierda", "suprarrenal_derecha", "vena_porta", "arterias_iliacas", "venas_iliacas"):
-            m = binary_closing(m, iterations=1)
-        verts_zyx, faces = surface_nets(m, sigma=spec["sigma"], iso=spec["iso"])
-        assert len(verts_zyx) > 0 and len(faces) > 0, f"Malla vacía para {spec['id']}"
-        verts_zyx = taubin_smooth(verts_zyx, faces, iters=6)
-        verts_world = grid_zyx_to_world(verts_zyx, (nx, ny, nz), scale_m, y_base, step)
+    def mesh_strides_for_step(step: int) -> tuple[int, int, int]:
+        if ds_x == 2 and ds_y == 2 and ds_z == 2:
+            return (step, step, step)
+        return (
+            max(1, int(round(ds_z * step / 2.0))),
+            max(1, int(round(ds_y * step / 2.0))),
+            max(1, int(round(ds_x * step / 2.0))),
+        )
+
+    glb_path = assets_dir / "organs_abdomen.glb"
+    glb_bytes = 0
+    for boost in (0, 1, 2):
+        nodes_data = []
+        for spec in ORGAN_SPECS:
+            eff_step = spec["step"] + (boost if spec["step"] >= 2 else 0)
+            m_strides = mesh_strides_for_step(eff_step)
+            m = build_mask(spec, m_strides)
+            if spec["id"] in ("suprarrenal_izquierda", "suprarrenal_derecha", "vena_porta", "arterias_iliacas", "venas_iliacas"):
+                m = binary_closing(m, iterations=1)
+            verts_zyx, faces = surface_nets(m, sigma=spec["sigma"], iso=spec["iso"])
+            if len(verts_zyx) == 0 or len(faces) == 0:
+                raise RuntimeError(f"[{case_id}] Malla vacía para {spec['id']}")
+            verts_zyx = taubin_smooth(verts_zyx, faces, iters=6)
+            verts_world = grid_zyx_to_world(
+                verts_zyx,
+                (nx, ny, nz),
+                (sx_mm, sy_mm, sz_mm),
+                scale_m_per_mm,
+                y_base,
+                m_strides,
+                (ds_z, ds_y, ds_x),
+            )
+            faces, norms = ensure_outward_winding_and_normals(verts_world, faces)
+            nodes_data.append({
+                "name": spec["id"],
+                "label": spec["label"],
+                "verts": verts_world,
+                "norms": norms,
+                "faces": faces,
+            })
+
+        bone_strides = mesh_strides_for_step(3 + boost)
+        bone_sub = ct_crop[:: bone_strides[0], :: bone_strides[1], :: bone_strides[2]] > 250
+        bone_mask = binary_fill_holes(binary_closing(bone_sub, iterations=1))
+        verts_zyx, faces = surface_nets(bone_mask, sigma=0.80, iso=0.40)
+        verts_zyx = taubin_smooth(verts_zyx, faces, iters=4)
+        verts_world = grid_zyx_to_world(
+            verts_zyx,
+            (nx, ny, nz),
+            (sx_mm, sy_mm, sz_mm),
+            scale_m_per_mm,
+            y_base,
+            bone_strides,
+            (ds_z, ds_y, ds_x),
+        )
         faces, norms = ensure_outward_winding_and_normals(verts_world, faces)
         nodes_data.append({
-            "name": spec["id"],
-            "label": spec["label"],
+            "name": "esqueleto_ref",
+            "label": 0,
             "verts": verts_world,
             "norms": norms,
             "faces": faces,
         })
-        print(f"  Malla {spec['id']:22s}: {len(verts_world):5d} verts, {len(faces):5d} tris")
 
-    # Esqueleto óseo de referencia (CT > 250 HU suavizado y rellenado)
-    bone_mask = binary_fill_holes(binary_closing(ct_crop[::3, ::3, ::3] > 250, iterations=1))
-    verts_zyx, faces = surface_nets(bone_mask, sigma=0.80, iso=0.40)
-    verts_zyx = taubin_smooth(verts_zyx, faces, iters=4)
-    verts_world = grid_zyx_to_world(verts_zyx, (nx, ny, nz), scale_m, y_base, 3)
-    faces, norms = ensure_outward_winding_and_normals(verts_world, faces)
-    nodes_data.append({
-        "name": "esqueleto_ref",
-        "label": 0,
-        "verts": verts_world,
-        "norms": norms,
-        "faces": faces,
-    })
-    print(f"  Malla {'esqueleto_ref':22s}: {len(verts_world):5d} verts, {len(faces):5d} tris")
+        glb_bytes = pack_glb(nodes_data, glb_path, case_id)
+        print(f"[{case_id}] GLB (boost={boost}): {glb_bytes / (1024 * 1024):.3f} MB")
+        if glb_bytes < int(2.9 * 1024 * 1024):
+            break
 
-    glb_path = assets_dir / "organs_abdomen.glb"
-    glb_bytes = pack_glb(nodes_data, glb_path)
-    print(f"GLB generado: {glb_path} ({glb_bytes / (1024 * 1024):.3f} MB)")
-    assert glb_bytes < 3 * 1024 * 1024, f"GLB supera 3 MB: {glb_bytes}"
+    if glb_bytes >= 3 * 1024 * 1024:
+        raise RuntimeError(f"[{case_id}] GLB supera 3 MB: {glb_bytes}")
 
     ct_gz_path = assets_dir / "ct_volume.i16.gz"
     lbl_gz_path = assets_dir / "label_volume.u8.gz"
@@ -525,11 +671,11 @@ def main() -> None:
 
     ct_bytes = ct_gz_path.stat().st_size
     lbl_bytes = lbl_gz_path.stat().st_size
-    print(f"Volumen TAC: {ct_gz_path} ({ct_bytes / (1024 * 1024):.3f} MB)")
-    print(f"Etiquetas:   {lbl_gz_path} ({lbl_bytes / 1024:.1f} KB)")
+    print(f"[{case_id}] Volumen TAC: {ct_gz_path} ({ct_bytes / (1024 * 1024):.3f} MB)")
+    print(f"[{case_id}] Etiquetas:   {lbl_gz_path} ({lbl_bytes / 1024:.1f} KB)")
 
     meta = {
-        "caseId": "s0004",
+        "caseId": case_id,
         "source": "TotalSegmentator (CC-BY-4.0)",
         "dims": [int(nx), int(ny), int(nz)],
         "spacingMm": spacing_mm,
@@ -540,9 +686,23 @@ def main() -> None:
     }
     meta_path = assets_dir / "volume_meta.json"
     meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"Metadatos:   {meta_path}")
+    write_attribution(assets_dir / "ATTRIBUTION.md", case_id, meta, glb_bytes, ct_bytes, lbl_bytes)
+    print(f"[{case_id}] Listo en {assets_dir}")
+    return meta
 
-    write_attribution(assets_dir / "ATTRIBUTION.md", meta, glb_bytes, ct_bytes, lbl_bytes)
+
+def main() -> None:
+    root = Path(__file__).resolve().parent.parent
+    parser = argparse.ArgumentParser(description="Construir activos TAC 2D y 3D desde TotalSegmentator")
+    parser.add_argument("--case", default="s0004", help="ID del caso en MedOtter/totalsegmentator-organs")
+    parser.add_argument("--out-dir", default="", help="Directorio de salida (por defecto assets/ o assets/cases/<case>)")
+    args = parser.parse_args()
+
+    out_dir = Path(args.out_dir) if args.out_dir else (root / "assets" if args.case == "s0004" else root / "assets" / "cases" / args.case)
+    if not out_dir.is_absolute():
+        out_dir = root / out_dir
+
+    build_case(args.case, out_dir)
 
 
 if __name__ == "__main__":

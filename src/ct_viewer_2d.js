@@ -48,38 +48,14 @@ export async function createCTViewer2D(
   } = {}
 ) {
   let volumeMeta = meta;
-  if (!volumeMeta) {
-    const metaRes = await fetch('./assets/volume_meta.json');
-    if (!metaRes.ok) {
-      throw new Error(`No se pudo cargar volume_meta.json (HTTP ${metaRes.status})`);
-    }
-    volumeMeta = await metaRes.json();
-  }
-
-  const [ctBuf, labelBuf] = await Promise.all([
-    fetchGzipArrayBuffer(ctUrl),
-    fetchGzipArrayBuffer(labelUrl),
-  ]);
-
-  const ctData = new Int16Array(ctBuf);
-  const labelData = new Uint8Array(labelBuf);
-
-  const dims = Array.isArray(volumeMeta?.dims) ? volumeMeta.dims : [128, 89, 154];
-  const nx = dims[0];
-  const ny = dims[1];
-  const nz = dims[2];
-
-  const spacing = Array.isArray(volumeMeta?.spacingMm) ? volumeMeta.spacingMm : [3, 3, 3];
-  const sx = spacing[0] || 1;
-  const sy = spacing[1] || 1;
-  const sz = spacing[2] || 1;
-
-  const expectedVoxels = nx * ny * nz;
-  if (ctData.length !== expectedVoxels || labelData.length !== expectedVoxels) {
-    throw new Error(
-      `Dimensiones inconsistentes en volumen CT: esperado ${expectedVoxels}, CT=${ctData.length}, labels=${labelData.length}`
-    );
-  }
+  let ctData = new Int16Array(0);
+  let labelData = new Uint8Array(0);
+  let nx = 128;
+  let ny = 89;
+  let nz = 154;
+  let sx = 3;
+  let sy = 3;
+  let sz = 3;
 
   // Precompute organ lookup table for labels 1..32
   const maxLabel = 32;
@@ -541,6 +517,63 @@ export async function createCTViewer2D(
     };
   }
 
+  async function loadVolume({
+    ctUrl: nextCtUrl = './assets/ct_volume.i16.gz',
+    labelUrl: nextLabelUrl = './assets/label_volume.u8.gz',
+    meta: nextMeta = null,
+  } = {}) {
+    let resolvedMeta = nextMeta;
+    if (!resolvedMeta) {
+      const metaRes = await fetch('./assets/volume_meta.json');
+      if (!metaRes.ok) {
+        throw new Error(`No se pudo cargar volume_meta.json (HTTP ${metaRes.status})`);
+      }
+      resolvedMeta = await metaRes.json();
+    }
+
+    const [ctBuf, labelBuf] = await Promise.all([
+      fetchGzipArrayBuffer(nextCtUrl),
+      fetchGzipArrayBuffer(nextLabelUrl),
+    ]);
+
+    const nextCtData = new Int16Array(ctBuf);
+    const nextLabelData = new Uint8Array(labelBuf);
+
+    const dims = Array.isArray(resolvedMeta?.dims) ? resolvedMeta.dims : [128, 89, 154];
+    const nextNx = dims[0];
+    const nextNy = dims[1];
+    const nextNz = dims[2];
+
+    const spacing = Array.isArray(resolvedMeta?.spacingMm) ? resolvedMeta.spacingMm : [3, 3, 3];
+    const nextSx = spacing[0] || 1;
+    const nextSy = spacing[1] || 1;
+    const nextSz = spacing[2] || 1;
+
+    const expectedVoxels = nextNx * nextNy * nextNz;
+    if (nextCtData.length !== expectedVoxels || nextLabelData.length !== expectedVoxels) {
+      throw new Error(
+        `Dimensiones inconsistentes en volumen CT: esperado ${expectedVoxels}, CT=${nextCtData.length}, labels=${nextLabelData.length}`
+      );
+    }
+
+    volumeMeta = resolvedMeta;
+    ctData = nextCtData;
+    labelData = nextLabelData;
+    nx = nextNx;
+    ny = nextNy;
+    nz = nextNz;
+    sx = nextSx;
+    sy = nextSy;
+    sz = nextSz;
+
+    sliceIndices.axial = Math.floor(nz / 2);
+    sliceIndices.coronal = Math.floor(ny / 2);
+    sliceIndices.sagittal = Math.floor(nx / 2);
+
+    render();
+    return getSliceInfo();
+  }
+
   const observeTarget =
     typeof Element !== 'undefined' && canvas?.parentElement instanceof Element
       ? canvas.parentElement
@@ -558,7 +591,7 @@ export async function createCTViewer2D(
     window.addEventListener('resize', () => render());
   }
 
-  render();
+  await loadVolume({ ctUrl, labelUrl, meta });
 
   return {
     setPlane,
@@ -573,6 +606,7 @@ export async function createCTViewer2D(
     sampleAtClientPos,
     getSliceCanvas,
     render,
+    loadVolume,
     getVolumeStats,
   };
 }

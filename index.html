@@ -238,6 +238,12 @@
       border-color: rgba(248, 113, 113, 0.7);
     }
 
+    .hud-btn:disabled,
+    .hud-select:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
     /* Main Workspace Row: Left PACS CT | Center 3D Viewport | Right Panel */
     .workspace-row {
       flex: 1;
@@ -972,6 +978,12 @@
       </div>
 
       <div class="top-controls">
+        <select id="caseSelect" class="hud-select" aria-label="Seleccionar caso TAC">
+          <option value="s0004">Caso 1 · s0004</option>
+        </select>
+        <button type="button" id="btnNextCase" class="hud-btn accent" title="Cambiar al siguiente caso TAC (K)">
+          Sig. caso (K)
+        </button>
         <select id="compartmentFilter" class="hud-select" aria-label="Filtrar por compartimento anatómico">
           <option value="all">Todos los compartimentos</option>
         </select>
@@ -1057,11 +1069,6 @@
       <!-- Center 3D Viewport -->
       <section class="viewport-wrap" aria-label="Visor anatómico 3D">
         <div id="viewport"></div>
-
-        <div id="loadingBadge" class="loading-badge" role="status" aria-live="polite">
-          <span class="loading-dot" aria-hidden="true"></span>
-          <span>Cargando volumen TAC y órganos 3D...</span>
-        </div>
       </section>
 
       <!-- Right Panel: Ficha Radiológica / Desafío / Índice -->
@@ -1158,6 +1165,9 @@
               <button type="button" id="btnHint" class="hud-btn accent" style="flex: 1;">
                 Pista (H)
               </button>
+              <button type="button" id="btnSkipTarget" class="hud-btn" style="flex: 1;" title="Saltar estructura actual (N)">
+                Saltar (N)
+              </button>
               <button type="button" id="btnRestartRound" class="hud-btn" style="flex: 1;">
                 Nueva ronda
               </button>
@@ -1182,6 +1192,11 @@
         </div>
       </aside>
 
+      <div id="loadingBadge" class="loading-badge" role="status" aria-live="polite">
+        <span class="loading-dot" aria-hidden="true"></span>
+        <span id="loadingBadgeText">Cargando volumen TAC y órganos 3D...</span>
+      </div>
+
       <button type="button" id="btnExpandPanel" class="hud-btn glass panel-expand-btn">
         Mostrar ficha ▾
       </button>
@@ -1198,13 +1213,15 @@
         <span class="kbd-chip"><kbd>T</kbd> Preset</span>
         <span class="kbd-chip"><kbd>C</kbd> Vista</span>
         <span class="kbd-chip"><kbd>H</kbd> Pista</span>
+        <span class="kbd-chip"><kbd>N</kbd> Saltar</span>
+        <span class="kbd-chip"><kbd>K</kbd> Sig. caso</span>
         <span class="kbd-chip"><kbd>M</kbd> Sonido</span>
         <span class="kbd-chip"><kbd>L</kbd> Ligero</span>
         <span class="kbd-chip"><kbd>F</kbd> Pantalla</span>
       </div>
 
       <div class="mastery-strip">
-        <span class="attribution-note">TAC real: TotalSegmentator (CC-BY-4.0)</span>
+        <span id="attributionNote" class="attribution-note">TAC real: TotalSegmentator (CC-BY-4.0)</span>
         <span id="masteryLabel">Dominio: 0/18 descubiertos · 0/18 dominados</span>
         <div class="progress-track" aria-hidden="true">
           <div id="masteryBar" class="progress-fill"></div>

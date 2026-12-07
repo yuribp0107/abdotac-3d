@@ -532,7 +532,7 @@ test('shouldSkip3DFrame enforces CT-only, hidden-tab, and Lite FPS cap rules', (
   );
 });
 
-test('index.html prevents CT canvas clipping, includes fullscreen button, and keeps expand button outside 3D viewport', async () => {
+test('index.html prevents CT canvas clipping, includes fullscreen/case/skip controls, and keeps expand/loading outside 3D viewport', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const html = await fs.readFile(path.resolve(testDir, '../index.html'), 'utf8');
 
@@ -543,6 +543,10 @@ test('index.html prevents CT canvas clipping, includes fullscreen button, and ke
 
   assert.match(html, /id="btnFullscreen"/);
   assert.match(html, /id="btnExpandPanel"/);
+  assert.match(html, /id="caseSelect"/);
+  assert.match(html, /id="btnNextCase"/);
+  assert.match(html, /id="btnSkipTarget"/);
+  assert.match(html, /id="loadingBadge"/);
 
   const viewportMatch = html.match(/<section class="viewport-wrap"[\s\S]*?<\/section>/);
   assert.ok(viewportMatch, 'Missing .viewport-wrap section');
@@ -551,6 +555,153 @@ test('index.html prevents CT canvas clipping, includes fullscreen button, and ke
     false,
     'btnExpandPanel must stay outside .viewport-wrap so it works in Solo TAC mode'
   );
+  assert.equal(
+    viewportMatch[0].includes('id="loadingBadge"'),
+    false,
+    'loadingBadge must stay outside .viewport-wrap so it works in Solo TAC mode'
+  );
 });
+
+test('GameEngine skipTarget advances quiz and assembly rounds without points and handles final skip', () => {
+  const storage = createMemoryStorage();
+  const engine = createGameEngine({ storage });
+
+  // Ignored in explore mode
+  const expSkip = engine.skipTarget();
+  assert.equal(expSkip.outcome, 'ignored');
+  assert.equal(expSkip.skippedOrgan, null);
+  assert.equal(expSkip.nextOrgan, null);
+
+  // Quiz mode on 4-organ compartment ('supramesocolico')
+  engine.setCompartment('supramesocolico');
+  engine.setDifficulty(3);
+  const q0 = engine.startQuiz({ seed: 19 });
+  assert.equal(q0.totalQuestions, 4);
+
+  // Answer first organ correctly to build streak=1 & score=100
+  const c1 = engine.handleOrganClick(q0.targetOrganId);
+  assert.equal(c1.outcome, 'correct');
+  assert.equal(c1.state.streak, 1);
+  assert.equal(c1.state.score, 100);
+
+  // Use hint on second organ, then skip it
+  const secondId = c1.state.targetOrganId;
+  engine.useHint();
+  const s2 = engine.skipTarget();
+  assert.equal(s2.outcome, 'skipped');
+  assert.equal(s2.skippedOrgan?.id, secondId);
+  assert.equal(s2.nextOrgan?.id, q0.deck[2]);
+  assert.equal(s2.state.streak, 0);
+  assert.equal(s2.state.score, 100);
+  assert.equal(s2.state.hintUsed, false);
+  assert.equal(s2.state.activeHintOrganId, null);
+  assert.equal(s2.state.completedCount, 1);
+  assert.equal(s2.state.deckIndex, 2);
+  assert.deepEqual(s2.state.skippedIds, [secondId]);
+  assert.equal(s2.state.skippedCount, 1);
+
+  // Skip third and fourth organs -> fourth completes the round
+  const s3 = engine.skipTarget();
+  assert.equal(s3.outcome, 'skipped');
+  assert.equal(s3.state.deckIndex, 3);
+  const s4 = engine.skipTarget();
+  assert.equal(s4.outcome, 'completed');
+  assert.equal(s4.nextOrgan, null);
+  assert.equal(s4.state.roundCompleted, true);
+  assert.equal(s4.state.targetOrganId, null);
+  assert.equal(s4.state.completedCount, 1);
+  assert.equal(s4.state.skippedCount, 3);
+
+  // Assembly mode: skipping must not add skipped organ to placedIds
+  const a0 = engine.startAssembly({ seed: 11 });
+  const skippedAssemblyId = a0.targetOrganId;
+  const sa1 = engine.skipTarget();
+  assert.equal(sa1.outcome, 'skipped');
+  assert.equal(sa1.state.placedIds.includes(skippedAssemblyId), false);
+  assert.deepEqual(sa1.state.skippedIds, [skippedAssemblyId]);
+});
+
+test('cases_manifest.json lists >= 3 valid real CT cases with 18 organs, radiological orientation, and valid GLB', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const rootDir = path.resolve(testDir, '..');
+  const manifest = JSON.parse(
+    await fs.readFile(path.join(rootDir, 'assets/cases_manifest.json'), 'utf8')
+  );
+
+  assert.equal(manifest.defaultCaseId, 's0004');
+  assert.ok(Array.isArray(manifest.cases) && manifest.cases.length >= 3);
+  assert.equal(manifest.cases[0].id, 's0004');
+
+  for (const entry of manifest.cases) {
+    const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
+    assert.equal(meta.caseId, entry.id);
+    assert.equal(meta.dims.length, 3);
+    const [nx, ny, nz] = meta.dims;
+    const voxelCount = nx * ny * nz;
+    assert.ok(voxelCount > 500000, `${entry.id} voxelCount too small`);
+
+    const ctGz = await fs.readFile(path.resolve(rootDir, entry.ctUrl));
+    const ctBuf = zlib.gunzipSync(ctGz);
+    assert.equal(ctBuf.byteLength, voxelCount * 2, `${entry.id} CT length mismatch`);
+
+    const ctInt16 = new Int16Array(ctBuf.buffer, ctBuf.byteOffset, voxelCount);
+    let minHu = Infinity;
+    let maxHu = -Infinity;
+    for (let i = 0; i < ctInt16.length; i += 1) {
+      const v = ctInt16[i];
+      if (v < minHu) minHu = v;
+      if (v > maxHu) maxHu = v;
+    }
+    assert.ok(minHu < -500 && maxHu > 500, `${entry.id} unexpected HU range [${minHu}, ${maxHu}]`);
+    assert.deepEqual([minHu, maxHu], meta.huRange);
+
+    const labelGz = await fs.readFile(path.resolve(rootDir, entry.labelUrl));
+    const labelBuf = zlib.gunzipSync(labelGz);
+    assert.equal(labelBuf.byteLength, voxelCount, `${entry.id} label length mismatch`);
+
+    const labelCounts = new Uint32Array(19);
+    for (let i = 0; i < labelBuf.length; i += 1) {
+      const lbl = labelBuf[i];
+      assert.ok(lbl <= 18, `${entry.id} unexpected label ${lbl} > 18`);
+      labelCounts[lbl] += 1;
+    }
+    for (const organ of ORGANS) {
+      const count = labelCounts[organ.labelIndex];
+      assert.ok(count > 0, `${entry.id}: label ${organ.labelIndex} (${organ.id}) has 0 voxels`);
+      assert.equal(meta.labelToId[String(organ.labelIndex)], organ.id);
+      assert.equal(meta.organSlices[organ.id]?.voxels, count);
+    }
+
+    assert.ok(
+      meta.organSlices.higado.sagittal < meta.organSlices.bazo.sagittal,
+      `${entry.id}: invalid X radiological orientation`
+    );
+    assert.ok(
+      meta.organSlices.estomago.coronal < meta.organSlices.aorta.coronal,
+      `${entry.id}: invalid Y radiological orientation`
+    );
+    assert.ok(
+      meta.organSlices.higado.axial > meta.organSlices.vejiga.axial,
+      `${entry.id}: invalid Z radiological orientation`
+    );
+
+    const glbBuf = await fs.readFile(path.resolve(rootDir, entry.glbUrl));
+    assert.ok(glbBuf.byteLength > 100000, `${entry.id}: GLB empty`);
+    assert.ok(glbBuf.byteLength < 3 * 1024 * 1024, `${entry.id}: GLB >= 3 MB`);
+    assert.equal(glbBuf.readUInt32LE(0), 0x46546c67, `${entry.id}: invalid glTF magic`);
+    assert.equal(glbBuf.readUInt32LE(4), 2, `${entry.id}: expected glTF 2.0`);
+    const chunk0Length = glbBuf.readUInt32LE(12);
+    assert.equal(glbBuf.readUInt32LE(16), 0x4e4f534a, `${entry.id}: chunk 0 must be JSON`);
+
+    const gltf = JSON.parse(glbBuf.toString('utf8', 20, 20 + chunk0Length).trimEnd());
+    const nodeByName = new Map((gltf.nodes || []).map((n) => [n.name, n]));
+    for (const id of [...EXPECTED_ORGAN_IDS, 'esqueleto_ref']) {
+      const node = nodeByName.get(id);
+      assert.ok(node, `${entry.id}: missing GLB node "${id}"`);
+      assert.equal(typeof node.mesh, 'number');
+    }
+  }
+});
+
 
 

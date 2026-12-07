@@ -143,6 +143,7 @@ export function createGameEngine({ storage = null } = {}) {
   let targetOrganId = null;
   let correctIds = [];
   let placedIds = [];
+  let skippedIds = [];
 
   let hintUsed = false;
   let hintsUsedCount = 0;
@@ -244,6 +245,8 @@ export function createGameEngine({ storage = null } = {}) {
       completedCount: correctIds.length,
       correctIds: [...correctIds],
       placedIds: [...placedIds],
+      skippedIds: [...skippedIds],
+      skippedCount: skippedIds.length,
       discoveredIds,
       masteredIds,
       mastery: computeMasteryStats(discoveredIds, masteredIds, ORGANS.length),
@@ -268,6 +271,7 @@ export function createGameEngine({ storage = null } = {}) {
     correctAttempts = 0;
     correctIds = [];
     placedIds = [];
+    skippedIds = [];
     hintUsed = false;
     hintsUsedCount = 0;
     activeHintOrganId = null;
@@ -295,6 +299,7 @@ export function createGameEngine({ storage = null } = {}) {
     if (nextMode === 'explore') {
       mode = 'explore';
       targetOrganId = null;
+      skippedIds = [];
       hintUsed = false;
       activeHintOrganId = null;
       hintText = null;
@@ -471,6 +476,47 @@ export function createGameEngine({ storage = null } = {}) {
     };
   }
 
+  function skipTarget() {
+    if (mode === 'explore' || roundCompleted || timerExpired || !targetOrganId) {
+      return {
+        outcome: 'ignored',
+        skippedOrgan: null,
+        nextOrgan: null,
+        state: getState(),
+      };
+    }
+
+    const skippedOrgan = getOrganById(targetOrganId);
+    skippedIds.push(targetOrganId);
+    streak = 0;
+    hintUsed = false;
+    activeHintOrganId = null;
+    hintText = null;
+    lastWrongOrganId = null;
+    deckIndex += 1;
+
+    if (deckIndex >= deck.length) {
+      roundCompleted = true;
+      targetOrganId = null;
+      lastOutcome = 'completed';
+      return {
+        outcome: 'completed',
+        skippedOrgan,
+        nextOrgan: null,
+        state: getState(),
+      };
+    }
+
+    targetOrganId = deck[deckIndex];
+    lastOutcome = 'skipped';
+    return {
+      outcome: 'skipped',
+      skippedOrgan,
+      nextOrgan: getOrganById(targetOrganId),
+      state: getState(),
+    };
+  }
+
   function tickTimer(dt) {
     if (!timedMode || mode === 'explore' || roundCompleted || timerExpired) {
       return getState();
@@ -500,6 +546,7 @@ export function createGameEngine({ storage = null } = {}) {
     selectedOrganId = null;
     correctIds = [];
     placedIds = [];
+    skippedIds = [];
     hintUsed = false;
     hintsUsedCount = 0;
     activeHintOrganId = null;
@@ -527,6 +574,7 @@ export function createGameEngine({ storage = null } = {}) {
     startAssembly,
     handleOrganClick,
     useHint,
+    skipTarget,
     tickTimer,
     resetProgress,
   };

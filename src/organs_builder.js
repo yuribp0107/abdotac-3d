@@ -129,7 +129,19 @@ function createSlicePlaneRig(meta) {
     }
   }
 
-  return { sliceGroup, update };
+  function dispose() {
+    if (sliceTexture) {
+      sliceTexture.dispose();
+      sliceTexture = null;
+    }
+    lastCanvas = null;
+    planeMesh.geometry.dispose();
+    sliceMat.dispose();
+    frameGeom.dispose();
+    frameMat.dispose();
+  }
+
+  return { sliceGroup, update, dispose };
 }
 
 function createOrganController({ group, organMap, organGroups, hitMeshes, organStateMap, skeletonRefState, meta, modelType }) {
@@ -388,6 +400,27 @@ function createOrganController({ group, organMap, organGroups, hitMeshes, organS
     return changed;
   }
 
+  function dispose() {
+    if (typeof sliceRig.dispose === 'function') {
+      sliceRig.dispose();
+    }
+    group.traverse((obj) => {
+      if (obj.isMesh) {
+        if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+          obj.geometry.dispose();
+        }
+        if (Array.isArray(obj.material)) {
+          for (const mat of obj.material) {
+            if (mat && typeof mat.dispose === 'function') mat.dispose();
+          }
+        } else if (obj.material && typeof obj.material.dispose === 'function') {
+          obj.material.dispose();
+        }
+      }
+    });
+    hitMeshes.length = 0;
+  }
+
   refreshAllAppearances(0);
 
   return {
@@ -407,6 +440,7 @@ function createOrganController({ group, organMap, organGroups, hitMeshes, organS
     setSlicePlane,
     getOrganFocus,
     updateAnimation,
+    dispose,
   };
 }
 
