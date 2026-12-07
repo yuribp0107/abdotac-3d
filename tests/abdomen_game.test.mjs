@@ -38,10 +38,13 @@ import {
   LOWER_LIMB_WINDOWS,
   LOWER_LIMB_ORGANS,
   REGIONS,
+  VALID_REGIONS,
   getRegionOrganById,
   getRegionOrgansByCompartment,
   validateRegionDataset,
+  formatRegionAttribution,
 } from '../src/regions_data.js';
+import { createCTViewer2D } from '../src/ct_viewer_2d.js';
 
 import { createSoundFX, createGameEngine } from '../src/gameplay.js';
 import {
@@ -1857,8 +1860,444 @@ test('cases_manifest.json upper_limb cases have valid CT/label volumes, 23 struc
   }
 });
 
+test('formatRegionAttribution formats accurate non-duplicated attributions for all 7 regions and REGIONS defines frozen UI strings', () => {
+  assert.equal(Object.isFrozen(REGIONS), true);
+  assert.deepEqual(VALID_REGIONS, [
+    'abdomen',
+    'thorax',
+    'brain',
+    'msk',
+    'skull',
+    'upper_limb',
+    'lower_limb',
+  ]);
 
+  const requiredUiFields = [
+    'pageTitle',
+    'landmarksLabel',
+    'listTitle',
+    'searchPlaceholder',
+    'focusButtonLabel',
+    'hoverPrompt',
+    'attributionPrefix',
+  ];
+  for (const regionId of VALID_REGIONS) {
+    const cfg = REGIONS[regionId];
+    assert.equal(Object.isFrozen(cfg), true, `REGIONS.${regionId} must be frozen`);
+    for (const field of requiredUiFields) {
+      assert.equal(typeof cfg[field], 'string', `REGIONS.${regionId}.${field} must be a string`);
+      assert.ok(cfg[field].trim().length > 0, `REGIONS.${regionId}.${field} must be non-empty`);
+    }
+    if (regionId === 'brain') {
+      assert.equal(cfg.landmarksLabel, 'Referencias en RM T1');
+      assert.equal(cfg.focusButtonLabel, 'Sincronizar corte RM y cámara 3D');
+      assert.equal(cfg.hoverPrompt, 'Pasa el cursor por la RM');
+    } else {
+      assert.equal(cfg.landmarksLabel, 'Referencias en TAC');
+      assert.equal(cfg.focusButtonLabel, 'Sincronizar corte TAC y cámara 3D');
+      assert.equal(cfg.hoverPrompt, 'Pasa el cursor por el TAC');
+    }
+  }
 
+  assert.equal(
+    formatRegionAttribution('abdomen', 's0004'),
+    'TAC real: TotalSegmentator s0004 (CC-BY-4.0)'
+  );
+  assert.equal(
+    formatRegionAttribution('abdomen', ''),
+    'TAC real: TotalSegmentator (CC-BY-4.0)'
+  );
+  assert.equal(
+    formatRegionAttribution('thorax', 's0011'),
+    'TAC real (Tórax): TotalSegmentator s0011 (CC-BY-4.0)'
+  );
+  assert.equal(
+    formatRegionAttribution('thorax', '   '),
+    'TAC real (Tórax): TotalSegmentator (CC-BY-4.0)'
+  );
+  assert.equal(
+    formatRegionAttribution('brain', 'ixi_0'),
+    'RM cerebral real (T1): IXI Dataset · ixi_0 (CC-BY-SA-3.0)'
+  );
+  assert.equal(
+    formatRegionAttribution('brain', ''),
+    'RM cerebral real (T1): IXI Dataset (CC-BY-SA-3.0)'
+  );
 
+  const mskWithCase = formatRegionAttribution('msk', 's0004');
+  assert.equal(mskWithCase, 'TAC MSK real: TotalSegmentator s0004 (CC-BY-4.0)');
+  assert.equal(
+    (mskWithCase.match(/TotalSegmentator/g) || []).length,
+    1,
+    'MSK attribution must not duplicate TotalSegmentator'
+  );
+  assert.equal(
+    formatRegionAttribution('msk', ''),
+    'TAC MSK real: TotalSegmentator (CC-BY-4.0)'
+  );
 
+  const skullAttr = formatRegionAttribution('skull', 'vh_male');
+  assert.equal(
+    skullAttr,
+    'TAC Cráneo real: Visible Human / BodyParts3D · vh_male (CC-BY-4.0 / CC-BY-SA-2.1-JP)'
+  );
+  assert.equal(skullAttr.includes('TotalSegmentator'), false);
+  assert.equal(
+    formatRegionAttribution('skull', null),
+    'TAC Cráneo real: Visible Human / BodyParts3D (CC-BY-4.0 / CC-BY-SA-2.1-JP)'
+  );
 
+  const upperAttr = formatRegionAttribution('upper_limb', 'vh_female');
+  assert.equal(
+    upperAttr,
+    'TAC Ext. Sup. real: Visible Human / BoneHub · vh_female (CC-BY-4.0)'
+  );
+  assert.equal(upperAttr.includes('TotalSegmentator'), false);
+  assert.equal(
+    formatRegionAttribution('upper_limb', ''),
+    'TAC Ext. Sup. real: Visible Human / BoneHub (CC-BY-4.0)'
+  );
+
+  const lowerAttr = formatRegionAttribution('lower_limb', 'vh_male');
+  assert.equal(
+    lowerAttr,
+    'TAC Ext. Inf. real: Visible Human / BoneHub · vh_male (CC-BY-4.0)'
+  );
+  assert.equal(lowerAttr.includes('TotalSegmentator'), false);
+  assert.equal(
+    formatRegionAttribution('lower_limb', ''),
+    'TAC Ext. Inf. real: Visible Human / BoneHub (CC-BY-4.0)'
+  );
+
+  assert.equal(
+    formatRegionAttribution('unknown_region', 's0004'),
+    'TAC real: TotalSegmentator s0004 (CC-BY-4.0)'
+  );
+});
+
+test('createCTViewer2D discards out-of-order concurrent loadVolume calls and preserves volume and organ catalog on failure', async () => {
+  function createMockCanvas(width = 240, height = 240) {
+    const ctx = {
+      imageSmoothingEnabled: true,
+      imageSmoothingQuality: 'high',
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      lineCap: 'butt',
+      lineJoin: 'miter',
+      font: '',
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+      createImageData(w, h) {
+        return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
+      },
+      putImageData() {},
+      save() {},
+      restore() {},
+      fillRect() {},
+      drawImage() {},
+      strokeRect() {},
+      beginPath() {},
+      rect() {},
+      clip() {},
+      moveTo() {},
+      lineTo() {},
+      stroke() {},
+      strokeText() {},
+      fillText() {},
+    };
+    const canvas = {
+      width,
+      height,
+      clientWidth: width,
+      clientHeight: height,
+      parentElement: null,
+      getContext(type) {
+        return type === '2d' ? ctx : null;
+      },
+      getBoundingClientRect() {
+        return { left: 0, top: 0, width: canvas.width, height: canvas.height };
+      },
+    };
+    return canvas;
+  }
+
+  function makeGzipVolume({ dims, huValue, labelValue }) {
+    const [nx, ny, nz] = dims;
+    const count = nx * ny * nz;
+    const ct = new Int16Array(count);
+    ct.fill(huValue);
+    const labels = new Uint8Array(count);
+    labels.fill(labelValue);
+    const ctGz = zlib.gzipSync(Buffer.from(ct.buffer, ct.byteOffset, ct.byteLength));
+    const labelGz = zlib.gzipSync(Buffer.from(labels.buffer, labels.byteOffset, labels.byteLength));
+    return {
+      ctArrayBuffer: ctGz.buffer.slice(ctGz.byteOffset, ctGz.byteOffset + ctGz.byteLength),
+      labelArrayBuffer: labelGz.buffer.slice(
+        labelGz.byteOffset,
+        labelGz.byteOffset + labelGz.byteLength
+      ),
+    };
+  }
+
+  const volInit = makeGzipVolume({ dims: [4, 4, 4], huValue: 45, labelValue: 1 });
+  const volSlow = makeGzipVolume({ dims: [6, 6, 4], huValue: -500, labelValue: 1 });
+  const volFast = makeGzipVolume({ dims: [5, 5, 5], huValue: 620, labelValue: 1 });
+  const volBadDims = makeGzipVolume({ dims: [3, 3, 3], huValue: 100, labelValue: 1 });
+
+  let releaseSlowFetch;
+  const slowGate = new Promise((resolve) => {
+    releaseSlowFetch = resolve;
+  });
+
+  const fetchedUrls = [];
+  const origDocument = globalThis.document;
+  const origFetch = globalThis.fetch;
+
+  const mockResponses = {
+    'mem://init/ct': () => ({ ok: true, status: 200, arrayBuffer: async () => volInit.ctArrayBuffer }),
+    'mem://init/label': () => ({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => volInit.labelArrayBuffer,
+    }),
+    'mem://slow/ct': async () => {
+      await slowGate;
+      return { ok: true, status: 200, arrayBuffer: async () => volSlow.ctArrayBuffer };
+    },
+    'mem://slow/label': async () => {
+      await slowGate;
+      return { ok: true, status: 200, arrayBuffer: async () => volSlow.labelArrayBuffer };
+    },
+    'mem://fast/ct': () => ({ ok: true, status: 200, arrayBuffer: async () => volFast.ctArrayBuffer }),
+    'mem://fast/label': () => ({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => volFast.labelArrayBuffer,
+    }),
+    'mem://fail/ct': () => ({ ok: false, status: 500, arrayBuffer: async () => new ArrayBuffer(0) }),
+    'mem://fail/label': () => ({ ok: false, status: 500, arrayBuffer: async () => new ArrayBuffer(0) }),
+    'mem://baddims/ct': () => ({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => volBadDims.ctArrayBuffer,
+    }),
+    'mem://baddims/label': () => ({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => volBadDims.labelArrayBuffer,
+    }),
+  };
+
+  try {
+    globalThis.document = {
+      createElement(tag) {
+        return tag === 'canvas' ? createMockCanvas(240, 240) : null;
+      },
+    };
+    globalThis.fetch = async (url, init) => {
+      fetchedUrls.push({ url, signal: init?.signal || null });
+      if (init?.signal?.aborted) {
+        const err = new Error('Aborted');
+        err.name = 'AbortError';
+        throw err;
+      }
+      const handler = mockResponses[url];
+      if (!handler) {
+        return { ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) };
+      }
+      return await handler();
+    };
+
+    const canvas = createMockCanvas(240, 240);
+    const viewer = await createCTViewer2D(canvas, {
+      ctUrl: 'mem://init/ct',
+      labelUrl: 'mem://init/label',
+      meta: { dims: [4, 4, 4], spacingMm: [2, 2, 2], huRange: [-1000, 1000] },
+      organsList: [{ id: 'higado', labelIndex: 1, colorHex: '#c45e3d' }],
+      ww: 400,
+      wl: 40,
+      overlayMode: 'contour',
+    });
+
+    assert.deepEqual(viewer.getVolumeStats().dims, [4, 4, 4]);
+    const initSample = viewer.sampleAtClientPos(120, 120);
+    assert.equal(initSample.inBounds, true);
+    assert.equal(initSample.organId, 'higado');
+    assert.equal(initSample.hu, 45);
+
+    // (a) Out-of-order concurrent loadVolume: Call A (slow) starts before Call B (fast)
+    const callAPromise = viewer.loadVolume({
+      ctUrl: 'mem://slow/ct',
+      labelUrl: 'mem://slow/label',
+      meta: { dims: [6, 6, 4], spacingMm: [1.5, 1.5, 2], huRange: [-1024, 1500] },
+      organsList: [{ id: 'pulmon_sup_der', labelIndex: 1, colorHex: '#38bdf8' }],
+      ww: 1500,
+      wl: -600,
+      overlayMode: 'contour',
+    });
+
+    const callBResult = await viewer.loadVolume({
+      ctUrl: 'mem://fast/ct',
+      labelUrl: 'mem://fast/label',
+      meta: { dims: [5, 5, 5], spacingMm: [1, 1, 1], huRange: [0, 1200] },
+      organsList: [{ id: 'cuerpo_calloso', labelIndex: 1, colorHex: '#a78bfa' }],
+      ww: 850,
+      wl: 450,
+      overlayMode: 'fill',
+    });
+
+    assert.ok(callBResult, 'Fast call B must commit and return sliceInfo');
+    assert.deepEqual(callBResult.dims, { nx: 5, ny: 5, nz: 5 });
+    assert.equal(callBResult.ww, 850);
+    assert.equal(callBResult.wl, 450);
+    assert.equal(callBResult.overlayMode, 'fill');
+
+    // Now resolve slow Call A after Call B has already committed
+    releaseSlowFetch();
+    const callAResult = await callAPromise;
+    assert.equal(callAResult, null, 'Superseded slow Call A must resolve to null');
+
+    // Verify Call B's volume, metadata, window/overlay, and organ catalog are completely intact
+    assert.deepEqual(viewer.getVolumeStats().dims, [5, 5, 5]);
+    assert.deepEqual(viewer.getVolumeStats().huRange, [0, 1200]);
+    const afterRaceInfo = viewer.getSliceInfo();
+    assert.equal(afterRaceInfo.ww, 850);
+    assert.equal(afterRaceInfo.wl, 450);
+    assert.equal(afterRaceInfo.overlayMode, 'fill');
+    const afterRaceSample = viewer.sampleAtClientPos(120, 120);
+    assert.equal(afterRaceSample.inBounds, true);
+    assert.equal(afterRaceSample.organId, 'cuerpo_calloso');
+    assert.equal(afterRaceSample.hu, 620);
+
+    // (b) Failed loadVolume calls (HTTP 500, dimension mismatch, pre-aborted signal) must preserve prior volume & organ catalog
+    await assert.rejects(
+      viewer.loadVolume({
+        ctUrl: 'mem://fail/ct',
+        labelUrl: 'mem://fail/label',
+        meta: { dims: [5, 5, 5], spacingMm: [1, 1, 1], huRange: [-1000, 2000] },
+        organsList: [{ id: 'frontal', labelIndex: 1, colorHex: '#e2e8f0' }],
+        ww: 2500,
+        wl: 500,
+        overlayMode: 'off',
+      }),
+      /HTTP 500/
+    );
+
+    await assert.rejects(
+      viewer.loadVolume({
+        ctUrl: 'mem://baddims/ct',
+        labelUrl: 'mem://baddims/label',
+        meta: { dims: [7, 7, 7], spacingMm: [1, 1, 1], huRange: [-1000, 2000] },
+        organsList: [{ id: 'mandibula', labelIndex: 1, colorHex: '#f8fafc' }],
+        ww: 2500,
+        wl: 500,
+        overlayMode: 'off',
+      }),
+      /Dimensiones inconsistentes/
+    );
+
+    const preAborted = new AbortController();
+    preAborted.abort();
+    const fetchCountBeforeAbort = fetchedUrls.length;
+    const abortedResult = await viewer.loadVolume({
+      ctUrl: 'mem://init/ct',
+      labelUrl: 'mem://init/label',
+      meta: { dims: [4, 4, 4], spacingMm: [2, 2, 2], huRange: [-1000, 1000] },
+      organsList: [{ id: 'femur', labelIndex: 1, colorHex: '#cbd5e1' }],
+      signal: preAborted.signal,
+    });
+    assert.equal(abortedResult, null);
+    assert.equal(fetchedUrls.length, fetchCountBeforeAbort);
+
+    // Prior volume and organ catalog (Call B) must remain untouched after all failures
+    assert.deepEqual(viewer.getVolumeStats().dims, [5, 5, 5]);
+    assert.deepEqual(viewer.getVolumeStats().huRange, [0, 1200]);
+    const afterFailInfo = viewer.getSliceInfo();
+    assert.equal(afterFailInfo.ww, 850);
+    assert.equal(afterFailInfo.wl, 450);
+    assert.equal(afterFailInfo.overlayMode, 'fill');
+    const afterFailSample = viewer.sampleAtClientPos(120, 120);
+    assert.equal(afterFailSample.inBounds, true);
+    assert.equal(afterFailSample.organId, 'cuerpo_calloso');
+    assert.equal(afterFailSample.hu, 620);
+  } finally {
+    if (origDocument === undefined) {
+      delete globalThis.document;
+    } else {
+      globalThis.document = origDocument;
+    }
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('index.html, src/main.js, src/regions_data.js, and src/organs_builder.js enforce multiregion UI, atomic load, dynamic intensity, and fallback contracts', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const rootDir = path.resolve(testDir, '..');
+  const [html, mainSrc, regionsSrc, organsBuilderSrc] = await Promise.all([
+    fs.readFile(path.join(rootDir, 'index.html'), 'utf8'),
+    fs.readFile(path.join(rootDir, 'src/main.js'), 'utf8'),
+    fs.readFile(path.join(rootDir, 'src/regions_data.js'), 'utf8'),
+    fs.readFile(path.join(rootDir, 'src/organs_builder.js'), 'utf8'),
+  ]);
+
+  // Regions header comment lists all 7 regions
+  const headerComment = regionsSrc.slice(0, 300);
+  for (const label of ['Abdomen', 'Tórax', 'Cerebro', 'MSK', 'Cráneo', 'Ext. Sup.', 'Ext. Inf.']) {
+    assert.ok(headerComment.includes(label), `src/regions_data.js header missing "${label}"`);
+  }
+
+  // index.html exposes new dynamic multiregion IDs while preserving organListCount
+  assert.match(html, /id="detailLandmarksLabel"/);
+  assert.match(html, /id="organListTitle"/);
+  assert.match(html, /id="organListCount"/);
+
+  // main.js: Bug 1 attribution helper
+  assert.match(mainSrc, /import\s*\{[\s\S]*formatRegionAttribution[\s\S]*\}\s*from\s*'\.\/regions_data\.js'/);
+  assert.match(mainSrc, /formatRegionAttribution\(currentRegion,\s*currentCaseId\)/);
+
+  // main.js: Bug 3 no hardcoded 'HU: —' anywhere and dynamic intensityLabel on out-of-bounds pointermove
+  assert.equal(
+    /['"]HU:\s*—['"]/.test(mainSrc),
+    false,
+    'src/main.js must not hardcode "HU: —"'
+  );
+  assert.match(
+    mainSrc,
+    /if\s*\(!sample\s*\|\|\s*!sample\.inBounds\)\s*\{[\s\S]*?activeRegionCfg\(\)\.intensityLabel[\s\S]*?ctHuReadout\.textContent\s*=\s*`\$\{intensityLbl\}:\s*—`/
+  );
+
+  // main.js: Bug 2 & Bug 4 atomic loadCase/setRegion, AbortController, regionTabs lock, and organSearch reset
+  assert.match(mainSrc, /let\s+activeLoadController\s*=\s*null/);
+  assert.match(mainSrc, /new\s+AbortController\(\)/);
+  assert.match(mainSrc, /regionTabs\.forEach\(\(tab\)\s*=>\s*\{\s*tab\.disabled\s*=\s*true;\s*\}\)/);
+  assert.match(mainSrc, /if\s*\(organSearch\)\s*\{\s*organSearch\.value\s*=\s*'';\s*\}/);
+
+  const loadVolumeCallIdx = mainSrc.indexOf('ctViewer.loadVolume(');
+  const engineSetRegionIdx = mainSrc.indexOf('engine.setRegion(regionId)');
+  assert.ok(loadVolumeCallIdx > 0, 'Missing ctViewer.loadVolume call in src/main.js');
+  assert.ok(engineSetRegionIdx > 0, 'Missing engine.setRegion(regionId) commit in src/main.js');
+  assert.ok(
+    engineSetRegionIdx > loadVolumeCallIdx,
+    'engine.setRegion(regionId) must commit AFTER ctViewer.loadVolume resolves'
+  );
+
+  // main.js: Bug 6 dynamic branding fields
+  assert.match(mainSrc, /document\.title\s*=\s*cfg\.pageTitle/);
+  assert.match(mainSrc, /detailLandmarksLabel\.textContent\s*=\s*cfg\.landmarksLabel/);
+  assert.match(mainSrc, /organListTitle\.textContent\s*=\s*cfg\.listTitle/);
+  assert.match(mainSrc, /organSearch\.placeholder\s*=\s*cfg\.searchPlaceholder/);
+  assert.match(mainSrc, /btnFocusOrgan\.textContent\s*=\s*cfg\.focusButtonLabel/);
+  assert.match(mainSrc, /cfg\.hoverPrompt/);
+
+  // organs_builder.js: Bug 5 metadata-driven + deterministic non-overlapping fallback (no [0, 0.6, 0] catch-all)
+  assert.match(organsBuilderSrc, /function\s+resolveFallbackBox\s*\(/);
+  assert.match(organsBuilderSrc, /meta\?\.organSlices/);
+  assert.match(organsBuilderSrc, /meta\?\.worldBounds/);
+  assert.match(organsBuilderSrc, /goldenAngle/);
+  assert.equal(
+    organsBuilderSrc.includes('[0, 0.6, 0, 0.05, 0.05, 0.05]'),
+    false,
+    'src/organs_builder.js must not fall back to a static [0, 0.6, 0, 0.05, 0.05, 0.05] stacking box'
+  );
+});

@@ -4,6 +4,7 @@ import {
   getRegionConfig,
   getRegionOrganById,
   getRegionOrgansByCompartment,
+  formatRegionAttribution,
 } from './regions_data.js';
 import { loadAbdomenOrgans } from './organs_builder.js';
 import { createStudio, VISUAL_PRESETS } from './ct_studio.js';
@@ -273,6 +274,7 @@ async function initApp() {
   const detailHU = document.getElementById('detailHU');
   const detailDifficulty = document.getElementById('detailDifficulty');
   const detailDesc = document.getElementById('detailDesc');
+  const detailLandmarksLabel = document.getElementById('detailLandmarksLabel');
   const detailLandmarks = document.getElementById('detailLandmarks');
   const detailPearl = document.getElementById('detailPearl');
   const btnFocusOrgan = document.getElementById('btnFocusOrgan');
@@ -300,6 +302,7 @@ async function initApp() {
   const btnRestartRound = document.getElementById('btnRestartRound');
 
   const organListSection = document.getElementById('organListSection');
+  const organListTitle = document.getElementById('organListTitle');
   const organListCount = document.getElementById('organListCount');
   const roundProgressText = document.getElementById('roundProgressText');
   const organSearch = document.getElementById('organSearch');
@@ -394,21 +397,41 @@ async function initApp() {
   function syncRegionBranding() {
     const cfg = activeRegionCfg();
     appShell.dataset.region = currentRegion;
+    document.title = cfg.pageTitle || cfg.brandTitle || 'AbdoTAC 3D';
     if (brandTitle) brandTitle.textContent = cfg.brandTitle;
     if (brandSubtitle) brandSubtitle.textContent = cfg.brandSubtitle;
     if (ctPanelTitle) ctPanelTitle.textContent = cfg.viewerTitle || 'Visor TAC 2D';
     if (exploreEmptyTitle) exploreEmptyTitle.textContent = cfg.emptyTitle;
     if (exploreEmptyDesc) exploreEmptyDesc.textContent = cfg.emptyDesc;
+    if (detailLandmarksLabel) {
+      detailLandmarksLabel.textContent = cfg.landmarksLabel || 'Referencias en TAC';
+    }
+    if (organListTitle) {
+      organListTitle.textContent = cfg.listTitle || 'Órganos segmentados';
+    }
+    if (organSearch) {
+      organSearch.placeholder = cfg.searchPlaceholder || 'Buscar órgano en español o latín...';
+      organSearch.setAttribute('aria-label', cfg.listTitle || 'Buscar estructura');
+    }
+    if (btnFocusOrgan) {
+      btnFocusOrgan.textContent = cfg.focusButtonLabel || 'Sincronizar corte TAC y cámara 3D';
+    }
     if (attributionNote) {
-      attributionNote.textContent =
-        currentRegion === 'brain'
-          ? `${cfg.attributionPrefix} · ${currentCaseId} (CC-BY-SA-3.0)`
-          : `${cfg.attributionPrefix}: TotalSegmentator ${currentCaseId} (CC-BY-4.0)`;
+      attributionNote.textContent = formatRegionAttribution(currentRegion, currentCaseId);
+    }
+    if (hoveredOrganId === null) {
+      const intensityLbl = cfg.intensityLabel || 'HU';
+      if (ctHuReadout) ctHuReadout.textContent = `${intensityLbl}: —`;
+      if (ctOrganReadout) {
+        ctOrganReadout.textContent =
+          cfg.hoverPrompt ||
+          (currentRegion === 'brain' ? 'Pasa el cursor por la RM' : 'Pasa el cursor por el TAC');
+      }
     }
     regionTabs.forEach((tab) => {
       tab.classList.toggle('active', tab.dataset.region === currentRegion);
       const hasCases = getCasesForRegion(tab.dataset.region).length > 0;
-      tab.disabled = !hasCases;
+      tab.disabled = isLoadingCase || !hasCases;
     });
   }
 
@@ -457,10 +480,12 @@ async function initApp() {
     hoveredOrganId = null;
     hoverTooltip.classList.remove('visible');
     studio.renderer.domElement.style.cursor = 'grab';
-    const intensityLbl = activeRegionCfg().intensityLabel || 'HU';
+    const cfg = activeRegionCfg();
+    const intensityLbl = cfg.intensityLabel || 'HU';
     ctHuReadout.textContent = `${intensityLbl}: —`;
     ctOrganReadout.textContent =
-      currentRegion === 'brain' ? 'Pasa el cursor por la RM' : 'Pasa el cursor por el TAC';
+      cfg.hoverPrompt ||
+      (currentRegion === 'brain' ? 'Pasa el cursor por la RM' : 'Pasa el cursor por el TAC');
     if (refreshHighlights && hadHover) {
       syncHighlights();
     }
@@ -1192,6 +1217,7 @@ async function initApp() {
   }
 
   let caseLoadToken = 0;
+  let activeLoadController = null;
 
   async function loadCase(caseId, { regionId = currentRegion, nextWindowKey = null } = {}) {
     const regionCases = getCasesForRegion(regionId);
@@ -1200,6 +1226,17 @@ async function initApp() {
     if (!entry) return null;
 
     const token = ++caseLoadToken;
+    if (activeLoadController) {
+      try {
+        activeLoadController.abort();
+      } catch {
+        // Ignore abort errors
+      }
+    }
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    activeLoadController = controller;
+    const signal = controller ? controller.signal : undefined;
+
     isLoadingCase = true;
     if (loadingBadgeText) {
       loadingBadgeText.textContent = `Cargando ${entry.label}...`;
@@ -1209,15 +1246,36 @@ async function initApp() {
     }
     if (caseSelect) caseSelect.disabled = true;
     if (btnNextCase) btnNextCase.disabled = true;
+    regionTabs.forEach((tab) => {
+      tab.disabled = true;
+    });
+
+    const isRegionSwitch = regionId !== currentRegion;
+    const targetWindowKey =
+      nextWindowKey && regionCfg.windows[nextWindowKey]
+        ? nextWindowKey
+        : isRegionSwitch
+          ? regionCfg.defaultWindow || Object.keys(regionCfg.windows)[0]
+          : currentWindowKey;
+    const { ww, wl } = getWindowConfig(regionId, targetWindowKey);
+    const targetOverlayMode = isRegionSwitch
+      ? engine.getState().mode !== 'explore'
+        ? 'off'
+        : exploreOverlayMode
+      : activeOverlayMode;
 
     try {
-      let nextMeta = null;
-      const metaResp = await fetch(entry.metaUrl);
-      if (metaResp.ok) {
-        nextMeta = await metaResp.json();
+      const metaResp = await fetch(entry.metaUrl, signal ? { signal } : undefined);
+      if (!metaResp.ok) {
+        throw new Error(`No se pudo cargar ${entry.metaUrl} (HTTP ${metaResp.status})`);
+      }
+      const nextMeta = await metaResp.json();
+
+      if (token !== caseLoadToken || signal?.aborted) {
+        return null;
       }
 
-      const [nextOrgans] = await Promise.all([
+      const [nextOrgans, volumeResult] = await Promise.all([
         loadAbdomenOrgans({
           glbUrl: entry.glbUrl,
           meta: nextMeta,
@@ -1229,14 +1287,40 @@ async function initApp() {
           labelUrl: entry.labelUrl,
           meta: nextMeta,
           organsList: regionCfg.organs,
+          ww,
+          wl,
+          overlayMode: targetOverlayMode,
+          signal,
         }),
       ]);
 
-      if (token !== caseLoadToken) {
-        if (typeof nextOrgans.dispose === 'function') {
+      if (token !== caseLoadToken || !volumeResult) {
+        if (nextOrgans && typeof nextOrgans.dispose === 'function') {
           nextOrgans.dispose();
         }
         return null;
+      }
+
+      if (wrongTimerId !== null) {
+        window.clearTimeout(wrongTimerId);
+        wrongTimerId = null;
+      }
+
+      if (isRegionSwitch) {
+        currentRegion = regionId;
+        engine.setRegion(regionId);
+        clearFeedback();
+        wrongHighlightId = null;
+        wasTimerExpired = false;
+        lastUrgentSecond = null;
+        lastTimerTickMs = performance.now();
+        if (organSearch) {
+          organSearch.value = '';
+        }
+        populateCasesForRegion(regionId, entry.id);
+        populateCompartmentsForRegion(regionId);
+        renderWindowButtonsForRegion(regionId);
+        activeOverlayMode = targetOverlayMode;
       }
 
       const prevOrgans = organs;
@@ -1256,12 +1340,7 @@ async function initApp() {
       studio.scene.add(organs.group);
       studio.resetView(studio.getCameraState().viewMode);
 
-      if (nextWindowKey && regionCfg.windows[nextWindowKey]) {
-        currentWindowKey = nextWindowKey;
-        const { ww, wl } = getWindowConfig(regionId, nextWindowKey);
-        ctViewer.setWindow(ww, wl);
-      }
-
+      currentWindowKey = targetWindowKey;
       currentCaseId = entry.id;
       currentCaseEntry = entry;
       if (caseSelect) {
@@ -1283,6 +1362,9 @@ async function initApp() {
       studio.requestRender();
       return entry;
     } catch (err) {
+      if (token !== caseLoadToken || err?.name === 'AbortError') {
+        return null;
+      }
       console.warn(`No se pudo cargar el caso ${entry.id}:`, err);
       if (caseSelect) {
         caseSelect.value = currentCaseId;
@@ -1292,6 +1374,7 @@ async function initApp() {
       return null;
     } finally {
       if (token === caseLoadToken) {
+        activeLoadController = null;
         isLoadingCase = false;
         lastTimerTickMs = performance.now();
         if (loadingBadge) {
@@ -1299,6 +1382,9 @@ async function initApp() {
         }
         if (caseSelect) caseSelect.disabled = false;
         if (btnNextCase) btnNextCase.disabled = getCasesForRegion(currentRegion).length <= 1;
+        regionTabs.forEach((tab) => {
+          tab.disabled = getCasesForRegion(tab.dataset.region).length === 0;
+        });
       }
     }
   }
@@ -1309,46 +1395,26 @@ async function initApp() {
     if (regionCases.length === 0) return engine.getState();
     if (nextRegion === currentRegion && !preferredCaseId) return engine.getState();
 
-    sound.playToggle();
-    clearHover();
-    clearFeedback();
-    wrongHighlightId = null;
-    wasTimerExpired = false;
-    lastUrgentSecond = null;
-    lastTimerTickMs = performance.now();
-
-    currentRegion = nextRegion;
-    const state = engine.setRegion(nextRegion);
     const nextCfg = getRegionConfig(nextRegion);
-
     const targetCase =
       (preferredCaseId && regionCases.find((c) => c.id === preferredCaseId)) ||
       regionCases.find((c) => c.id === manifestRegions[nextRegion]?.defaultCaseId) ||
       regionCases[0];
+    if (!targetCase) return engine.getState();
 
-    populateCasesForRegion(nextRegion, targetCase.id);
-    populateCompartmentsForRegion(nextRegion);
-    renderWindowButtonsForRegion(nextRegion);
-    currentWindowKey = nextCfg.defaultWindow || Object.keys(nextCfg.windows)[0];
-    syncRegionBranding();
+    const targetWindowKey = nextCfg.defaultWindow || Object.keys(nextCfg.windows)[0];
 
-    if (state.mode !== 'explore') {
-      activeOverlayMode = 'off';
-      ctViewer.setOverlayMode('off');
-    } else {
-      activeOverlayMode = exploreOverlayMode;
-      ctViewer.setOverlayMode(exploreOverlayMode);
-    }
-
-    syncUI();
+    sound.playToggle();
+    clearHover();
     await loadCase(targetCase.id, {
       regionId: nextRegion,
-      nextWindowKey: currentWindowKey,
+      nextWindowKey: targetWindowKey,
     });
     return engine.getState();
   }
 
   function nextCase() {
+    if (isLoadingCase) return null;
     const cases = getCasesForRegion(currentRegion);
     if (cases.length <= 1) return null;
     const idx = cases.findIndex((c) => c.id === currentCaseId);
@@ -1730,7 +1796,8 @@ async function initApp() {
 
     const sample = ctViewer.sampleAtClientPos(e.clientX, e.clientY);
     if (!sample || !sample.inBounds) {
-      ctHuReadout.textContent = 'HU: —';
+      const intensityLbl = activeRegionCfg().intensityLabel || 'HU';
+      ctHuReadout.textContent = `${intensityLbl}: —`;
       ctOrganReadout.textContent = 'Fuera de imagen';
       if (hoveredOrganId !== null) {
         hoveredOrganId = null;
@@ -1771,10 +1838,12 @@ async function initApp() {
   window.addEventListener('pointerup', endCtPan);
 
   ctCanvas.addEventListener('pointerleave', () => {
-    const intensityLbl = activeRegionCfg().intensityLabel || 'HU';
+    const cfg = activeRegionCfg();
+    const intensityLbl = cfg.intensityLabel || 'HU';
     ctHuReadout.textContent = `${intensityLbl}: —`;
     ctOrganReadout.textContent =
-      currentRegion === 'brain' ? 'Pasa el cursor por la RM' : 'Pasa el cursor por el TAC';
+      cfg.hoverPrompt ||
+      (currentRegion === 'brain' ? 'Pasa el cursor por la RM' : 'Pasa el cursor por el TAC');
     if (hoveredOrganId !== null) {
       hoveredOrganId = null;
       syncHighlights();
@@ -2219,8 +2288,9 @@ async function initApp() {
 
   // Initialize defaults
   organs.setVisualPreset(VISUAL_PRESETS[0].id);
-  setWindow(initialRegionConfig.defaultWindow || 'abdomen');
+  setWindow(initialRegionConfig.defaultWindow || Object.keys(initialRegionConfig.windows)[0]);
   setOverlayMode('contour');
+  clearHover();
   syncAll();
 
   // Independent wall-clock timer ticker + 3D render loop

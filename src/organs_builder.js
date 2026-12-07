@@ -477,6 +477,143 @@ function createOrganController({
   };
 }
 
+const FALLBACK_COORDS = {
+  higado: [-0.08, 0.88, 0.02, 0.09, 0.07, 0.08],
+  vesicula: [-0.09, 0.80, 0.07, 0.025, 0.03, 0.025],
+  bazo: [0.13, 0.85, -0.02, 0.055, 0.06, 0.05],
+  pancreas: [0.02, 0.78, 0.01, 0.09, 0.025, 0.03],
+  estomago: [0.06, 0.86, 0.06, 0.065, 0.07, 0.05],
+  duodeno: [-0.03, 0.75, 0.01, 0.04, 0.045, 0.03],
+  rinon_derecho: [-0.09, 0.72, -0.06, 0.038, 0.055, 0.032],
+  rinon_izquierdo: [0.09, 0.75, -0.06, 0.038, 0.055, 0.032],
+  suprarrenal_derecha: [-0.08, 0.80, -0.05, 0.02, 0.02, 0.018],
+  suprarrenal_izquierda: [0.08, 0.82, -0.05, 0.02, 0.02, 0.018],
+  intestino_delgado: [0.02, 0.52, 0.05, 0.11, 0.12, 0.07],
+  colon: [0.0, 0.58, 0.02, 0.15, 0.15, 0.09],
+  vejiga: [0.0, 0.22, 0.04, 0.055, 0.045, 0.045],
+  aorta: [0.02, 0.68, -0.04, 0.014, 0.24, 0.014],
+  vena_cava: [-0.025, 0.68, -0.03, 0.016, 0.24, 0.016],
+  vena_porta: [-0.03, 0.83, 0.0, 0.012, 0.06, 0.012],
+  arterias_iliacas: [0.0, 0.34, -0.02, 0.06, 0.12, 0.02],
+  venas_iliacas: [0.0, 0.32, -0.03, 0.06, 0.12, 0.02],
+  pulmon_sup_der: [-0.11, 0.84, 0.0, 0.075, 0.11, 0.075],
+  pulmon_med_der: [-0.10, 0.66, 0.05, 0.065, 0.065, 0.06],
+  pulmon_inf_der: [-0.11, 0.56, -0.05, 0.08, 0.12, 0.08],
+  pulmon_sup_izq: [0.11, 0.82, 0.02, 0.075, 0.11, 0.075],
+  pulmon_inf_izq: [0.11, 0.56, -0.05, 0.08, 0.12, 0.08],
+  traquea: [0.0, 0.90, 0.01, 0.018, 0.12, 0.018],
+  esofago: [0.0, 0.72, -0.04, 0.015, 0.22, 0.015],
+  auricula_derecha: [-0.04, 0.62, 0.03, 0.04, 0.045, 0.04],
+  ventriculo_derecho: [0.0, 0.58, 0.07, 0.045, 0.045, 0.04],
+  auricula_izquierda: [0.03, 0.66, -0.01, 0.04, 0.038, 0.038],
+  ventriculo_izquierdo: [0.05, 0.56, 0.03, 0.042, 0.048, 0.042],
+  miocardio: [0.05, 0.56, 0.03, 0.052, 0.058, 0.052],
+  aorta_toracica: [0.02, 0.72, -0.02, 0.02, 0.20, 0.02],
+  arteria_pulmonar: [0.01, 0.70, 0.04, 0.035, 0.035, 0.035],
+  vena_cava_inf_toracica: [-0.03, 0.50, -0.02, 0.018, 0.06, 0.018],
+  hemisferio_derecho: [-0.09, 0.66, 0.0, 0.09, 0.14, 0.16],
+  hemisferio_izquierdo: [0.09, 0.66, 0.0, 0.09, 0.14, 0.16],
+  cuerpo_calloso: [0.0, 0.68, 0.01, 0.035, 0.025, 0.09],
+  ventriculo_lat_derecho: [-0.035, 0.64, 0.01, 0.025, 0.045, 0.07],
+  ventriculo_lat_izquierdo: [0.035, 0.64, 0.01, 0.025, 0.045, 0.07],
+  tercer_ventriculo: [0.0, 0.58, 0.01, 0.012, 0.028, 0.03],
+  cuarto_ventriculo: [0.0, 0.42, -0.06, 0.018, 0.028, 0.02],
+  talamo: [0.0, 0.59, -0.01, 0.045, 0.028, 0.038],
+  nucleo_caudado: [0.0, 0.65, 0.05, 0.048, 0.025, 0.045],
+  putamen: [0.0, 0.60, 0.02, 0.075, 0.028, 0.04],
+  globo_palido: [0.0, 0.58, 0.015, 0.055, 0.02, 0.028],
+  hipocampo: [0.0, 0.52, -0.02, 0.065, 0.02, 0.042],
+  amigdala: [0.0, 0.51, 0.04, 0.058, 0.02, 0.022],
+  tronco_encefalico: [0.0, 0.42, -0.02, 0.03, 0.11, 0.03],
+  cerebelo_derecho: [-0.06, 0.36, -0.09, 0.055, 0.055, 0.055],
+  cerebelo_izquierdo: [0.06, 0.36, -0.09, 0.055, 0.055, 0.055],
+};
+
+function resolveFallbackBox(organ, index, total, meta) {
+  const slice = meta?.organSlices?.[organ?.id];
+  const dims = meta?.dims;
+  const boundsMin = meta?.worldBounds?.min;
+  const boundsMax = meta?.worldBounds?.max;
+  const hasMetaBounds =
+    Array.isArray(dims) &&
+    dims.length >= 3 &&
+    dims.every((v) => Number.isFinite(v) && v > 0) &&
+    Array.isArray(boundsMin) &&
+    boundsMin.length >= 3 &&
+    boundsMin.every(Number.isFinite) &&
+    Array.isArray(boundsMax) &&
+    boundsMax.length >= 3 &&
+    boundsMax.every(Number.isFinite);
+
+  if (
+    slice &&
+    hasMetaBounds &&
+    Number.isFinite(slice.sagittal) &&
+    Number.isFinite(slice.axial) &&
+    Number.isFinite(slice.coronal)
+  ) {
+    const [nx, ny, nz] = dims;
+    const clamp01 = (t) => Math.min(1, Math.max(0, t));
+    const tx = nx > 1 ? clamp01(slice.sagittal / (nx - 1)) : 0.5;
+    const ty = nz > 1 ? clamp01(slice.axial / (nz - 1)) : 0.5;
+    const tz = ny > 1 ? clamp01(slice.coronal / (ny - 1)) : 0.5;
+
+    const x = boundsMin[0] + tx * (boundsMax[0] - boundsMin[0]);
+    const y = boundsMin[1] + ty * (boundsMax[1] - boundsMin[1]);
+    const z = boundsMax[2] - tz * (boundsMax[2] - boundsMin[2]);
+
+    let r = 0.038;
+    const spacing = meta?.spacingMm;
+    if (
+      Number.isFinite(slice.voxels) &&
+      slice.voxels > 0 &&
+      Array.isArray(spacing) &&
+      spacing.length >= 3 &&
+      spacing.every((v) => Number.isFinite(v) && v > 0)
+    ) {
+      const [sx, sy, sz] = spacing;
+      const heightY = Math.max(0.05, boundsMax[1] - boundsMin[1]);
+      const scale = heightY / Math.max(1, (nz - 1) * sz);
+      const volM3 = slice.voxels * sx * sy * sz * (scale ** 3);
+      const rawR = Math.cbrt((3 * volM3) / (4 * Math.PI));
+      if (Number.isFinite(rawR) && rawR > 0) {
+        r = Math.min(0.11, Math.max(0.018, rawR));
+      }
+    }
+
+    return [x, y, z, r, r, r];
+  }
+
+  if (organ?.id && FALLBACK_COORDS[organ.id]) {
+    return FALLBACK_COORDS[organ.id];
+  }
+
+  // Deterministic non-overlapping 3D layout around [0, 0.63, 0]
+  const safeTotal = Math.max(1, Number(total) || 1);
+  const safeIndex = Math.max(0, Number(index) || 0);
+  const t = safeTotal > 1 ? safeIndex / (safeTotal - 1) : 0.5;
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const theta = safeIndex * goldenAngle;
+  const radiusXZ = 0.12 + 0.09 * Math.sin(t * Math.PI);
+  let x = Math.cos(theta) * radiusXZ;
+  let y = 0.24 + t * 0.78;
+  let z = Math.sin(theta) * (radiusXZ * 0.85);
+
+  const exp = Array.isArray(organ?.explodeOffset) ? organ.explodeOffset : null;
+  if (exp && exp.length >= 3 && exp.every(Number.isFinite)) {
+    const len = Math.hypot(exp[0], exp[1], exp[2]);
+    if (len > 1e-4) {
+      const bias = 0.022 / len;
+      x += exp[0] * bias;
+      y += exp[1] * bias;
+      z += exp[2] * bias;
+    }
+  }
+
+  const r = 0.032;
+  return [x, y, z, r, r, r];
+}
+
 function createProceduralFallback(meta, organsList = ORGANS, compartments = COMPARTMENTS) {
   const group = new THREE.Group();
   group.name = 'AnatomyProceduralFallback';
@@ -486,68 +623,21 @@ function createProceduralFallback(meta, organsList = ORGANS, compartments = COMP
   const organStateMap = new Map();
   const hitMeshes = [];
 
-  const fallbackCoords = {
-    higado: [-0.08, 0.88, 0.02, 0.09, 0.07, 0.08],
-    vesicula: [-0.09, 0.80, 0.07, 0.025, 0.03, 0.025],
-    bazo: [0.13, 0.85, -0.02, 0.055, 0.06, 0.05],
-    pancreas: [0.02, 0.78, 0.01, 0.09, 0.025, 0.03],
-    estomago: [0.06, 0.86, 0.06, 0.065, 0.07, 0.05],
-    duodeno: [-0.03, 0.75, 0.01, 0.04, 0.045, 0.03],
-    rinon_derecho: [-0.09, 0.72, -0.06, 0.038, 0.055, 0.032],
-    rinon_izquierdo: [0.09, 0.75, -0.06, 0.038, 0.055, 0.032],
-    suprarrenal_derecha: [-0.08, 0.80, -0.05, 0.02, 0.02, 0.018],
-    suprarrenal_izquierda: [0.08, 0.82, -0.05, 0.02, 0.02, 0.018],
-    intestino_delgado: [0.02, 0.52, 0.05, 0.11, 0.12, 0.07],
-    colon: [0.0, 0.58, 0.02, 0.15, 0.15, 0.09],
-    vejiga: [0.0, 0.22, 0.04, 0.055, 0.045, 0.045],
-    aorta: [0.02, 0.68, -0.04, 0.014, 0.24, 0.014],
-    vena_cava: [-0.025, 0.68, -0.03, 0.016, 0.24, 0.016],
-    vena_porta: [-0.03, 0.83, 0.0, 0.012, 0.06, 0.012],
-    arterias_iliacas: [0.0, 0.34, -0.02, 0.06, 0.12, 0.02],
-    venas_iliacas: [0.0, 0.32, -0.03, 0.06, 0.12, 0.02],
-    pulmon_sup_der: [-0.11, 0.84, 0.0, 0.075, 0.11, 0.075],
-    pulmon_med_der: [-0.10, 0.66, 0.05, 0.065, 0.065, 0.06],
-    pulmon_inf_der: [-0.11, 0.56, -0.05, 0.08, 0.12, 0.08],
-    pulmon_sup_izq: [0.11, 0.82, 0.02, 0.075, 0.11, 0.075],
-    pulmon_inf_izq: [0.11, 0.56, -0.05, 0.08, 0.12, 0.08],
-    traquea: [0.0, 0.90, 0.01, 0.018, 0.12, 0.018],
-    esofago: [0.0, 0.72, -0.04, 0.015, 0.22, 0.015],
-    auricula_derecha: [-0.04, 0.62, 0.03, 0.04, 0.045, 0.04],
-    ventriculo_derecho: [0.0, 0.58, 0.07, 0.045, 0.045, 0.04],
-    auricula_izquierda: [0.03, 0.66, -0.01, 0.04, 0.038, 0.038],
-    ventriculo_izquierdo: [0.05, 0.56, 0.03, 0.042, 0.048, 0.042],
-    miocardio: [0.05, 0.56, 0.03, 0.052, 0.058, 0.052],
-    aorta_toracica: [0.02, 0.72, -0.02, 0.02, 0.20, 0.02],
-    arteria_pulmonar: [0.01, 0.70, 0.04, 0.035, 0.035, 0.035],
-    vena_cava_inf_toracica: [-0.03, 0.50, -0.02, 0.018, 0.06, 0.018],
-    hemisferio_derecho: [-0.09, 0.66, 0.0, 0.09, 0.14, 0.16],
-    hemisferio_izquierdo: [0.09, 0.66, 0.0, 0.09, 0.14, 0.16],
-    cuerpo_calloso: [0.0, 0.68, 0.01, 0.035, 0.025, 0.09],
-    ventriculo_lat_derecho: [-0.035, 0.64, 0.01, 0.025, 0.045, 0.07],
-    ventriculo_lat_izquierdo: [0.035, 0.64, 0.01, 0.025, 0.045, 0.07],
-    tercer_ventriculo: [0.0, 0.58, 0.01, 0.012, 0.028, 0.03],
-    cuarto_ventriculo: [0.0, 0.42, -0.06, 0.018, 0.028, 0.02],
-    talamo: [0.0, 0.59, -0.01, 0.045, 0.028, 0.038],
-    nucleo_caudado: [0.0, 0.65, 0.05, 0.048, 0.025, 0.045],
-    putamen: [0.0, 0.60, 0.02, 0.075, 0.028, 0.04],
-    globo_palido: [0.0, 0.58, 0.015, 0.055, 0.02, 0.028],
-    hipocampo: [0.0, 0.52, -0.02, 0.065, 0.02, 0.042],
-    amigdala: [0.0, 0.51, 0.04, 0.058, 0.02, 0.022],
-    tronco_encefalico: [0.0, 0.42, -0.02, 0.03, 0.11, 0.03],
-    cerebelo_derecho: [-0.06, 0.36, -0.09, 0.055, 0.055, 0.055],
-    cerebelo_izquierdo: [0.06, 0.36, -0.09, 0.055, 0.055, 0.055],
-  };
-
-  for (const organ of catalog) {
+  for (let i = 0; i < catalog.length; i++) {
+    const organ = catalog[i];
+    const explodeOffset =
+      Array.isArray(organ.explodeOffset) && organ.explodeOffset.length >= 3
+        ? organ.explodeOffset
+        : [0, 0, 0];
     const part = new THREE.Group();
     part.name = organ.id;
     part.userData = {
       organId: organ.id,
       basePosition: new THREE.Vector3(0, 0, 0),
-      explodeVec: new THREE.Vector3(...organ.explodeOffset),
+      explodeVec: new THREE.Vector3(...explodeOffset),
     };
     const mat = new THREE.MeshStandardMaterial({ color: organ.colorHex, roughness: 0.42, metalness: 0.05 });
-    const [x, y, z, rx, ry, rz] = fallbackCoords[organ.id] || [0, 0.6, 0, 0.05, 0.05, 0.05];
+    const [x, y, z, rx, ry, rz] = resolveFallbackBox(organ, i, catalog.length, meta);
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 14), mat);
     mesh.position.set(x, y, z);
     mesh.scale.set(rx, ry, rz);

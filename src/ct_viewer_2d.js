@@ -21,8 +21,8 @@ function parseHexColor(colorHex, fallback = [56, 189, 248]) {
   return fallback;
 }
 
-async function fetchGzipArrayBuffer(url) {
-  const res = await fetch(url);
+async function fetchGzipArrayBuffer(url, { signal } = {}) {
+  const res = await fetch(url, signal ? { signal } : undefined);
   if (!res.ok) {
     throw new Error(`No se pudo cargar ${url} (HTTP ${res.status})`);
   }
@@ -46,6 +46,10 @@ export async function createCTViewer2D(
     labelUrl = './assets/label_volume.u8.gz',
     meta = null,
     organsList = null,
+    ww: initialWw = null,
+    wl: initialWl = null,
+    overlayMode: initialOverlayMode = null,
+    signal = null,
   } = {}
 ) {
   let volumeMeta = meta;
@@ -57,6 +61,7 @@ export async function createCTViewer2D(
   let sx = 3;
   let sy = 3;
   let sz = 3;
+  let volumeLoadToken = 0;
 
   // Organ lookup table for labels 1..63 (updated per anatomical region)
   const maxLabel = 64;
@@ -954,23 +959,38 @@ export async function createCTViewer2D(
     labelUrl: nextLabelUrl = './assets/label_volume.u8.gz',
     meta: nextMeta = null,
     organsList: nextOrgansList = null,
+    ww: nextWw = null,
+    wl: nextWl = null,
+    overlayMode: nextOverlayMode = null,
+    signal = null,
   } = {}) {
-    if (Array.isArray(nextOrgansList) && nextOrgansList.length > 0) {
-      setOrgansCatalog(nextOrgansList);
+    const loadToken = ++volumeLoadToken;
+    if (signal?.aborted) {
+      return null;
     }
+
     let resolvedMeta = nextMeta;
     if (!resolvedMeta) {
-      const metaRes = await fetch('./assets/volume_meta.json');
+      const metaRes = await fetch('./assets/volume_meta.json', signal ? { signal } : undefined);
+      if (loadToken !== volumeLoadToken || signal?.aborted) {
+        return null;
+      }
       if (!metaRes.ok) {
         throw new Error(`No se pudo cargar volume_meta.json (HTTP ${metaRes.status})`);
       }
       resolvedMeta = await metaRes.json();
+      if (loadToken !== volumeLoadToken || signal?.aborted) {
+        return null;
+      }
     }
 
     const [ctBuf, labelBuf] = await Promise.all([
-      fetchGzipArrayBuffer(nextCtUrl),
-      fetchGzipArrayBuffer(nextLabelUrl),
+      fetchGzipArrayBuffer(nextCtUrl, { signal }),
+      fetchGzipArrayBuffer(nextLabelUrl, { signal }),
     ]);
+    if (loadToken !== volumeLoadToken || signal?.aborted) {
+      return null;
+    }
 
     const nextCtData = new Int16Array(ctBuf);
     const nextLabelData = new Uint8Array(labelBuf);
@@ -986,10 +1006,23 @@ export async function createCTViewer2D(
     const nextSz = spacing[2] || 1;
 
     const expectedVoxels = nextNx * nextNy * nextNz;
-    if (nextCtData.length !== expectedVoxels || nextLabelData.length !== expectedVoxels) {
+    if (
+      !Number.isInteger(expectedVoxels) ||
+      expectedVoxels <= 0 ||
+      nextCtData.length !== expectedVoxels ||
+      nextLabelData.length !== expectedVoxels
+    ) {
       throw new Error(
         `Dimensiones inconsistentes en volumen CT: esperado ${expectedVoxels}, CT=${nextCtData.length}, labels=${nextLabelData.length}`
       );
+    }
+
+    if (loadToken !== volumeLoadToken || signal?.aborted) {
+      return null;
+    }
+
+    if (Array.isArray(nextOrgansList) && nextOrgansList.length > 0) {
+      setOrgansCatalog(nextOrgansList);
     }
 
     volumeMeta = resolvedMeta;
@@ -1009,9 +1042,36 @@ export async function createCTViewer2D(
     panU = 0;
     panV = 0;
 
+    let windowChanged = false;
+    if (Number.isFinite(nextWw)) {
+      ww = Math.max(1, nextWw);
+      windowChanged = true;
+    }
+    if (Number.isFinite(nextWl)) {
+      wl = nextWl;
+      windowChanged = true;
+    }
+    if (windowChanged) {
+      rebuildHuLut();
+    }
+    if (typeof nextOverlayMode === 'string' && OVERLAY_MODES.includes(nextOverlayMode)) {
+      overlayMode = nextOverlayMode;
+    }
+
     render();
     return getSliceInfo();
   }
+
+  await loadVolume({
+    ctUrl,
+    labelUrl,
+    meta,
+    organsList,
+    ww: initialWw,
+    wl: initialWl,
+    overlayMode: initialOverlayMode,
+    signal,
+  });
 
   const observeTarget =
     typeof Element !== 'undefined' && canvas?.parentElement instanceof Element
@@ -1029,8 +1089,6 @@ export async function createCTViewer2D(
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('resize', () => render());
   }
-
-  await loadVolume({ ctUrl, labelUrl, meta, organsList });
 
   return {
     setOrgansCatalog,

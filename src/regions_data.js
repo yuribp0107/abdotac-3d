@@ -1,5 +1,5 @@
 /**
- * Definición multi-región (Abdomen y Tórax) para AbdoTAC 3D.
+ * Definición multi-región (Abdomen, Tórax, Cerebro, MSK, Cráneo, Ext. Sup. y Ext. Inf.) para AbdoTAC 3D.
  * Módulo ES puro sin dependencias de Three.js (compatible con node --test).
  */
 
@@ -2775,10 +2775,19 @@ export const REGIONS = Object.freeze({
     label: 'Abdomen',
     brandTitle: 'AbdoTAC 3D',
     brandSubtitle: 'Correlación PACS 2D + Anatomía 3D abdominal',
+    pageTitle: 'AbdoTAC 3D — Atlas Radiológico Abdominal PACS + 3D',
     viewerTitle: 'Visor TAC 2D',
     intensityLabel: 'HU',
     detailIntensityPrefix: 'UH',
+    landmarksLabel: 'Referencias en TAC',
+    listTitle: 'Órganos segmentados',
+    searchPlaceholder: 'Buscar órgano en español o latín...',
+    focusButtonLabel: 'Sincronizar corte TAC y cámara 3D',
+    hoverPrompt: 'Pasa el cursor por el TAC',
     attributionPrefix: 'TAC real',
+    attributionSource: 'TAC real: TotalSegmentator',
+    attributionCaseSeparator: ' ',
+    attributionLicense: 'CC-BY-4.0',
     emptyTitle: 'Explora abdomen y pelvis',
     emptyDesc:
       'Haz clic en cualquier órgano del TAC 2D, del modelo 3D o de la lista inferior para correlacionar su anatomía y densidad en Unidades Hounsfield.',
@@ -2793,10 +2802,19 @@ export const REGIONS = Object.freeze({
     label: 'Tórax',
     brandTitle: 'AbdoTAC 3D · Tórax',
     brandSubtitle: 'Correlación PACS 2D + Anatomía 3D torácica y cardíaca',
+    pageTitle: 'AbdoTAC 3D · Tórax — Atlas Radiológico PACS + 3D',
     viewerTitle: 'Visor TAC 2D',
     intensityLabel: 'HU',
     detailIntensityPrefix: 'UH',
+    landmarksLabel: 'Referencias en TAC',
+    listTitle: 'Estructuras segmentadas',
+    searchPlaceholder: 'Buscar estructura torácica o en latín...',
+    focusButtonLabel: 'Sincronizar corte TAC y cámara 3D',
+    hoverPrompt: 'Pasa el cursor por el TAC',
     attributionPrefix: 'TAC real (Tórax)',
+    attributionSource: 'TAC real (Tórax): TotalSegmentator',
+    attributionCaseSeparator: ' ',
+    attributionLicense: 'CC-BY-4.0',
     emptyTitle: 'Explora tórax y mediastino',
     emptyDesc:
       'Haz clic en los 5 lóbulos pulmonares, tráquea, esófago, cámaras cardíacas o grandes vasos en el TAC 2D o el modelo 3D.',
@@ -2811,10 +2829,19 @@ export const REGIONS = Object.freeze({
     label: 'Cerebro',
     brandTitle: 'AbdoTAC 3D · Cerebro',
     brandSubtitle: 'Correlación RM T1 2D + Neuroanatomía 3D',
+    pageTitle: 'AbdoTAC 3D · Cerebro — Atlas Neuroanatómico RM T1 + 3D',
     viewerTitle: 'Visor RM 2D (T1)',
     intensityLabel: 'RM T1',
     detailIntensityPrefix: 'Señal T1',
+    landmarksLabel: 'Referencias en RM T1',
+    listTitle: 'Estructuras segmentadas',
+    searchPlaceholder: 'Buscar estructura cerebral o en latín...',
+    focusButtonLabel: 'Sincronizar corte RM y cámara 3D',
+    hoverPrompt: 'Pasa el cursor por la RM',
     attributionPrefix: 'RM cerebral real (T1): IXI Dataset',
+    attributionSource: 'RM cerebral real (T1): IXI Dataset',
+    attributionCaseSeparator: ' · ',
+    attributionLicense: 'CC-BY-SA-3.0',
     emptyTitle: 'Explora cerebro y fosa posterior',
     emptyDesc:
       'Haz clic en los hemisferios, cuerpo calloso, ventrículos, ganglios basales, hipocampo, tronco o cerebelo en la RM 2D o el modelo 3D.',
@@ -2829,10 +2856,19 @@ export const REGIONS = Object.freeze({
     label: 'MSK',
     brandTitle: 'AbdoTAC 3D · MSK',
     brandSubtitle: 'Correlación PACS 2D + Anatomía 3D MSK (Tórax, Abdomen y Pelvis)',
+    pageTitle: 'AbdoTAC 3D · MSK — Atlas Musculoesquelético PACS + 3D',
     viewerTitle: 'Visor TAC 2D',
     intensityLabel: 'HU',
     detailIntensityPrefix: 'UH',
+    landmarksLabel: 'Referencias en TAC',
+    listTitle: 'Estructuras MSK segmentadas',
+    searchPlaceholder: 'Buscar hueso, músculo o término latino...',
+    focusButtonLabel: 'Sincronizar corte TAC y cámara 3D',
+    hoverPrompt: 'Pasa el cursor por el TAC',
     attributionPrefix: 'TAC MSK real: TotalSegmentator',
+    attributionSource: 'TAC MSK real: TotalSegmentator',
+    attributionCaseSeparator: ' ',
+    attributionLicense: 'CC-BY-4.0',
     emptyTitle: 'Explora MSK: tórax, abdomen y pelvis',
     emptyDesc:
       'Haz clic en cintura escapular, parrilla costal, columna toracolumbar (T1–L5), sacro, pelvis, fémures o musculatura paravertebral, iliopsoas y glútea en el TAC 2D o el modelo 3D.',
@@ -2847,10 +2883,19 @@ export const REGIONS = Object.freeze({
     label: 'Cráneo',
     brandTitle: 'AbdoTAC 3D · Cráneo',
     brandSubtitle: 'Correlación PACS 2D + Osteología 3D Craneocervical',
+    pageTitle: 'AbdoTAC 3D · Cráneo — Atlas Osteológico PACS + 3D',
     viewerTitle: 'Visor TAC 2D',
     intensityLabel: 'HU',
     detailIntensityPrefix: 'UH',
+    landmarksLabel: 'Referencias en TAC',
+    listTitle: 'Huesos segmentados',
+    searchPlaceholder: 'Buscar hueso craneal, vértebra o latín...',
+    focusButtonLabel: 'Sincronizar corte TAC y cámara 3D',
+    hoverPrompt: 'Pasa el cursor por el TAC',
     attributionPrefix: 'TAC Cráneo real: Visible Human / BodyParts3D',
+    attributionSource: 'TAC Cráneo real: Visible Human / BodyParts3D',
+    attributionCaseSeparator: ' · ',
+    attributionLicense: 'CC-BY-4.0 / CC-BY-SA-2.1-JP',
     emptyTitle: 'Explora huesos del cráneo y cervicales',
     emptyDesc:
       'Haz clic en los huesos de la bóveda, base del cráneo, macizo facial, mandíbula o vértebras cervicales (C1–C7) en el TAC 2D o el modelo 3D.',
@@ -2865,10 +2910,19 @@ export const REGIONS = Object.freeze({
     label: 'Ext. Sup.',
     brandTitle: 'AbdoTAC 3D · Ext. Sup.',
     brandSubtitle: 'Correlación PACS 2D + Osteología 3D de Extremidad Superior',
+    pageTitle: 'AbdoTAC 3D · Ext. Sup. — Atlas Osteológico PACS + 3D',
     viewerTitle: 'Visor TAC 2D',
     intensityLabel: 'HU',
     detailIntensityPrefix: 'UH',
+    landmarksLabel: 'Referencias en TAC',
+    listTitle: 'Huesos segmentados',
+    searchPlaceholder: 'Buscar hueso de ext. superior o latín...',
+    focusButtonLabel: 'Sincronizar corte TAC y cámara 3D',
+    hoverPrompt: 'Pasa el cursor por el TAC',
     attributionPrefix: 'TAC Ext. Sup. real: Visible Human / BoneHub',
+    attributionSource: 'TAC Ext. Sup. real: Visible Human / BoneHub',
+    attributionCaseSeparator: ' · ',
+    attributionLicense: 'CC-BY-4.0',
     emptyTitle: 'Explora extremidad superior y mano',
     emptyDesc:
       'Haz clic en clavícula, escápula, húmero, radio, cúbito, los 8 huesos del carpo, metacarpianos o falanges en el TAC 2D o el modelo 3D.',
@@ -2883,10 +2937,19 @@ export const REGIONS = Object.freeze({
     label: 'Ext. Inf.',
     brandTitle: 'AbdoTAC 3D · Ext. Inf.',
     brandSubtitle: 'Correlación PACS 2D + Osteología 3D de Extremidad Inferior',
+    pageTitle: 'AbdoTAC 3D · Ext. Inf. — Atlas Osteológico PACS + 3D',
     viewerTitle: 'Visor TAC 2D',
     intensityLabel: 'HU',
     detailIntensityPrefix: 'UH',
+    landmarksLabel: 'Referencias en TAC',
+    listTitle: 'Huesos segmentados',
+    searchPlaceholder: 'Buscar hueso de ext. inferior o latín...',
+    focusButtonLabel: 'Sincronizar corte TAC y cámara 3D',
+    hoverPrompt: 'Pasa el cursor por el TAC',
     attributionPrefix: 'TAC Ext. Inf. real: Visible Human / BoneHub',
+    attributionSource: 'TAC Ext. Inf. real: Visible Human / BoneHub',
+    attributionCaseSeparator: ' · ',
+    attributionLicense: 'CC-BY-4.0',
     emptyTitle: 'Explora extremidad inferior y pie',
     emptyDesc:
       'Haz clic en coxal, fémur, rótula, tibia, peroné, huesos del tarso, metatarsianos o falanges en el TAC 2D o el modelo 3D.',
@@ -2900,6 +2963,16 @@ export const REGIONS = Object.freeze({
 
 export function getRegionConfig(regionId = 'abdomen') {
   return REGIONS[regionId] || REGIONS.abdomen;
+}
+
+export function formatRegionAttribution(regionId = 'abdomen', caseId = '') {
+  const cfg = getRegionConfig(regionId);
+  const source = cfg.attributionSource || cfg.attributionPrefix || 'TAC real: TotalSegmentator';
+  const license = cfg.attributionLicense || 'CC-BY-4.0';
+  const separator = cfg.attributionCaseSeparator ?? ' · ';
+  const cleanCaseId = typeof caseId === 'string' ? caseId.trim() : '';
+  const caseSegment = cleanCaseId ? `${separator}${cleanCaseId}` : '';
+  return `${source}${caseSegment} (${license})`;
 }
 
 export function getRegionOrgans(regionId = 'abdomen') {
