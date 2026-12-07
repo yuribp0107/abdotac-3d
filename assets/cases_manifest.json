@@ -155,6 +155,29 @@
         }
       ]
     },
+    "upper_limb": {
+      "defaultCaseId": "vh_female",
+      "cases": [
+        {
+          "id": "vh_female",
+          "label": "Ext. Sup. 1 · VH Femenino",
+          "description": "Extremidad superior izquierda completa (hombro, codo íntegro, antebrazo y mano — 23 huesos)",
+          "metaUrl": "./assets/upper_limb/vh_female/volume_meta.json",
+          "ctUrl": "./assets/upper_limb/vh_female/ct_volume.i16.gz",
+          "labelUrl": "./assets/upper_limb/vh_female/label_volume.u8.gz",
+          "glbUrl": "./assets/upper_limb/vh_female/organs_upper_limb.glb"
+        },
+        {
+          "id": "vh_male",
+          "label": "Ext. Sup. 2 · VH Masculino",
+          "description": "Extremidad superior izquierda: cintura escapular, brazo, antebrazo y mano completa (23 huesos)",
+          "metaUrl": "./assets/upper_limb/vh_male/volume_meta.json",
+          "ctUrl": "./assets/upper_limb/vh_male/ct_volume.i16.gz",
+          "labelUrl": "./assets/upper_limb/vh_male/label_volume.u8.gz",
+          "glbUrl": "./assets/upper_limb/vh_male/organs_upper_limb.glb"
+        }
+      ]
+    },
     "lower_limb": {
       "defaultCaseId": "vh_male",
       "cases": [

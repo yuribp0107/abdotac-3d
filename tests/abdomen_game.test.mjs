@@ -31,6 +31,9 @@ import {
   SKULL_COMPARTMENTS,
   SKULL_WINDOWS,
   SKULL_ORGANS,
+  UPPER_LIMB_COMPARTMENTS,
+  UPPER_LIMB_WINDOWS,
+  UPPER_LIMB_ORGANS,
   LOWER_LIMB_COMPARTMENTS,
   LOWER_LIMB_WINDOWS,
   LOWER_LIMB_ORGANS,
@@ -1099,18 +1102,19 @@ test('cases_manifest.json brain cases have valid MRI T1/label volumes, 16 struct
   }
 });
 
-test('index.html includes Brain, MSK, Skull & Lower Limb region selectors, ctPanelTitle header, and PACS sharpen toggle', async () => {
+test('index.html includes Brain, MSK, Skull, Upper Limb & Lower Limb region selectors, ctPanelTitle header, and PACS sharpen toggle', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const html = await fs.readFile(path.resolve(testDir, '../index.html'), 'utf8');
   assert.match(html, /data-region="brain"/);
   assert.match(html, /data-region="msk"/);
   assert.match(html, /data-region="skull"/);
+  assert.match(html, /data-region="upper_limb"/);
   assert.match(html, /data-region="lower_limb"/);
   assert.match(html, /id="ctPanelTitle"/);
   assert.match(html, /id="btnCtSharpen"/);
 });
 
-test('Generated volume_meta.json assets have native 1.0mm brain, <=1.05mm axial skull, <=1.95mm axial lower-limb, and <=1.6mm axial abdomen/thorax/MSK spacing', async () => {
+test('Generated volume_meta.json assets have native 1.0mm brain, <=1.05mm axial skull, <=1.95mm axial upper/lower-limb, and <=1.6mm axial abdomen/thorax/MSK spacing', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const rootDir = path.resolve(testDir, '..');
   const manifest = JSON.parse(
@@ -1131,6 +1135,14 @@ test('Generated volume_meta.json assets have native 1.0mm brain, <=1.05mm axial 
     assert.ok(meta.spacingMm[0] <= 1.05, `${entry.id} skull X spacing ${meta.spacingMm[0]}mm exceeds 1.05mm`);
     assert.ok(meta.spacingMm[1] <= 1.05, `${entry.id} skull Y spacing ${meta.spacingMm[1]}mm exceeds 1.05mm`);
     assert.ok(meta.spacingMm[2] <= 2.1, `${entry.id} skull Z spacing ${meta.spacingMm[2]}mm exceeds 2.1mm`);
+  }
+
+  for (const entry of manifest.regions.upper_limb.cases) {
+    const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
+    assert.ok(Array.isArray(meta.spacingMm) && meta.spacingMm.length === 3);
+    assert.ok(meta.spacingMm[0] <= 1.95, `${entry.id} upper_limb X spacing ${meta.spacingMm[0]}mm exceeds 1.95mm`);
+    assert.ok(meta.spacingMm[1] <= 1.95, `${entry.id} upper_limb Y spacing ${meta.spacingMm[1]}mm exceeds 1.95mm`);
+    assert.ok(meta.spacingMm[2] <= 2.1, `${entry.id} upper_limb Z spacing ${meta.spacingMm[2]}mm exceeds 2.1mm`);
   }
 
   for (const entry of manifest.regions.lower_limb.cases) {
@@ -1651,6 +1663,195 @@ test('cases_manifest.json lower_limb cases have valid CT/label volumes, 22 struc
     for (const id of [...expectedLowerLimbIds, 'esqueleto_ref']) {
       const node = nodeByName.get(id);
       assert.ok(node, `${entry.id}: missing lower_limb GLB node "${id}"`);
+      assert.equal(typeof node.mesh, 'number');
+    }
+  }
+});
+
+test('UPPER_LIMB_ORGANS covers 23 sequential upper-limb & hand bone structures and valid UPPER_LIMB_WINDOWS', () => {
+  assert.equal(UPPER_LIMB_ORGANS.length, 23);
+  assert.deepEqual(
+    UPPER_LIMB_ORGANS.map((o) => o.labelIndex),
+    Array.from({ length: 23 }, (_, i) => i + 1)
+  );
+  const res = validateRegionDataset(UPPER_LIMB_ORGANS, UPPER_LIMB_COMPARTMENTS);
+  assert.equal(res.valid, true, `Upper-limb validation errors: ${res.errors.join('; ')}`);
+
+  assert.deepEqual(Object.keys(UPPER_LIMB_WINDOWS), ['bone', 'joint', 'muscle', 'soft']);
+  assert.equal(UPPER_LIMB_WINDOWS.bone.ww, 2000);
+  assert.equal(UPPER_LIMB_WINDOWS.bone.wl, 450);
+  assert.equal(UPPER_LIMB_WINDOWS.joint.ww, 1500);
+  assert.equal(UPPER_LIMB_WINDOWS.joint.wl, 350);
+  assert.equal(UPPER_LIMB_WINDOWS.muscle.ww, 350);
+  assert.equal(UPPER_LIMB_WINDOWS.muscle.wl, 50);
+  assert.equal(UPPER_LIMB_WINDOWS.soft.ww, 400);
+  assert.equal(UPPER_LIMB_WINDOWS.soft.wl, 40);
+
+  assert.equal(getRegionOrganById('upper_limb', 'clavicula')?.labelIndex, 1);
+  assert.equal(getRegionOrganById('upper_limb', 'humero')?.labelIndex, 3);
+  assert.equal(getRegionOrganById('upper_limb', 'radio')?.labelIndex, 4);
+  assert.equal(getRegionOrganById('upper_limb', 'cubito')?.labelIndex, 5);
+  assert.equal(getRegionOrganById('upper_limb', 'escafoides')?.labelIndex, 6);
+  assert.equal(getRegionOrganById('upper_limb', 'pisiforme')?.labelIndex, 9);
+  assert.equal(getRegionOrganById('upper_limb', 'ganchoso')?.labelIndex, 13);
+  assert.equal(getRegionOrganById('upper_limb', 'metacarpiano_1')?.labelIndex, 14);
+  assert.equal(getRegionOrganById('upper_limb', 'falanges_mano_5')?.labelIndex, 23);
+
+  assert.equal(getRegionOrgansByCompartment('upper_limb', 'cintura_brazo').length, 3);
+  assert.equal(getRegionOrgansByCompartment('upper_limb', 'antebrazo').length, 2);
+  assert.equal(getRegionOrgansByCompartment('upper_limb', 'carpo').length, 8);
+  assert.equal(getRegionOrgansByCompartment('upper_limb', 'metacarpo').length, 5);
+  assert.equal(getRegionOrgansByCompartment('upper_limb', 'falanges_mano').length, 5);
+  assert.equal(REGIONS.upper_limb.defaultWindow, 'bone');
+});
+
+test('GameEngine setRegion("upper_limb") tracks 23 structures in isolated upper_limb storage', () => {
+  const storage = createMemoryStorage();
+  const engine = createGameEngine({ storage });
+
+  engine.handleOrganClick('higado');
+  engine.setRegion('brain');
+  engine.handleOrganClick('hipocampo');
+  engine.setRegion('msk');
+  engine.handleOrganClick('vertebra_l1');
+  engine.setRegion('skull');
+  engine.handleOrganClick('frontal');
+  engine.setRegion('lower_limb');
+  engine.handleOrganClick('femur');
+
+  const upperState = engine.setRegion('upper_limb');
+  assert.equal(upperState.region, 'upper_limb');
+  assert.equal(upperState.mastery.totalCount, 23);
+  assert.deepEqual(upperState.discoveredIds, []);
+
+  engine.setCompartment('carpo');
+  const sq = engine.startQuiz({ seed: 22 });
+  assert.equal(sq.region, 'upper_limb');
+  assert.equal(sq.totalQuestions, 8);
+  const hit = engine.handleOrganClick(sq.targetOrganId);
+  assert.equal(hit.outcome, 'correct');
+
+  assert.deepEqual(engine.setRegion('abdomen').discoveredIds, ['higado']);
+  assert.deepEqual(engine.setRegion('brain').discoveredIds, ['hipocampo']);
+  assert.deepEqual(engine.setRegion('msk').discoveredIds, ['vertebra_l1']);
+  assert.deepEqual(engine.setRegion('skull').discoveredIds, ['frontal']);
+  assert.deepEqual(engine.setRegion('lower_limb').discoveredIds, ['femur']);
+  assert.ok(storage.getItem('abdo_tac_3d_upper_limb_progress_v1'));
+});
+
+test('cases_manifest.json upper_limb cases have valid CT/label volumes, 23 structures > 0 voxels, orientation, and GLB < 3 MB', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const rootDir = path.resolve(testDir, '..');
+  const manifest = JSON.parse(
+    await fs.readFile(path.join(rootDir, 'assets/cases_manifest.json'), 'utf8')
+  );
+
+  assert.ok(manifest.regions?.upper_limb?.cases?.length >= 2);
+  assert.equal(manifest.regions.upper_limb.defaultCaseId, 'vh_female');
+  assert.deepEqual(
+    manifest.regions.upper_limb.cases.map((c) => c.id),
+    ['vh_female', 'vh_male']
+  );
+
+  const expectedUpperLimbIds = UPPER_LIMB_ORGANS.map((o) => o.id);
+
+  for (const entry of manifest.regions.upper_limb.cases) {
+    const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
+    assert.equal(meta.caseId, entry.id);
+    assert.equal(meta.region, 'upper_limb');
+    const [nx, ny, nz] = meta.dims;
+    const voxelCount = nx * ny * nz;
+    assert.ok(voxelCount > 2000000, `${entry.id} upper_limb voxelCount too small`);
+
+    const ctBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.ctUrl)));
+    assert.equal(ctBuf.byteLength, voxelCount * 2, `${entry.id} upper_limb CT size mismatch`);
+    const ctInt16 = new Int16Array(ctBuf.buffer, ctBuf.byteOffset, voxelCount);
+    let minHu = Infinity;
+    let maxHu = -Infinity;
+    for (let i = 0; i < ctInt16.length; i += 1) {
+      if (ctInt16[i] < minHu) minHu = ctInt16[i];
+      if (ctInt16[i] > maxHu) maxHu = ctInt16[i];
+    }
+    assert.ok(minHu < -500 && maxHu > 500, `${entry.id} unexpected upper_limb HU range [${minHu}, ${maxHu}]`);
+    assert.deepEqual([minHu, maxHu], meta.huRange);
+
+    const labelBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.labelUrl)));
+    assert.equal(labelBuf.byteLength, voxelCount, `${entry.id} upper_limb label size mismatch`);
+    const counts = new Uint32Array(24);
+    for (let i = 0; i < labelBuf.length; i += 1) {
+      const lbl = labelBuf[i];
+      assert.ok(lbl <= 23, `${entry.id} unexpected upper_limb label ${lbl} > 23`);
+      counts[lbl] += 1;
+    }
+
+    for (const organ of UPPER_LIMB_ORGANS) {
+      assert.ok(counts[organ.labelIndex] > 0, `${entry.id}: label ${organ.labelIndex} (${organ.id}) = 0`);
+      assert.equal(meta.labelToId[String(organ.labelIndex)], organ.id);
+      assert.equal(meta.organSlices[organ.id]?.voxels, counts[organ.labelIndex]);
+    }
+
+    // X orientation (Left Arm: Medial < Lateral)
+    assert.ok(
+      meta.organSlices.clavicula.sagittal < meta.organSlices.escapula.sagittal &&
+        meta.organSlices.escapula.sagittal < meta.organSlices.humero.sagittal,
+      `${entry.id}: invalid shoulder/humerus X orientation`
+    );
+    assert.ok(
+      meta.organSlices.trapecio.sagittal < meta.organSlices.piramidal.sagittal,
+      `${entry.id}: invalid trapezium/triquetrum X orientation`
+    );
+    assert.ok(
+      meta.organSlices.metacarpiano_1.sagittal < meta.organSlices.metacarpiano_5.sagittal,
+      `${entry.id}: invalid metacarpal 1/5 X orientation`
+    );
+    assert.ok(
+      meta.organSlices.falanges_mano_1.sagittal < meta.organSlices.falanges_mano_5.sagittal,
+      `${entry.id}: invalid hand phalanges 1/5 X orientation`
+    );
+
+    // Y orientation (Anterior < Posterior)
+    assert.ok(
+      meta.organSlices.clavicula.coronal < meta.organSlices.escapula.coronal,
+      `${entry.id}: invalid clavicle/scapula Y orientation`
+    );
+    assert.ok(
+      meta.organSlices.metacarpiano_1.coronal < meta.organSlices.humero.coronal,
+      `${entry.id}: invalid metacarpal 1/humerus Y orientation`
+    );
+    assert.ok(
+      meta.organSlices.trapezoide.coronal < meta.organSlices.pisiforme.coronal,
+      `${entry.id}: invalid trapezoid/pisiform Y orientation`
+    );
+
+    // Z orientation (Inferior/Distal < Superior/Proximal)
+    assert.ok(
+      meta.organSlices.clavicula.axial > meta.organSlices.radio.axial,
+      `${entry.id}: invalid clavicle/radius Z orientation`
+    );
+    assert.ok(
+      meta.organSlices.humero.axial > meta.organSlices.radio.axial &&
+        meta.organSlices.radio.axial > meta.organSlices.escafoides.axial &&
+        meta.organSlices.escafoides.axial > meta.organSlices.metacarpiano_3.axial &&
+        meta.organSlices.metacarpiano_3.axial > meta.organSlices.falanges_mano_3.axial,
+      `${entry.id}: invalid radial proximal->distal Z orientation`
+    );
+    assert.ok(
+      meta.organSlices.escapula.axial > meta.organSlices.cubito.axial &&
+        meta.organSlices.cubito.axial > meta.organSlices.semilunar.axial &&
+        meta.organSlices.semilunar.axial > meta.organSlices.falanges_mano_2.axial,
+      `${entry.id}: invalid ulnar proximal->distal Z orientation`
+    );
+
+    const glbBuf = await fs.readFile(path.resolve(rootDir, entry.glbUrl));
+    assert.ok(glbBuf.byteLength < 3 * 1024 * 1024, `${entry.id} upper_limb GLB exceeds 3 MB`);
+    assert.equal(glbBuf.readUInt32LE(0), 0x46546c67, `${entry.id} invalid GLB magic`);
+    const jsonChunkLen = glbBuf.readUInt32LE(12);
+    assert.equal(glbBuf.readUInt32LE(16), 0x4e4f534a, `${entry.id} expected JSON GLB chunk`);
+    const gltf = JSON.parse(glbBuf.subarray(20, 20 + jsonChunkLen).toString('utf8'));
+    const nodeByName = new Map((gltf.nodes || []).map((n) => [n.name, n]));
+    for (const id of [...expectedUpperLimbIds, 'esqueleto_ref']) {
+      const node = nodeByName.get(id);
+      assert.ok(node, `${entry.id}: missing upper_limb GLB node "${id}"`);
       assert.equal(typeof node.mesh, 'number');
     }
   }

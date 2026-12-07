@@ -1,0 +1,289 @@
+{
+  "caseId": "vh_male",
+  "subjectId": "01_Male",
+  "region": "upper_limb",
+  "source": "Visible Human Project / BoneHub (CC-BY-4.0)",
+  "dims": [
+    129,
+    170,
+    337
+  ],
+  "spacingMm": [
+    1.875,
+    1.875,
+    2.0
+  ],
+  "worldBounds": {
+    "min": [
+      -0.2,
+      0.08,
+      -0.26406
+    ],
+    "max": [
+      0.2,
+      1.2,
+      0.26406
+    ]
+  },
+  "huRange": [
+    -1000,
+    2940
+  ],
+  "labelToId": {
+    "1": "clavicula",
+    "2": "escapula",
+    "3": "humero",
+    "4": "radio",
+    "5": "cubito",
+    "6": "escafoides",
+    "7": "semilunar",
+    "8": "piramidal",
+    "9": "pisiforme",
+    "10": "trapecio",
+    "11": "trapezoide",
+    "12": "grande",
+    "13": "ganchoso",
+    "14": "metacarpiano_1",
+    "15": "metacarpiano_2",
+    "16": "metacarpiano_3",
+    "17": "metacarpiano_4",
+    "18": "metacarpiano_5",
+    "19": "falanges_mano_1",
+    "20": "falanges_mano_2",
+    "21": "falanges_mano_3",
+    "22": "falanges_mano_4",
+    "23": "falanges_mano_5"
+  },
+  "organSlices": {
+    "clavicula": {
+      "axial": 328,
+      "coronal": 78,
+      "sagittal": 18,
+      "axialRange": [
+        289,
+        332
+      ],
+      "voxels": 4903
+    },
+    "escapula": {
+      "axial": 313,
+      "coronal": 122,
+      "sagittal": 75,
+      "axialRange": [
+        246,
+        328
+      ],
+      "voxels": 17897
+    },
+    "humero": {
+      "axial": 308,
+      "coronal": 106,
+      "sagittal": 102,
+      "axialRange": [
+        173,
+        319
+      ],
+      "voxels": 23625
+    },
+    "radio": {
+      "axial": 79,
+      "coronal": 47,
+      "sagittal": 94,
+      "axialRange": [
+        71,
+        153
+      ],
+      "voxels": 6727
+    },
+    "cubito": {
+      "axial": 72,
+      "coronal": 97,
+      "sagittal": 127,
+      "axialRange": [
+        65,
+        136
+      ],
+      "voxels": 4407
+    },
+    "escafoides": {
+      "axial": 73,
+      "coronal": 41,
+      "sagittal": 79,
+      "axialRange": [
+        68,
+        76
+      ],
+      "voxels": 464
+    },
+    "semilunar": {
+      "axial": 69,
+      "coronal": 44,
+      "sagittal": 90,
+      "axialRange": [
+        67,
+        73
+      ],
+      "voxels": 348
+    },
+    "piramidal": {
+      "axial": 64,
+      "coronal": 46,
+      "sagittal": 92,
+      "axialRange": [
+        58,
+        66
+      ],
+      "voxels": 310
+    },
+    "pisiforme": {
+      "axial": 62,
+      "coronal": 50,
+      "sagittal": 90,
+      "axialRange": [
+        59,
+        64
+      ],
+      "voxels": 174
+    },
+    "trapecio": {
+      "axial": 71,
+      "coronal": 40,
+      "sagittal": 72,
+      "axialRange": [
+        67,
+        75
+      ],
+      "voxels": 368
+    },
+    "trapezoide": {
+      "axial": 68,
+      "coronal": 34,
+      "sagittal": 77,
+      "axialRange": [
+        65,
+        72
+      ],
+      "voxels": 213
+    },
+    "grande": {
+      "axial": 65,
+      "coronal": 38,
+      "sagittal": 84,
+      "axialRange": [
+        60,
+        71
+      ],
+      "voxels": 618
+    },
+    "ganchoso": {
+      "axial": 58,
+      "coronal": 42,
+      "sagittal": 88,
+      "axialRange": [
+        55,
+        65
+      ],
+      "voxels": 466
+    },
+    "metacarpiano_1": {
+      "axial": 68,
+      "coronal": 32,
+      "sagittal": 51,
+      "axialRange": [
+        61,
+        74
+      ],
+      "voxels": 904
+    },
+    "metacarpiano_2": {
+      "axial": 64,
+      "coronal": 17,
+      "sagittal": 72,
+      "axialRange": [
+        44,
+        70
+      ],
+      "voxels": 1249
+    },
+    "metacarpiano_3": {
+      "axial": 60,
+      "coronal": 22,
+      "sagittal": 77,
+      "axialRange": [
+        37,
+        65
+      ],
+      "voxels": 1215
+    },
+    "metacarpiano_4": {
+      "axial": 37,
+      "coronal": 32,
+      "sagittal": 81,
+      "axialRange": [
+        34,
+        58
+      ],
+      "voxels": 755
+    },
+    "metacarpiano_5": {
+      "axial": 36,
+      "coronal": 40,
+      "sagittal": 85,
+      "axialRange": [
+        32,
+        56
+      ],
+      "voxels": 631
+    },
+    "falanges_mano_1": {
+      "axial": 59,
+      "coronal": 25,
+      "sagittal": 45,
+      "axialRange": [
+        41,
+        62
+      ],
+      "voxels": 645
+    },
+    "falanges_mano_2": {
+      "axial": 42,
+      "coronal": 16,
+      "sagittal": 51,
+      "axialRange": [
+        20,
+        47
+      ],
+      "voxels": 907
+    },
+    "falanges_mano_3": {
+      "axial": 35,
+      "coronal": 20,
+      "sagittal": 60,
+      "axialRange": [
+        11,
+        40
+      ],
+      "voxels": 1236
+    },
+    "falanges_mano_4": {
+      "axial": 32,
+      "coronal": 27,
+      "sagittal": 66,
+      "axialRange": [
+        5,
+        36
+      ],
+      "voxels": 952
+    },
+    "falanges_mano_5": {
+      "axial": 30,
+      "coronal": 36,
+      "sagittal": 72,
+      "axialRange": [
+        3,
+        34
+      ],
+      "voxels": 638
+    }
+  }
+}

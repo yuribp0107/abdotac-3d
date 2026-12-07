@@ -11,7 +11,7 @@ import {
   computeMasteryStats,
 } from './abdomen_data.js';
 
-export const VALID_REGIONS = Object.freeze(['abdomen', 'thorax', 'brain', 'msk', 'skull', 'lower_limb']);
+export const VALID_REGIONS = Object.freeze(['abdomen', 'thorax', 'brain', 'msk', 'skull', 'upper_limb', 'lower_limb']);
 
 export const THORAX_COMPARTMENTS = Object.freeze({
   pulmonar: Object.freeze({
@@ -2288,6 +2288,487 @@ export const LOWER_LIMB_ORGANS = Object.freeze([
   }),
 ]);
 
+export const UPPER_LIMB_COMPARTMENTS = Object.freeze({
+  cintura_brazo: Object.freeze({
+    id: 'cintura_brazo',
+    name: 'Hombro y Brazo',
+    color: '#f59e0b',
+    accent: '#fcd34d',
+  }),
+  antebrazo: Object.freeze({
+    id: 'antebrazo',
+    name: 'Antebrazo (Radio y Cúbito)',
+    color: '#38bdf8',
+    accent: '#7dd3fc',
+  }),
+  carpo: Object.freeze({
+    id: 'carpo',
+    name: 'Carpo (Muñeca — 8 Huesos)',
+    color: '#a78bfa',
+    accent: '#c4b5fd',
+  }),
+  metacarpo: Object.freeze({
+    id: 'metacarpo',
+    name: 'Metacarpo (1.º–5.º)',
+    color: '#34d399',
+    accent: '#6ee7b7',
+  }),
+  falanges_mano: Object.freeze({
+    id: 'falanges_mano',
+    name: 'Falanges de la Mano (1.º–5.º)',
+    color: '#f472b6',
+    accent: '#f9a8d4',
+  }),
+});
+
+export const UPPER_LIMB_WINDOWS = Object.freeze({
+  bone: Object.freeze({
+    id: 'bone',
+    label: 'Hueso',
+    shortLabel: 'Hueso',
+    ww: 2000,
+    wl: 450,
+  }),
+  joint: Object.freeze({
+    id: 'joint',
+    label: 'Articular',
+    shortLabel: 'Articular',
+    ww: 1500,
+    wl: 350,
+  }),
+  muscle: Object.freeze({
+    id: 'muscle',
+    label: 'Músculo',
+    shortLabel: 'Músculo',
+    ww: 350,
+    wl: 50,
+  }),
+  soft: Object.freeze({
+    id: 'soft',
+    label: 'Blandas',
+    shortLabel: 'Blandas',
+    ww: 400,
+    wl: 40,
+  }),
+});
+
+export const UPPER_LIMB_ORGANS = Object.freeze([
+  Object.freeze({
+    id: 'clavicula',
+    labelIndex: 1,
+    name: 'Clavícula Izquierda',
+    latin: 'Clavicula sinistra',
+    compartment: 'cintura_brazo',
+    colorHex: '#f59e0b',
+    huTypical: '350 a 1200 UH (hueso en «S» subcutáneo)',
+    difficulty: 1,
+    description:
+      'Hueso largo en forma de «S» itálica dispuesto horizontalmente en la parte anterosuperior del hombro izquierdo, articulando medialmente con el manubrio esternal y lateralmente con el acromion escapular.',
+    ctLandmarks:
+      'En los cortes axiales más superiores: extremidad esternal medial en contacto con la escotadura clavicular, diáfisis curvilínea anterior y extremidad acromial lateral.',
+    clinicalPearl:
+      'El tercio medio es el sitio más frecuente de fracturas claviculares (~80 %); la TAC con reconstrucción 3D define acortamiento e inminencia de lesión neurovascular subclavia en trazos conminutos.',
+    clue: 'Hueso horizontal en «S» en el borde anterosuperior de la cintura escapular.',
+    explodeOffset: Object.freeze([-0.08, 0.16, 0.14]),
+  }),
+  Object.freeze({
+    id: 'escapula',
+    labelIndex: 2,
+    name: 'Escápula Izquierda',
+    latin: 'Scapula sinistra',
+    compartment: 'cintura_brazo',
+    colorHex: '#fb923c',
+    huTypical: '300 a 1100 UH (cuerpo laminar y cavidad glenoidea)',
+    difficulty: 1,
+    description:
+      'Hueso plano triangular apoyado sobre la cara posterolateral de la parrilla costal superior izquierda; destaca por la espina escapular, el acromion, la apófisis coracoides y la cavidad glenoidea.',
+    ctLandmarks:
+      'Posterior al tórax y a la clavícula; su ángulo lateral forma la fosa glenoidea frente a la cabeza humeral, con el acromion superior y la coracoides proyectada hacia adelante.',
+    clinicalPearl:
+      'La TAC con sustracción digital de la cabeza humeral y reconstrucción 3D es el estándar para medir pérdida ósea glenoidea y fracturas intraarticulares tipo Ideberg.',
+    clue: 'Hueso plano triangular posterior del hombro que porta el acromion y la cavidad glenoidea.',
+    explodeOffset: Object.freeze([0.04, 0.14, -0.18]),
+  }),
+  Object.freeze({
+    id: 'humero',
+    labelIndex: 3,
+    name: 'Húmero Izquierdo',
+    latin: 'Humerus sinister',
+    compartment: 'cintura_brazo',
+    colorHex: '#facc15',
+    huTypical: '400 a 1400 UH (cortical diafisaria gruesa)',
+    difficulty: 1,
+    description:
+      'Único hueso largo del brazo izquierdo; comprende la cabeza esférica, cuellos anatómico y quirúrgico, tubérculos mayor y menor, diáfisis con surco radial, tróclea medial, cóndilo lateral y fosa olecraniana.',
+    ctLandmarks:
+      'Lateral a la escápula en la articulación glenohumeral, descendiendo verticalmente en el brazo hasta abrirse en los epicóndilos medial/lateral del codo.',
+    clinicalPearl:
+      'Las fracturas del cuello quirúrgico humeral amenazan al nervio axilar y la arteria circunfleja humeral posterior; en el tercio medio el riesgo corresponde al nervio radial en el surco espiral.',
+    clue: 'Hueso largo único del brazo desde la cavidad glenoidea hasta la articulación del codo.',
+    explodeOffset: Object.freeze([0.14, 0.04, 0.02]),
+  }),
+  Object.freeze({
+    id: 'radio',
+    labelIndex: 4,
+    name: 'Radio Izquierdo',
+    latin: 'Radius sinister',
+    compartment: 'antebrazo',
+    colorHex: '#38bdf8',
+    huTypical: '400 a 1350 UH (cabeza radial y metáfisis distal)',
+    difficulty: 1,
+    description:
+      'Hueso lateral del antebrazo izquierdo (lado del pulgar); presenta cabeza cilíndrica articular en el codo, cuello, tuberosidad bicipital y un extremo distal ancho con apófisis estiloides radial.',
+    ctLandmarks:
+      'En posición de pronación/reposo cruza oblicuamente hacia la cara lateral-radial de la muñeca, articulando distalmente de forma directa con el escafoides y el semilunar.',
+    clinicalPearl:
+      'Las fracturas del radio distal con angulación dorsal (Colles) o volar (Smith) requieren TAC para detectar escalones intraarticulares > 2 mm en las facetas escafoidea y semilunar.',
+    clue: 'Hueso del antebrazo alineado distalmente con el lado del pulgar y el escafoides.',
+    explodeOffset: Object.freeze([-0.08, -0.04, 0.10]),
+  }),
+  Object.freeze({
+    id: 'cubito',
+    labelIndex: 5,
+    name: 'Cúbito (Ulna) Izquierdo',
+    latin: 'Ulna sinistra',
+    compartment: 'antebrazo',
+    colorHex: '#06b6d4',
+    huTypical: '400 a 1350 UH (olécranon denso y diáfisis)',
+    difficulty: 1,
+    description:
+      'Hueso medial del antebrazo izquierdo; robusto proximalmente con el olécranon y la apófisis coronoides abrazando la tróclea humeral, y afinado distalmente en la cabeza cubital y apófisis estiloides.',
+    ctLandmarks:
+      'Posterior y medial en el codo (escotadura troclear), afinándose en sentido distal hacia el borde cubital (lado del meñique) de la articulación radiocubital distal.',
+    clinicalPearl:
+      'La TAC en fracturas complejas de codo evalúa con precisión la altura de la apófisis coronoides (clasificación de Regan-Morrey y O’Driscoll) para restaurar la estabilidad humerocubital.',
+    clue: 'Hueso del antebrazo que forma la prominencia del olécranon en el codo y apunta hacia el meñique.',
+    explodeOffset: Object.freeze([0.16, -0.04, -0.10]),
+  }),
+  Object.freeze({
+    id: 'escafoides',
+    labelIndex: 6,
+    name: 'Escafoides Izquierdo',
+    latin: 'Os scaphoideum sinistrum',
+    compartment: 'carpo',
+    colorHex: '#a78bfa',
+    huTypical: '350 a 1100 UH (carpo proximal radial)',
+    difficulty: 2,
+    description:
+      'Mayor hueso de la fila proximal del carpo en el borde radial (lateral), alargado y en forma de barca que puentea ambas hileras carpianas y articula con la carilla escafoidea del radio.',
+    ctLandmarks:
+      'En el extremo distal-radial del antebrazo, inmediatamente distal al radio, medial al trapecio/trapezoide y lateral al hueso semilunar.',
+    clinicalPearl:
+      'Por su irrigación retrógrada desde la rama dorsal de la arteria radial, las fracturas del polo proximal o cintura presentan alto riesgo de pseudoartrosis y necrosis avascular (previsible en TAC sagital).',
+    clue: 'Hueso más grande de la fila proximal radial del carpo, bajo la estiloides del radio y la tabaquera anatómica.',
+    explodeOffset: Object.freeze([-0.14, 0.02, 0.12]),
+  }),
+  Object.freeze({
+    id: 'semilunar',
+    labelIndex: 7,
+    name: 'Semilunar Izquierdo',
+    latin: 'Os lunatum sinistrum',
+    compartment: 'carpo',
+    colorHex: '#c084fc',
+    huTypical: '350 a 1050 UH (media luna carpiana central)',
+    difficulty: 2,
+    description:
+      'Hueso central de la fila proximal del carpo con silueta en media luna de concavidad distal, encajado entre el radio proximalmente y la cabeza del hueso grande distalmente.',
+    ctLandmarks:
+      'Entre el escafoides (lateral/radial) y el piramidal (medial/cubital) en la fila proximal, justo distal a la fosa semilunar del radio.',
+    clinicalPearl:
+      'Es el hueso implicado en las luxaciones perilunares (signo de la «taza de té derramada» en plano sagital) y en la osteonecrosis idiopática o enfermedad de Kienböck.',
+    clue: 'Hueso en forma de media luna situado en el centro de la hilera proximal, entre escafoides y piramidal.',
+    explodeOffset: Object.freeze([-0.02, 0.04, 0.06]),
+  }),
+  Object.freeze({
+    id: 'piramidal',
+    labelIndex: 8,
+    name: 'Piramidal (Triquetro) Izquierdo',
+    latin: 'Os triquetrum sinistrum',
+    compartment: 'carpo',
+    colorHex: '#818cf8',
+    huTypical: '300 a 1000 UH (carpo proximal cubital)',
+    difficulty: 3,
+    description:
+      'Hueso piramidal de la fila proximal del carpo en el lado cubital, que articula proximalmente con el complejo del fibrocartílago triangular y anteriormente soporta al hueso pisiforme.',
+    ctLandmarks:
+      'En el borde cubital de la muñeca, medial al semilunar, proximal al hueso ganchoso y posterior al pisiforme.',
+    clinicalPearl:
+      'Segundo hueso carpiano más fracturado tras el escafoides, habitualmente por avulsión cortical dorsal del ligamento radiotriquetral («dorsal chip fracture») visible en cortes axiales/sagitales.',
+    clue: 'Hueso medial de la hilera proximal del carpo sobre cuya cara palmar se apoya el pisiforme.',
+    explodeOffset: Object.freeze([0.14, 0.02, -0.02]),
+  }),
+  Object.freeze({
+    id: 'pisiforme',
+    labelIndex: 9,
+    name: 'Pisiforme Izquierdo',
+    latin: 'Os pisiforme sinistrum',
+    compartment: 'carpo',
+    colorHex: '#e879f9',
+    huTypical: '280 a 950 UH (sesamoideo cubital palmar)',
+    difficulty: 3,
+    description:
+      'Pequeño hueso redondeado con morfología de guisante incluido en el tendón del músculo flexor cubital del carpo; constituye el borde medial del canal de Guyon.',
+    ctLandmarks:
+      'Prominencia más palmar (anterior en la mano anatómica) y medial del carpo proximal, asentada directamente delante del piramidal.',
+    clinicalPearl:
+      'Forma junto al gancho del hueso ganchoso el canal de Guyon por donde discurren el nervio y la arteria cubitales; sus fracturas se detectan mejor en TAC axial.',
+    clue: 'Pequeño hueso sesamoideo anterior (palmar) apoyado sobre el piramidal en el borde cubital.',
+    explodeOffset: Object.freeze([0.18, 0.0, 0.22]),
+  }),
+  Object.freeze({
+    id: 'trapecio',
+    labelIndex: 10,
+    name: 'Trapecio Izquierdo',
+    latin: 'Os trapezium sinistrum',
+    compartment: 'carpo',
+    colorHex: '#6366f1',
+    huTypical: '300 a 1050 UH (silla de montar para el pulgar)',
+    difficulty: 2,
+    description:
+      'Hueso más lateral (radial) de la hilera distal del carpo, dotado de una carilla en silla de montar que permite la amplia oposición del primer metacarpiano (pulgar).',
+    ctLandmarks:
+      'Entre el polo distal del escafoides y la base del 1.º metacarpiano, lateral al trapezoide.',
+    clinicalPearl:
+      'La rizartrosis (artrosis trapecio-metacarpiana, clasificación de Eaton-Littler) y las fracturas del tubérculo del trapecio son causas clásicas de dolor en la base del pulgar.',
+    clue: 'Hueso más radial de la fila distal del carpo que articula en silla de montar con el pulgar.',
+    explodeOffset: Object.freeze([-0.18, -0.04, 0.14]),
+  }),
+  Object.freeze({
+    id: 'trapezoide',
+    labelIndex: 11,
+    name: 'Trapezoide Izquierdo',
+    latin: 'Os trapezoideum sinistrum',
+    compartment: 'carpo',
+    colorHex: '#8b5cf6',
+    huTypical: '280 a 1000 UH (cuña carpiana del 2.º dedo)',
+    difficulty: 3,
+    description:
+      'Menor hueso de la fila distal del carpo en forma de cuña de base dorsal, sólidamente encajado entre el trapecio, el hueso grande, el escafoides y la base del 2.º metacarpiano.',
+    ctLandmarks:
+      'En la hilera distal entre el trapecio (lateral) y el grande (medial), directamente proximal al 2.º metacarpiano.',
+    clinicalPearl:
+      'Es el hueso carpiano menos fracturado por estar protegido en mortaja; la TAC resulta esencial ante sospecha de luxación dorsal traumática del 2.º rayo carpometacarpiano.',
+    clue: 'Hueso pequeño de la fila distal situado entre el trapecio y el grande, bajo el 2.º metacarpiano.',
+    explodeOffset: Object.freeze([-0.08, -0.04, -0.06]),
+  }),
+  Object.freeze({
+    id: 'grande',
+    labelIndex: 12,
+    name: 'Hueso Grande (Capitado) Izquierdo',
+    latin: 'Os capitatum sinistrum',
+    compartment: 'carpo',
+    colorHex: '#a855f7',
+    huTypical: '380 a 1150 UH (mayor hueso del carpo)',
+    difficulty: 2,
+    description:
+      'Hueso central y de mayor tamaño de todo el carpo; su cabeza redondeada encaja en la concavidad distal del semilunar y el escafoides, y su base sostiene principalmente al 3.º metacarpiano.',
+    ctLandmarks:
+      'Eje central de la muñeca en la fila distal, flanqueado por el trapezoide en lateral y el ganchoso en medial, inmediatamente proximal al 3.º metacarpiano.',
+    clinicalPearl:
+      'En el síndrome escafocapitado de Fenton, un traumatismo de hiperextensión forzada fractura el escafoides junto al cuello del hueso grande con rotación de 180° del fragmento proximal.',
+    clue: 'Mayor hueso del carpo situado en el centro exacto de la fila distal, alineado con el 3.º metacarpiano.',
+    explodeOffset: Object.freeze([0.0, -0.06, 0.04]),
+  }),
+  Object.freeze({
+    id: 'ganchoso',
+    labelIndex: 13,
+    name: 'Hueso Ganchoso (Hamatal) Izquierdo',
+    latin: 'Os hamatum sinistrum',
+    compartment: 'carpo',
+    colorHex: '#d946ef',
+    huTypical: '340 a 1080 UH (cuerpo y gancho palmar)',
+    difficulty: 2,
+    description:
+      'Hueso más medial (cubital) de la fila distal del carpo, reconocible por su apófisis unciforme (gancho del ganchoso) proyectada palmarmente hacia el retináculo flexor y el canal de Guyon.',
+    ctLandmarks:
+      'Medial al hueso grande, distal al piramidal y proximal a las bases de los metacarpianos 4.º y 5.º.',
+    clinicalPearl:
+      'La fractura del gancho del ganchoso ocurre en deportes de raqueta, golf o bateo; suele pasar inadvertida en radiografías simples y se diagnostica con certeza en cortes axiales de TAC.',
+    clue: 'Hueso medial de la fila distal del carpo caracterizado por su gancho palmar bajo el 4.º y 5.º metacarpiano.',
+    explodeOffset: Object.freeze([0.14, -0.06, 0.14]),
+  }),
+  Object.freeze({
+    id: 'metacarpiano_1',
+    labelIndex: 14,
+    name: '1.º Metacarpiano (Pulgar) Izquierdo',
+    latin: 'Os metacarpale I sinistrum',
+    compartment: 'metacarpo',
+    colorHex: '#34d399',
+    huTypical: '350 a 1200 UH (diáfisis corta robusta y móvil)',
+    difficulty: 1,
+    description:
+      'Metacarpiano más corto, grueso y rotado del pulgar izquierdo; articula proximalmente en silla de montar con el trapecio y distalmente con la falange proximal del pulgar.',
+    ctLandmarks:
+      'Borde más lateral (radial) y anterior de la palma, divergente respecto a los cuatro metacarpianos largos.',
+    clinicalPearl:
+      'La fractura-luxación de Bennett (trazo intraarticular oblicuo volar en la base) y la de Rolando (conminuta en T/Y) son inestables por la tracción del músculo abductor largo del pulgar.',
+    clue: 'Metacarpiano corto, robusto y divergente del pulgar en el borde radial.',
+    explodeOffset: Object.freeze([-0.20, -0.10, 0.12]),
+  }),
+  Object.freeze({
+    id: 'metacarpiano_2',
+    labelIndex: 15,
+    name: '2.º Metacarpiano (Índice) Izquierdo',
+    latin: 'Os metacarpale II sinistrum',
+    compartment: 'metacarpo',
+    colorHex: '#10b981',
+    huTypical: '350 a 1250 UH (metacarpiano de mayor longitud)',
+    difficulty: 2,
+    description:
+      'Hueso más largo de todos los metacarpianos, con una base ancha bifurcada que articula rígidamente con el trapezoide, el trapecio y el hueso grande para el dedo índice.',
+    ctLandmarks:
+      'Segundo rayo desde el borde radial, entre el 1.º metacarpiano lateral y el 3.º metacarpiano medial.',
+    clinicalPearl:
+      'Las bases del 2.º y 3.º metacarpianos forman la unidad fija central de la mano, fundamental para la estabilidad de la pinza y la transmisión de cargas al carpo.',
+    clue: 'Metacarpiano más largo de la mano, correspondiente al dedo índice y articulado con el trapezoide.',
+    explodeOffset: Object.freeze([-0.10, -0.12, 0.06]),
+  }),
+  Object.freeze({
+    id: 'metacarpiano_3',
+    labelIndex: 16,
+    name: '3.º Metacarpiano (Medio) Izquierdo',
+    latin: 'Os metacarpale III sinistrum',
+    compartment: 'metacarpo',
+    colorHex: '#2dd4bf',
+    huTypical: '350 a 1250 UH (con apófisis estiloides dorsal basal)',
+    difficulty: 2,
+    description:
+      'Metacarpiano del dedo medio que posee una apófisis estiloides dorsorradial en su base para la inserción del extensor radial corto del carpo y articula con el hueso grande.',
+    ctLandmarks:
+      'Rayo central de la palma, entre el 2.º y el 4.º metacarpiano, distal al hueso grande.',
+    clinicalPearl:
+      'La protuberancia ósea de la estiloides en la base del 3.º metacarpiano («carpal boss») se evalúa en TAC sagital para diferenciar osteofito carpometacarpiano, osículo accesorio o fractura.',
+    clue: 'Metacarpiano central de la palma alineado proximalmente con el hueso grande.',
+    explodeOffset: Object.freeze([0.0, -0.14, 0.0]),
+  }),
+  Object.freeze({
+    id: 'metacarpiano_4',
+    labelIndex: 17,
+    name: '4.º Metacarpiano (Anular) Izquierdo',
+    latin: 'Os metacarpale IV sinistrum',
+    compartment: 'metacarpo',
+    colorHex: '#14b8a6',
+    huTypical: '320 a 1150 UH (diáfisis fina del cuarto rayo)',
+    difficulty: 3,
+    description:
+      'Hueso largo delgado del cuarto rayo palmar izquierdo que articula proximalmente con el hueso ganchoso y parcialmente con el grande.',
+    ctLandmarks:
+      'Cuarto rayo desde el lado radial, entre el 3.º metacarpiano lateral y el 5.º metacarpiano medial.',
+    clinicalPearl:
+      'El acortamiento del 4.º metacarpiano (signo de Archibald en el puente metacarpiano) aparece en el pseudohipoparatiroidismo y se asocia con lesiones de alta energía de la articulación carpometacarpiana cubital.',
+    clue: 'Metacarpiano del dedo anular situado entre el 3.º y el 5.º rayo sobre el ganchoso.',
+    explodeOffset: Object.freeze([0.08, -0.14, -0.02]),
+  }),
+  Object.freeze({
+    id: 'metacarpiano_5',
+    labelIndex: 18,
+    name: '5.º Metacarpiano (Meñique) Izquierdo',
+    latin: 'Os metacarpale V sinistrum',
+    compartment: 'metacarpo',
+    colorHex: '#22c55e',
+    huTypical: '320 a 1150 UH (borde cubital palmar)',
+    difficulty: 1,
+    description:
+      'Metacarpiano más medial (cubital) y móvil tras el del pulgar; su base articula con el hueso ganchoso permitiendo flexión palmar durante la prensión.',
+    ctLandmarks:
+      'Borde cubital (interno/medial) del metacarpo izquierdo, distal al hueso ganchoso.',
+    clinicalPearl:
+      'El cuello del 5.º metacarpiano es el asiento de la clásica «fractura del boxeador» tras impacto con el puño cerrado; la TAC cuantifica con exactitud la angulación volar y rotación.',
+    clue: 'Metacarpiano más medial (borde cubital) perteneciente al dedo meñique.',
+    explodeOffset: Object.freeze([0.16, -0.14, -0.04]),
+  }),
+  Object.freeze({
+    id: 'falanges_mano_1',
+    labelIndex: 19,
+    name: 'Falanges del 1.º Dedo (Pulgar)',
+    latin: 'Phalanges digiti I manus sinistrae',
+    compartment: 'falanges_mano',
+    colorHex: '#fb7185',
+    huTypical: '280 a 1050 UH (falange proximal y distal)',
+    difficulty: 1,
+    description:
+      'Conjunto óseo de las dos falanges del pulgar izquierdo (proximal y distal con tuberosidad ungueal), distales al 1.º metacarpiano.',
+    ctLandmarks:
+      'Extremo distal del primer rayo (borde más lateral/radial de la mano izquierda).',
+    clinicalPearl:
+      'En el lado cubital de la base de la falange proximal se produce la avulsión del ligamento colateral cubital («pulgar del esquiador» o lesión de Stener).',
+    clue: 'Dos falanges (proximal y distal) en el extremo del dedo pulgar.',
+    explodeOffset: Object.freeze([-0.24, -0.20, 0.14]),
+  }),
+  Object.freeze({
+    id: 'falanges_mano_2',
+    labelIndex: 20,
+    name: 'Falanges del 2.º Dedo (Índice)',
+    latin: 'Phalanges digiti II manus sinistrae',
+    compartment: 'falanges_mano',
+    colorHex: '#f472b6',
+    huTypical: '280 a 1050 UH (tres falanges trifalángicas)',
+    difficulty: 2,
+    description:
+      'Cadena ósea de las falanges proximal, media y distal del dedo índice izquierdo, articuladas por las interfaces metacarpofalángica e interfalángicas.',
+    ctLandmarks:
+      'Segundo dedo desde el borde radial, entre el pulgar y el dedo medio.',
+    clinicalPearl:
+      'La articulación interfalángica proximal del índice soporta cargas de pinza lateral; fracturas-luxaciones volares del labio medio comprometen su congruencia.',
+    clue: 'Falanges proximal, media y distal del dedo índice.',
+    explodeOffset: Object.freeze([-0.14, -0.24, 0.08]),
+  }),
+  Object.freeze({
+    id: 'falanges_mano_3',
+    labelIndex: 21,
+    name: 'Falanges del 3.º Dedo (Medio)',
+    latin: 'Phalanges digiti III manus sinistrae',
+    compartment: 'falanges_mano',
+    colorHex: '#f43f5e',
+    huTypical: '280 a 1050 UH (rayo digital más largo)',
+    difficulty: 2,
+    description:
+      'Falanges proximal, media y distal del tercer dedo o dedo medio izquierdo, formando la proyección más distal de la mano anatómica.',
+    ctLandmarks:
+      'Eje longitudinal más distal y central entre los dedos de la mano izquierda.',
+    clinicalPearl:
+      'Las avulsiones del tendón extensor terminal en la base de la falange distal originan el «dedo en martillo» («mallet finger» óseo).',
+    clue: 'Falanges del dedo más largo y central de la mano.',
+    explodeOffset: Object.freeze([0.0, -0.26, 0.0]),
+  }),
+  Object.freeze({
+    id: 'falanges_mano_4',
+    labelIndex: 22,
+    name: 'Falanges del 4.º Dedo (Anular)',
+    latin: 'Phalanges digiti IV manus sinistrae',
+    compartment: 'falanges_mano',
+    colorHex: '#ec4899',
+    huTypical: '260 a 1000 UH (tres falanges del cuarto dedo)',
+    difficulty: 2,
+    description:
+      'Falanges proximal, media y distal del cuarto dedo o dedo anular izquierdo, distales al 4.º metacarpiano.',
+    ctLandmarks:
+      'Cuarto rayo digital situado entre los dedos medio y meñique en los cortes inferiores de la mano.',
+    clinicalPearl:
+      'El 4.º dedo es la localización clásica (~75 % de los casos) de la lesión de Jersey (avulsión del tendón flexor profundo de la base de la falange distal al agarrar una camiseta).',
+    clue: 'Falanges del dedo anular situadas entre el dedo medio y el meñique.',
+    explodeOffset: Object.freeze([0.12, -0.26, -0.04]),
+  }),
+  Object.freeze({
+    id: 'falanges_mano_5',
+    labelIndex: 23,
+    name: 'Falanges del 5.º Dedo (Meñique)',
+    latin: 'Phalanges digiti V manus sinistrae',
+    compartment: 'falanges_mano',
+    colorHex: '#fda4af',
+    huTypical: '250 a 950 UH (falanges del borde cubital)',
+    difficulty: 2,
+    description:
+      'Falanges proximal, media y distal del quinto dedo o meñique izquierdo, en el borde cubital más medial de la mano.',
+    ctLandmarks:
+      'Borde más medial (cubital) de los dedos de la mano izquierda, distal al 5.º metacarpiano.',
+    clinicalPearl:
+      'Las fracturas oblicuas intraarticulares de la cabeza de la falange proximal en niños y adultos tienden a la malrotación clínica si no se evalúa el alineamiento con el escafoides al flexionar.',
+    clue: 'Falanges del dedo más pequeño situado en el borde cubital (interno) de la mano.',
+    explodeOffset: Object.freeze([0.22, -0.24, -0.08]),
+  }),
+]);
+
 export const REGIONS = Object.freeze({
   abdomen: Object.freeze({
     id: 'abdomen',
@@ -2378,6 +2859,24 @@ export const REGIONS = Object.freeze({
     compartments: SKULL_COMPARTMENTS,
     windows: SKULL_WINDOWS,
     organs: SKULL_ORGANS,
+  }),
+  upper_limb: Object.freeze({
+    id: 'upper_limb',
+    label: 'Ext. Sup.',
+    brandTitle: 'AbdoTAC 3D · Ext. Sup.',
+    brandSubtitle: 'Correlación PACS 2D + Osteología 3D de Extremidad Superior',
+    viewerTitle: 'Visor TAC 2D',
+    intensityLabel: 'HU',
+    detailIntensityPrefix: 'UH',
+    attributionPrefix: 'TAC Ext. Sup. real: Visible Human / BoneHub',
+    emptyTitle: 'Explora extremidad superior y mano',
+    emptyDesc:
+      'Haz clic en clavícula, escápula, húmero, radio, cúbito, los 8 huesos del carpo, metacarpianos o falanges en el TAC 2D o el modelo 3D.',
+    defaultWindow: 'bone',
+    storageKey: 'abdo_tac_3d_upper_limb_progress_v1',
+    compartments: UPPER_LIMB_COMPARTMENTS,
+    windows: UPPER_LIMB_WINDOWS,
+    organs: UPPER_LIMB_ORGANS,
   }),
   lower_limb: Object.freeze({
     id: 'lower_limb',
