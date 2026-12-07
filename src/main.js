@@ -26,6 +26,7 @@ const VIEW_LABELS = {
   front: 'Frontal',
   back: 'Posterior',
   top: 'Superior',
+  bottom: 'Inferior',
 };
 
 const DIFFICULTY_LABELS = {

@@ -8,16 +8,17 @@ export const VISUAL_PRESETS = [
   { id: 'dark', label: 'Laboratorio Oscuro', bg: 0x07090f, fog: 0x07090f },
 ];
 
-const VIEW_MODES = ['front', 'back', 'top'];
+const VIEW_MODES = ['front', 'back', 'top', 'bottom'];
 
 // Abdominal organs span ~1.10m height (y >= 0.08, center around y = 0.63)
 const VIEW_CONFIGS = {
   front: { target: [0, 0.63, 0], offset: [0.16, 0.14, 1.85] },
   back: { target: [0, 0.63, 0], offset: [-0.16, 0.14, -1.85] },
   top: { target: [0, 0.63, 0], offset: [0.0, 1.85, 0.28] },
+  bottom: { target: [0, 0.63, 0], offset: [0.0, -1.85, 0.28] },
 };
 
-const MIN_CAMERA_Y = 0.12;
+const MIN_CAMERA_Y = -2.4;
 const MIN_ORBIT_DIST = 0.4;
 const MAX_ORBIT_DIST = 4.6;
 
@@ -260,8 +261,8 @@ export function createStudio(container, options = {}) {
   controls.screenSpacePanning = true;
   controls.minDistance = MIN_ORBIT_DIST;
   controls.maxDistance = MAX_ORBIT_DIST;
-  controls.minPolarAngle = 0.06;
-  controls.maxPolarAngle = Math.PI * 0.54;
+  controls.minPolarAngle = 0.05;
+  controls.maxPolarAngle = Math.PI - 0.05;
 
   // Studio lights (tuned for organic abdominal viscera & thin vessels)
   const hemiLight = new THREE.HemisphereLight(0xdceaff, 0x1e2c48, 0.92);
@@ -294,6 +295,10 @@ export function createStudio(container, options = {}) {
   rearFillLight.position.set(1.6, 1.7, -2.7);
   scene.add(rearFillLight);
 
+  const underFillLight = new THREE.DirectionalLight(0xbcd8ff, 0.72);
+  underFillLight.position.set(0.4, -2.6, 0.8);
+  scene.add(underFillLight);
+
   const spotLight = new THREE.SpotLight(0xffffff, 1.9, 10, 0.58, 0.72, 1.4);
   spotLight.position.set(0.3, 3.8, 1.0);
   spotLight.target.position.set(0, 0.62, 0);
@@ -311,6 +316,10 @@ export function createStudio(container, options = {}) {
   const studioGroup = new THREE.Group();
   studioGroup.name = 'CTStudioEnvironment';
   scene.add(studioGroup);
+
+  const floorGroup = new THREE.Group();
+  floorGroup.name = 'CTStudioFloor';
+  studioGroup.add(floorGroup);
 
   const trackedDisposables = [];
   const track = (item) => {
@@ -330,7 +339,7 @@ export function createStudio(container, options = {}) {
   const topPlinth = new THREE.Mesh(topPlinthGeo, topPlinthMat);
   topPlinth.position.y = -0.025;
   topPlinth.receiveShadow = true;
-  studioGroup.add(topPlinth);
+  floorGroup.add(topPlinth);
 
   const basePlinthMat = track(
     new THREE.MeshStandardMaterial({
@@ -343,7 +352,7 @@ export function createStudio(container, options = {}) {
   const basePlinth = new THREE.Mesh(basePlinthGeo, basePlinthMat);
   basePlinth.position.y = -0.085;
   basePlinth.receiveShadow = true;
-  studioGroup.add(basePlinth);
+  floorGroup.add(basePlinth);
 
   const rimRingMat = track(
     new THREE.MeshStandardMaterial({
@@ -360,13 +369,13 @@ export function createStudio(container, options = {}) {
   const rimRing = new THREE.Mesh(rimRingGeo, rimRingMat);
   rimRing.rotation.x = Math.PI / 2;
   rimRing.position.y = -0.003;
-  studioGroup.add(rimRing);
+  floorGroup.add(rimRing);
 
   const outerRimGeo = track(new THREE.TorusGeometry(0.715, 0.004, 10, 96));
   const outerRim = new THREE.Mesh(outerRimGeo, rimRingMat);
   outerRim.rotation.x = Math.PI / 2;
   outerRim.position.y = -0.052;
-  studioGroup.add(outerRim);
+  floorGroup.add(outerRim);
 
   // Floor & radial polar grid
   const floorMat = track(
@@ -381,11 +390,11 @@ export function createStudio(container, options = {}) {
   floorMesh.rotation.x = -Math.PI / 2;
   floorMesh.position.y = -0.12;
   floorMesh.receiveShadow = true;
-  studioGroup.add(floorMesh);
+  floorGroup.add(floorMesh);
 
   let polarGrid = new THREE.PolarGridHelper(4.2, 12, 8, 96, 0x243a5e, 0x15233c);
   polarGrid.position.y = -0.117;
-  studioGroup.add(polarGrid);
+  floorGroup.add(polarGrid);
 
   const scaleRingMat = track(
     new THREE.LineBasicMaterial({
@@ -415,7 +424,7 @@ export function createStudio(container, options = {}) {
   };
 
   for (const r of [0.86, 1.25, 1.75]) {
-    studioGroup.add(buildCircleLoop(r, 96, -0.114, floorRingMat));
+    floorGroup.add(buildCircleLoop(r, 96, -0.114, floorRingMat));
   }
 
   // Subtle rear calibration arcs at abdominal elevations up to ~1.22m
@@ -507,7 +516,7 @@ export function createStudio(container, options = {}) {
     })
   );
   const gridPoints = new THREE.Points(gridParticleGeo, gridParticleMat);
-  studioGroup.add(gridPoints);
+  floorGroup.add(gridPoints);
 
   let currentPresetIndex = 0;
   let currentViewMode = 'front';
@@ -634,7 +643,7 @@ export function createStudio(container, options = {}) {
 
     floorMat.color.setHex(theme.floorColor);
 
-    studioGroup.remove(polarGrid);
+    floorGroup.remove(polarGrid);
     polarGrid.geometry.dispose();
     polarGrid.material.dispose();
     polarGrid = new THREE.PolarGridHelper(
@@ -646,7 +655,7 @@ export function createStudio(container, options = {}) {
       theme.gridSubColor
     );
     polarGrid.position.y = -0.117;
-    studioGroup.add(polarGrid);
+    floorGroup.add(polarGrid);
 
     dustMat.color.setHex(theme.particleColor);
     dustMat.size = theme.particleSize;
@@ -825,6 +834,12 @@ export function createStudio(container, options = {}) {
     controls.update();
     enforceCameraBounds();
 
+    const shouldShowFloor = camera.position.y > 0.08;
+    if (floorGroup.visible !== shouldShowFloor) {
+      floorGroup.visible = shouldShowFloor;
+      dirty = true;
+    }
+
     const moved =
       camera.position.distanceToSquared(prevCamPos) > 1e-12 ||
       controls.target.distanceToSquared(prevTarget) > 1e-12;
@@ -940,6 +955,7 @@ export function createStudio(container, options = {}) {
     initCfg.target[2] + initCfg.offset[2]
   );
   enforceCameraBounds();
+  floorGroup.visible = camera.position.y > 0.08;
   controls.update();
 
   return {
