@@ -269,6 +269,10 @@
       display: none;
     }
 
+    .app-shell[data-layout="ct"] .controls-3d-only {
+      display: none;
+    }
+
     .panel-header {
       display: flex;
       align-items: center;
@@ -300,17 +304,17 @@
 
     .ct-canvas-wrap {
       flex: 1;
-      min-height: 210px;
+      min-height: 180px;
       background: #02060d;
       border: 1px solid rgba(34, 211, 238, 0.24);
       border-radius: 10px;
-      display: grid;
-      place-items: center;
       overflow: hidden;
       position: relative;
     }
 
     #ctCanvas {
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
       display: block;
@@ -458,6 +462,11 @@
 
     .panel-expand-btn.visible {
       display: inline-flex;
+    }
+
+    .app-shell[data-layout="ct"] .panel-expand-btn {
+      top: 52px;
+      right: 16px;
     }
 
     .panel-body {
@@ -903,6 +912,39 @@
         max-height: 36vh;
       }
     }
+
+    @media (max-height: 780px) {
+      .app-shell {
+        padding: 6px 8px;
+        gap: 6px;
+      }
+
+      .top-bar {
+        padding: 5px 10px;
+        gap: 5px 8px;
+      }
+
+      .panel-header {
+        padding: 6px 10px;
+      }
+
+      .ct-body {
+        padding: 7px 9px;
+        gap: 6px;
+      }
+
+      .ct-canvas-wrap {
+        min-height: 150px;
+      }
+
+      .ct-readout {
+        padding: 4px 8px;
+      }
+
+      .bottom-bar {
+        padding: 5px 10px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -933,19 +975,19 @@
         <select id="compartmentFilter" class="hud-select" aria-label="Filtrar por compartimento anatómico">
           <option value="all">Todos los compartimentos</option>
         </select>
-        <button type="button" id="btnExplode" class="hud-btn" title="Alternar despiece de órganos (R)">
+        <button type="button" id="btnExplode" class="hud-btn controls-3d-only" title="Alternar despiece de órganos (R)">
           Despiece (R)
         </button>
-        <button type="button" id="btnSkeletonRef" class="hud-btn active" title="Mostrar u ocultar esqueleto de referencia (B)">
+        <button type="button" id="btnSkeletonRef" class="hud-btn active controls-3d-only" title="Mostrar u ocultar esqueleto de referencia (B)">
           Esqueleto ref (B)
         </button>
-        <button type="button" id="btnSlicePlane" class="hud-btn active" title="Mostrar u ocultar plano TAC en 3D (P)">
+        <button type="button" id="btnSlicePlane" class="hud-btn active controls-3d-only" title="Mostrar u ocultar plano TAC en 3D (P)">
           Plano TAC (P)
         </button>
-        <button type="button" id="btnPreset" class="hud-btn" title="Cambiar entorno visual (T)">
+        <button type="button" id="btnPreset" class="hud-btn controls-3d-only" title="Cambiar entorno visual (T)">
           Preset (T): Clínico
         </button>
-        <button type="button" id="btnView" class="hud-btn" title="Cambiar vista 3D (C)">
+        <button type="button" id="btnView" class="hud-btn controls-3d-only" title="Cambiar vista 3D (C)">
           Vista (C)
         </button>
         <button type="button" id="btnSound" class="hud-btn active" title="Silenciar o activar audio (M)">
@@ -953,6 +995,9 @@
         </button>
         <button type="button" id="btnLiteMode" class="hud-btn" title="Alternar modo ligero para PCs sin GPU dedicada (L)">
           Modo ligero (L)
+        </button>
+        <button type="button" id="btnFullscreen" class="hud-btn" title="Alternar pantalla completa (F)">
+          Pantalla (F)
         </button>
       </div>
     </header>
@@ -1017,10 +1062,6 @@
           <span class="loading-dot" aria-hidden="true"></span>
           <span>Cargando volumen TAC y órganos 3D...</span>
         </div>
-
-        <button type="button" id="btnExpandPanel" class="hud-btn glass panel-expand-btn">
-          Mostrar ficha ▾
-        </button>
       </section>
 
       <!-- Right Panel: Ficha Radiológica / Desafío / Índice -->
@@ -1140,6 +1181,10 @@
           </section>
         </div>
       </aside>
+
+      <button type="button" id="btnExpandPanel" class="hud-btn glass panel-expand-btn">
+        Mostrar ficha ▾
+      </button>
     </main>
 
     <!-- Bottom Bar -->
@@ -1155,6 +1200,7 @@
         <span class="kbd-chip"><kbd>H</kbd> Pista</span>
         <span class="kbd-chip"><kbd>M</kbd> Sonido</span>
         <span class="kbd-chip"><kbd>L</kbd> Ligero</span>
+        <span class="kbd-chip"><kbd>F</kbd> Pantalla</span>
       </div>
 
       <div class="mastery-strip">

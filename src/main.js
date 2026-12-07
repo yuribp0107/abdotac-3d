@@ -130,6 +130,7 @@ async function initApp() {
   const btnView = document.getElementById('btnView');
   const btnSound = document.getElementById('btnSound');
   const btnLiteMode = document.getElementById('btnLiteMode');
+  const btnFullscreen = document.getElementById('btnFullscreen');
 
   const sliceSlider = document.getElementById('sliceSlider');
   const sliceCounter = document.getElementById('sliceCounter');
@@ -495,6 +496,13 @@ async function initApp() {
       btnLiteMode.setAttribute('aria-pressed', liteMode ? 'true' : 'false');
     }
 
+    if (btnFullscreen) {
+      const fs = isFullscreen();
+      btnFullscreen.classList.toggle('active', fs);
+      btnFullscreen.textContent = fs ? 'Salir pantalla (F)' : 'Pantalla (F)';
+      btnFullscreen.setAttribute('aria-pressed', fs ? 'true' : 'false');
+    }
+
     if (state.mode === 'explore') {
       panelHeaderTitle.textContent = 'Ficha Radiológica';
       exploreCard.classList.remove('hidden');
@@ -784,6 +792,34 @@ async function initApp() {
     return next;
   }
 
+  function isFullscreen() {
+    return Boolean(
+      document.fullscreenElement || document.webkitFullscreenElement
+    );
+  }
+
+  async function toggleFullscreen() {
+    sound.playToggle();
+    try {
+      if (isFullscreen()) {
+        const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+        if (typeof exitFn === 'function') {
+          await exitFn.call(document);
+        }
+      } else {
+        const target = document.documentElement;
+        const reqFn = target?.requestFullscreen || target?.webkitRequestFullscreen;
+        if (typeof reqFn === 'function') {
+          await reqFn.call(target);
+        }
+      }
+    } catch {
+      // Ignore fullscreen permission / gesture errors
+    }
+    syncUI();
+    return isFullscreen();
+  }
+
   // Event listeners: top controls & filters
   modeTabs.forEach((tab) => {
     tab.addEventListener('click', () => {
@@ -872,6 +908,25 @@ async function initApp() {
     });
   }
 
+  if (btnFullscreen) {
+    btnFullscreen.addEventListener('click', () => {
+      sound.unlock();
+      toggleFullscreen();
+    });
+  }
+
+  const onFullscreenChange = () => {
+    syncUI();
+    window.requestAnimationFrame(() => {
+      studio.resize();
+      ctViewer.render();
+      syncSlicePlane();
+      studio.requestRender();
+    });
+  };
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
   sliceSlider.addEventListener('input', () => {
     sound.unlock();
     setSlice(Number(sliceSlider.value));
@@ -945,6 +1000,7 @@ async function initApp() {
     window.requestAnimationFrame(() => {
       studio.resize();
       ctViewer.render();
+      studio.requestRender();
     });
   }
 
@@ -1206,6 +1262,9 @@ async function initApp() {
     } else if (key === 'l') {
       sound.unlock();
       toggleLiteMode();
+    } else if (key === 'f') {
+      sound.unlock();
+      toggleFullscreen();
     }
   });
 

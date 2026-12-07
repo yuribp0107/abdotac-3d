@@ -532,3 +532,25 @@ test('shouldSkip3DFrame enforces CT-only, hidden-tab, and Lite FPS cap rules', (
   );
 });
 
+test('index.html prevents CT canvas clipping, includes fullscreen button, and keeps expand button outside 3D viewport', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const html = await fs.readFile(path.resolve(testDir, '../index.html'), 'utf8');
+
+  const ctCanvasRuleMatch = html.match(/#ctCanvas\s*\{([^}]*)\}/);
+  assert.ok(ctCanvasRuleMatch, 'Missing #ctCanvas CSS rule');
+  assert.match(ctCanvasRuleMatch[1], /position:\s*absolute\s*;/);
+  assert.match(ctCanvasRuleMatch[1], /inset:\s*0\s*;/);
+
+  assert.match(html, /id="btnFullscreen"/);
+  assert.match(html, /id="btnExpandPanel"/);
+
+  const viewportMatch = html.match(/<section class="viewport-wrap"[\s\S]*?<\/section>/);
+  assert.ok(viewportMatch, 'Missing .viewport-wrap section');
+  assert.equal(
+    viewportMatch[0].includes('id="btnExpandPanel"'),
+    false,
+    'btnExpandPanel must stay outside .viewport-wrap so it works in Solo TAC mode'
+  );
+});
+
+

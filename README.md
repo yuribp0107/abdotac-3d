@@ -25,6 +25,7 @@ Juego educativo 3D y visor TAC multiplanar sincronizado para enseñar y aprender
 - `H`: pedir pista
 - `M`: silenciar/activar audio
 - `L`: activar/desactivar Modo ligero (desactiva sombras, antialiasing, blur y renderiza bajo demanda)
+- `F`: activar/desactivar pantalla completa
 - `W A S D` / Flechas / `Q` / `E`: mover la cámara 3D
 
 ## Ejecución local y pruebas

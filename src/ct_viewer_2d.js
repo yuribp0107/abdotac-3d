@@ -323,13 +323,16 @@ export async function createCTViewer2D(
       typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
       2
     );
-    const hasLayoutSize = canvas.clientWidth > 0 && canvas.clientHeight > 0;
+    const host = canvas.parentElement || canvas;
+    const cssW = host.clientWidth || canvas.clientWidth || 0;
+    const cssH = host.clientHeight || canvas.clientHeight || 0;
+    const hasLayoutSize = cssW > 0 && cssH > 0;
     const targetW = hasLayoutSize
-      ? Math.max(Math.round(canvas.clientWidth * dpr), 200)
-      : Math.max(canvas.width || 360, 200);
+      ? Math.max(Math.round(cssW * dpr), 64)
+      : Math.max(canvas.width || 360, 64);
     const targetH = hasLayoutSize
-      ? Math.max(Math.round(canvas.clientHeight * dpr), 200)
-      : Math.max(canvas.height || 360, 200);
+      ? Math.max(Math.round(cssH * dpr), 64)
+      : Math.max(canvas.height || 360, 64);
 
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
@@ -344,7 +347,7 @@ export async function createCTViewer2D(
     ctx.fillRect(0, 0, targetW, targetH);
 
     const spec = getPlaneSpec(currentPlane);
-    const pad = Math.round(22 * dpr);
+    const pad = Math.round(18 * dpr);
     const availW = Math.max(targetW - pad * 2, 16);
     const availH = Math.max(targetH - pad * 2, 16);
 
@@ -386,7 +389,7 @@ export async function createCTViewer2D(
 
     const cx = drawRect.x + drawRect.w * 0.5;
     const cy = drawRect.y + drawRect.h * 0.5;
-    const offset = Math.round(11 * dpr);
+    const offset = Math.round(9 * dpr);
 
     drawEdgeLabel(labels.left, Math.max(offset, drawRect.x - offset), cy);
     drawEdgeLabel(labels.right, Math.min(targetW - offset, drawRect.x + drawRect.w + offset), cy);
@@ -538,13 +541,21 @@ export async function createCTViewer2D(
     };
   }
 
+  const observeTarget =
+    typeof Element !== 'undefined' && canvas?.parentElement instanceof Element
+      ? canvas.parentElement
+      : canvas;
+
   if (
     typeof ResizeObserver !== 'undefined' &&
     typeof Element !== 'undefined' &&
-    canvas instanceof Element
+    observeTarget instanceof Element
   ) {
     const ro = new ResizeObserver(() => render());
-    ro.observe(canvas);
+    ro.observe(observeTarget);
+  }
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', () => render());
   }
 
   render();
