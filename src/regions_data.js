@@ -1,5 +1,5 @@
 /**
- * Definición multi-región (Abdomen, Tórax, Cerebro, MSK, Cráneo, Ext. Sup., Ext. Inf., RM Lumbar, RM Abdomen y RM Rodilla) para AbdoTAC 3D.
+ * Definición multi-región (Abdomen, Tórax, Cerebro, MSK, Cráneo, Ext. Sup., Ext. Inf., RM Lumbar, RM Abdomen, RM Rodilla y RM Hombro) para AbdoTAC 3D.
  * Módulo ES puro sin dependencias de Three.js (compatible con node --test).
  */
 
@@ -22,6 +22,7 @@ export const VALID_REGIONS = Object.freeze([
   'lumbar_mri',
   'abdomen_mri',
   'knee_mri',
+  'shoulder_mri',
 ]);
 
 export const THORAX_COMPARTMENTS = Object.freeze({
@@ -3792,6 +3793,337 @@ export const KNEE_MRI_ORGANS = Object.freeze([
   }),
 ]);
 
+export const SHOULDER_MRI_COMPARTMENTS = Object.freeze({
+  oseo_hombro: Object.freeze({
+    id: 'oseo_hombro',
+    name: 'Complejo Óseo y Cintura Escapular',
+    color: '#e2e8f0',
+    accent: '#f8fafc',
+  }),
+  manguito_rotador: Object.freeze({
+    id: 'manguito_rotador',
+    name: 'Manguito Rotador',
+    color: '#f43f5e',
+    accent: '#fda4af',
+  }),
+  musculos_hombro: Object.freeze({
+    id: 'musculos_hombro',
+    name: 'Musculatura Deltoidea y Periescapular',
+    color: '#f59e0b',
+    accent: '#fcd34d',
+  }),
+  relaciones_toracicas: Object.freeze({
+    id: 'relaciones_toracicas',
+    name: 'Relaciones Cervicotorácicas',
+    color: '#38bdf8',
+    accent: '#7dd3fc',
+  }),
+});
+
+export const SHOULDER_MRI_WINDOWS = Object.freeze({
+  shoulder_mri: Object.freeze({
+    id: 'shoulder_mri',
+    label: 'Hombro RM',
+    shortLabel: 'Hombro',
+    ww: 780,
+    wl: 420,
+  }),
+  muscle_detail: Object.freeze({
+    id: 'muscle_detail',
+    label: 'Manguito / Músculo',
+    shortLabel: 'Manguito',
+    ww: 520,
+    wl: 340,
+  }),
+  bone_marrow: Object.freeze({
+    id: 'bone_marrow',
+    label: 'Médula / Cortical',
+    shortLabel: 'Ósea RM',
+    ww: 950,
+    wl: 560,
+  }),
+  wide_mri: Object.freeze({
+    id: 'wide_mri',
+    label: 'Rango Amplio',
+    shortLabel: 'Amplia',
+    ww: 1200,
+    wl: 600,
+  }),
+});
+
+export const SHOULDER_MRI_ORGANS = Object.freeze([
+  Object.freeze({
+    labelIndex: 1,
+    id: 'humero_proximal',
+    name: 'Húmero Proximal',
+    latin: 'Humerus (extremitas proximalis)',
+    compartment: 'oseo_hombro',
+    colorHex: '#e2e8f0',
+    difficulty: 1,
+    huTypical: 'RM T1: médula ósea epifisaria hiperintensa con cortical hipointensa',
+    explodeOffset: Object.freeze([0.24, -0.06, 0.04]),
+    cameraOffset: Object.freeze([0.52, 0.14, 0.44]),
+    description:
+      'Epífisis y metáfisis proximal del húmero, compuesta por la cabeza humeral hemisférica articulada con la glena, el cuello anatómico y los tubérculos mayor (troquíter) y menor (troquín) separados por la corredera bicipital.',
+    ctLandmarks:
+      'Se identifica lateralmente como una estructura esférica de médula trabecular bien delimitada bajo el deltoides y enfrentada a la cavidad glenoidea.',
+    clinicalPearl:
+      'Las fracturas-luxaciones o un defecto de impactación posterolateral en la cabeza humeral (lesión de Hill-Sachs) son marcadores clásicos de inestabilidad glenohumeral anterior.',
+    clue: 'Hueso largo lateral cuya cabeza hemisférica forma la articulación glenohumeral.',
+  }),
+  Object.freeze({
+    labelIndex: 2,
+    id: 'escapula',
+    name: 'Escápula (Omóplato)',
+    latin: 'Scapula',
+    compartment: 'oseo_hombro',
+    colorHex: '#cbd5e1',
+    difficulty: 1,
+    huTypical: 'RM T1: médula ósea en cuello y espina con cortical fina hipointensa',
+    explodeOffset: Object.freeze([-0.08, -0.02, -0.20]),
+    cameraOffset: Object.freeze([0.48, 0.18, -0.42]),
+    description:
+      'Hueso plano triangular posterolateral del tórax que aporta la cavidad glenoidea, la espina de la escápula con su acromion terminal y la apófisis coracoides anterior.',
+    ctLandmarks:
+      'Su lámina separa anteriormente la fosa subescapular y posteriormente divide las fosas supraespinosa e infraespinosa mediante la espina escapular.',
+    clinicalPearl:
+      'La inclinación glenoidea y la morfología del acromion (Bigliani tipos I–III) influyen directamente en el pinzamiento subacromial sobre el tendón del supraespinoso.',
+    clue: 'Hueso plano posterior en forma de Y en cortes sagitales que sostiene la cavidad glenoidea.',
+  }),
+  Object.freeze({
+    labelIndex: 3,
+    id: 'clavicula',
+    name: 'Clavícula',
+    latin: 'Clavicula',
+    compartment: 'oseo_hombro',
+    colorHex: '#f1f5f9',
+    difficulty: 1,
+    huTypical: 'RM T1: médula ósea trabecular brillante con cortical negra en forma de S',
+    explodeOffset: Object.freeze([-0.04, 0.24, 0.18]),
+    cameraOffset: Object.freeze([0.44, 0.28, 0.46]),
+    description:
+      'Hueso largo en S itálica situado en la región anterosuperior de la cintura escapular, que actúa como puntal mecánico entre el manubrio esternal y el acromion.',
+    ctLandmarks:
+      'Recorre transversalmente la parte más alta y anterior del hombro, inmediatamente por encima del plexo braquial y los vasos subclavios.',
+    clinicalPearl:
+      'En la articulación acromioclavicular (AC), la artrosis con osteofitos inferiores puede comprimir la unión miotendinosa del supraespinoso.',
+    clue: 'Puntal óseo anterosuperior en forma de S que conecta el esternón con el acromion.',
+  }),
+  Object.freeze({
+    labelIndex: 4,
+    id: 'supraespinoso',
+    name: 'Músculo Supraespinoso',
+    latin: 'Musculus supraspinatus',
+    compartment: 'manguito_rotador',
+    colorHex: '#f43f5e',
+    difficulty: 1,
+    huTypical: 'RM T1: tejido muscular estriado de señal intermedia homogénea',
+    explodeOffset: Object.freeze([0.04, 0.22, -0.02]),
+    cameraOffset: Object.freeze([0.44, 0.26, 0.36]),
+    description:
+      'Músculo superior del manguito rotador originado en la fosa supraespinosa de la escápula; discurre bajo el arco coracoacromial hasta insertarse en la carilla superior del tubérculo mayor humeral.',
+    ctLandmarks:
+      'Alojado por encima de la espina escapular y por debajo del trapecio en cortes coronales y sagitales oblicuos (signo del "signo de la tangente" en Y escapular).',
+    clinicalPearl:
+      'Es el tendón del manguito rotador lesionado con mayor frecuencia (desgarros crónicos y atrofia de Goutallier evaluada en cortes sagitales en T1).',
+    clue: 'Músculo superior del manguito alojado por encima de la espina de la escápula.',
+  }),
+  Object.freeze({
+    labelIndex: 5,
+    id: 'infraespinoso',
+    name: 'Músculo Infraespinoso',
+    latin: 'Musculus infraspinatus',
+    compartment: 'manguito_rotador',
+    colorHex: '#fb7185',
+    difficulty: 1,
+    huTypical: 'RM T1: tejido muscular estriado de señal intermedia homogénea',
+    explodeOffset: Object.freeze([0.04, -0.06, -0.22]),
+    cameraOffset: Object.freeze([0.46, 0.10, -0.44]),
+    description:
+      'Potente rotador externo del hombro y componente posterosuperior del manguito rotador, situado en la amplia fosa infraespinosa dorsal de la escápula e insertado en la carilla media del tubérculo mayor.',
+    ctLandmarks:
+      'Adherido a la cara posterior del cuerpo escapular por debajo de la espina de la escápula y cubierto lateralmente por el deltoides posterior.',
+    clinicalPearl:
+      'Junto con el redondo menor garantiza la rotación externa activa; la denervación aislada del nervio supraescapular en la escotadura espinoglenoidea produce edema/atrofia selectiva del infraespinoso.',
+    clue: 'Gran músculo posterior del manguito rotador en la cara dorsal de la escápula.',
+  }),
+  Object.freeze({
+    labelIndex: 6,
+    id: 'subescapular',
+    name: 'Músculo Subescapular',
+    latin: 'Musculus subscapularis',
+    compartment: 'manguito_rotador',
+    colorHex: '#e11d48',
+    difficulty: 1,
+    huTypical: 'RM T1: tejido muscular estriado de señal intermedia homogénea',
+    explodeOffset: Object.freeze([0.04, -0.02, 0.22]),
+    cameraOffset: Object.freeze([0.46, 0.08, 0.44]),
+    description:
+      'Principal músculo anterior del manguito rotador y potente rotador interno; tapiza la cara costal anterior (fosa subescapular) de la escápula y se inserta en el tubérculo menor (troquín).',
+    ctLandmarks:
+      'En axial se observa inmediatamente por delante de la lámina escapular y posterior a la apófisis coracoides y la pared torácica.',
+    clinicalPearl:
+      'Sus roturas craneales suelen asociarse con luxación medial del tendón de la cabeza larga del bíceps al perder la polea bicipital anterior.',
+    clue: 'Único músculo anterior del manguito rotador ubicado en la cara costal anterior de la escápula.',
+  }),
+  Object.freeze({
+    labelIndex: 7,
+    id: 'deltoides',
+    name: 'Músculo Deltoides',
+    latin: 'Musculus deltoideus',
+    compartment: 'musculos_hombro',
+    colorHex: '#f59e0b',
+    defaultOpacity: 0.78,
+    difficulty: 1,
+    huTypical: 'RM T1: tejido muscular estriado de señal intermedia homogénea',
+    explodeOffset: Object.freeze([0.28, 0.08, 0.02]),
+    cameraOffset: Object.freeze([0.56, 0.16, 0.40]),
+    description:
+      'Voluminoso músculo multipenniforme con tres porciones (clavicular, acromial y espinal) que envuelve en capuchón la cara lateral de la articulación glenohumeral y converge en la tuberosidad deltoidea del húmero.',
+    ctLandmarks:
+      'Capa muscular superficial más lateral del hombro que abraza el húmero proximal por delante, por fuera y por detrás bajo el tejido celular subcutáneo.',
+    clinicalPearl:
+      'Inervado por el nervio axilar (circunflejo); su integridad es esencial para mantener la elevación del brazo en prótesis invertida de hombro tras artropatía masiva del manguito.',
+    clue: 'Gran músculo superficial en forma de capuchón sobre la cara externa del húmero proximal.',
+  }),
+  Object.freeze({
+    labelIndex: 8,
+    id: 'trapecio',
+    name: 'Músculo Trapecio',
+    latin: 'Musculus trapezius',
+    compartment: 'musculos_hombro',
+    colorHex: '#fbbf24',
+    defaultOpacity: 0.78,
+    difficulty: 2,
+    huTypical: 'RM T1: tejido muscular estriado de señal intermedia homogénea',
+    explodeOffset: Object.freeze([-0.14, 0.20, -0.18]),
+    cameraOffset: Object.freeze([0.46, 0.24, -0.40]),
+    description:
+      'Músculo superficial cervicotorácico posterior en lámina ancha que se inserta en el tercio lateral de la clavícula, el acromion y la espina escapular para elevar, rotar y retraer la escápula.',
+    ctLandmarks:
+      'Cubre el borde posterosuperior del cuello y el dorso alto inmediatamente superficial al supraespinoso, elevador de la escápula y romboides.',
+    clinicalPearl:
+      'Su parálisis por lesión iatrogénica del nervio espinal accesorio (XI par) produce caída del hombro y escápula alada lateral característica.',
+    clue: 'Lámina muscular superficial posterosuperior que cubre al supraespinoso desde el cuello al acromion.',
+  }),
+  Object.freeze({
+    labelIndex: 9,
+    id: 'elevador_escapula',
+    name: 'Músculo Elevador de la Escápula',
+    latin: 'Musculus levator scapulae',
+    compartment: 'musculos_hombro',
+    colorHex: '#d97706',
+    difficulty: 3,
+    huTypical: 'RM T1: tejido muscular estriado de señal intermedia homogénea',
+    explodeOffset: Object.freeze([-0.16, 0.22, -0.06]),
+    cameraOffset: Object.freeze([0.44, 0.26, -0.36]),
+    description:
+      'Cinta muscular posterolateral del cuello que desciende desde las apófisis transversas C1–C4 hasta el ángulo superior y borde medial supraespinoso de la escápula.',
+    ctLandmarks:
+      'Fascículo vertical situado profundo al trapecio superior, entre los escalenos/paravertebrales medialmente y el ángulo superomedial escapular.',
+    clinicalPearl:
+      'Es asiento frecuente de puntos gatillo miofasciales y atrapamiento dinámico en la unión con el nervio escapular dorsal.',
+    clue: 'Banda muscular oblicua alta que asciende desde el ángulo superior escapular hacia la columna cervical.',
+  }),
+  Object.freeze({
+    labelIndex: 10,
+    id: 'romboides',
+    name: 'Músculos Romboides',
+    latin: 'Musculi rhomboidei major et minor',
+    compartment: 'musculos_hombro',
+    colorHex: '#ea580c',
+    difficulty: 3,
+    huTypical: 'RM T1: tejido muscular estriado de señal intermedia homogénea',
+    explodeOffset: Object.freeze([-0.16, 0.02, -0.22]),
+    cameraOffset: Object.freeze([0.44, 0.14, -0.44]),
+    description:
+      'Plano muscular profundo interescapular (romboides menor y mayor) extendido oblicuamente desde las apófisis espinosas C7–T5 hasta todo el borde medial o vertebral de la escápula.',
+    ctLandmarks:
+      'Lámina oblicua situada exactamente entre el trapecio superficialmente y la musculatura paravertebral/erectora de la columna en profundidad.',
+    clinicalPearl:
+      'Junto con el serrato anterior estabiliza el borde medial escapular contra la parrilla costal para permitir la abducción estable del miembro superior.',
+    clue: 'Lámina muscular medial y oblicua profunda al trapecio entre la columna dorsal y el borde vertebral escapular.',
+  }),
+  Object.freeze({
+    labelIndex: 11,
+    id: 'dorsal_ancho',
+    name: 'Músculo Dorsal Ancho',
+    latin: 'Musculus latissimus dorsi',
+    compartment: 'musculos_hombro',
+    colorHex: '#b45309',
+    defaultOpacity: 0.80,
+    difficulty: 2,
+    huTypical: 'RM T1: tejido muscular estriado de señal intermedia homogénea',
+    explodeOffset: Object.freeze([0.14, -0.22, -0.16]),
+    cameraOffset: Object.freeze([0.48, -0.06, -0.42]),
+    description:
+      'Amplio músculo dorsolateral inferior del tronco cuyo fascículo axilar asciende rodeando el ángulo inferior escapular y el redondo mayor hasta insertarse en el fondo de la corredera bicipital humeral.',
+    ctLandmarks:
+      'Visible en los cortes axiales y coronales más inferiores rodeando la pared torácica posterolateral bajo la punta de la escápula y hacia el pliegue axilar posterior.',
+    clinicalPearl:
+      'Forma el borde posterior de la axila y se utiliza ampliamente en transferencias tendinosas para reconstrucción de roturas irreparables del manguito posterosuperior.',
+    clue: 'Gran músculo dorsal inferior que cruza el ángulo inferior escapular rumbo al pliegue axilar.',
+  }),
+  Object.freeze({
+    labelIndex: 12,
+    id: 'vertice_pulmonar',
+    name: 'Vértice Pulmonar',
+    latin: 'Apex pulmonis',
+    compartment: 'relaciones_toracicas',
+    colorHex: '#38bdf8',
+    defaultOpacity: 0.52,
+    difficulty: 2,
+    huTypical: 'RM T1: vacío de señal alveolar marcadamente hipointenso',
+    explodeOffset: Object.freeze([-0.22, -0.04, 0.06]),
+    cameraOffset: Object.freeze([0.44, 0.14, 0.44]),
+    description:
+      'Cúpula craneal del pulmón delimitada en el opérculo torácico por la primera costilla y las inserciones escalénicas, medial a la fosa subescapular.',
+    ctLandmarks:
+      'Espacio oscuro casi negro (vacío de señal aéreo) en la cavidad hemitorácica medial, separado del subescapular por la pared costal.',
+    clinicalPearl:
+      'Los tumores del surco superior (tumor de Pancoast) pueden infiltrar el plexo braquial inferior simulando dolor radicular u hombro doloroso refractario.',
+    clue: 'Cúpula pulmonar medial negra por aire intrapulmonar junto a la cara medial de la jaula torácica.',
+  }),
+  Object.freeze({
+    labelIndex: 13,
+    id: 'columna_cervicotoracica',
+    name: 'Columna Cervicotorácica',
+    latin: 'Columna vertebralis cervicothoracica',
+    compartment: 'relaciones_toracicas',
+    colorHex: '#0ea5e9',
+    difficulty: 1,
+    huTypical: 'RM T1: médula ósea vertebral hiperintensa en línea media',
+    explodeOffset: Object.freeze([-0.26, 0.06, -0.10]),
+    cameraOffset: Object.freeze([0.46, 0.18, -0.36]),
+    description:
+      'Segmento de transición cervicotorácica inferior (C6–T6 aprox.) con cuerpos vertebrales, pedículos, láminas y apófisis espinosas que sirven de eje medial para el trapecio, romboides y elevador escapular.',
+    ctLandmarks:
+      'Eje óseo medial segmentado alineado en el margen interno del estudio, dorsal al vértice pulmonar.',
+    clinicalPearl:
+      'La radiculopatía cervical C5–C6 es el principal diagnóstico diferencial neurológico de una rotura del manguito rotador.',
+    clue: 'Eje vertebral óseo medial de referencia en el límite interno del campo escapular.',
+  }),
+  Object.freeze({
+    labelIndex: 14,
+    id: 'musculatura_paravertebral',
+    name: 'Musculatura Paravertebral',
+    latin: 'Musculus erector spinae',
+    compartment: 'relaciones_toracicas',
+    colorHex: '#6366f1',
+    difficulty: 2,
+    huTypical: 'RM T1: tejido muscular estriado de señal intermedia homogénea',
+    explodeOffset: Object.freeze([-0.22, -0.02, -0.24]),
+    cameraOffset: Object.freeze([0.44, 0.12, -0.44]),
+    description:
+      'Masa muscular profunda erectora de la columna y transversoespinosa alojada en el canal paravertebral posterior, inmediatamente medial a las costillas y anterior al trapecio y romboides.',
+    ctLandmarks:
+      'Columnas musculares simétricas flanqueando las apófisis espinosas dorsales, profundas a los músculos romboides.',
+    clinicalPearl:
+      'Sirve de referencia anatómica constante en RM sagital para graduar la infiltración grasa muscular en la transición cervicotorácica.',
+    clue: 'Columna muscular dorsal profunda adosada directamente a los arcos posteriores vertebrales.',
+  }),
+]);
+
 export const REGIONS = Object.freeze({
   abdomen: Object.freeze({
     id: 'abdomen',
@@ -4082,6 +4414,35 @@ export const REGIONS = Object.freeze({
     compartments: KNEE_MRI_COMPARTMENTS,
     windows: KNEE_MRI_WINDOWS,
     organs: KNEE_MRI_ORGANS,
+  }),
+  shoulder_mri: Object.freeze({
+    id: 'shoulder_mri',
+    label: 'RM Hombro',
+    modality: 'mri',
+    defaultPlane: 'coronal',
+    brandTitle: 'AbdoTAC 3D · RM Hombro',
+    brandSubtitle: 'Correlación RM 3D + Complejo Glenohumeral y Manguito Rotador',
+    pageTitle: 'AbdoTAC 3D · RM Hombro — Atlas Articular y Muscular RM 3D + PACS',
+    viewerTitle: 'Visor RM 2D (3D T1)',
+    intensityLabel: 'RM T1',
+    detailIntensityPrefix: 'Señal RM',
+    landmarksLabel: 'Referencias en RM',
+    listTitle: 'Estructuras del hombro',
+    searchPlaceholder: 'Buscar hueso, músculo del manguito o latín...',
+    focusButtonLabel: 'Sincronizar corte RM y cámara 3D',
+    hoverPrompt: 'Pasa el cursor por la RM',
+    attributionPrefix: 'RM Hombro real (3D T1/Dixon): TotalSegmentator MRI + MuscleMap',
+    attributionSource: 'RM Hombro real (3D T1/Dixon): TotalSegmentator MRI + MuscleMap',
+    attributionCaseSeparator: ' · ',
+    attributionLicense: 'CC-BY-4.0 / MIT',
+    emptyTitle: 'Explora el complejo articular del hombro en RM 3D',
+    emptyDesc:
+      'Haz clic en húmero proximal, escápula, clavícula, supraespinoso, infraespinoso, subescapular, deltoides o musculatura periescapular en la RM 2D o el modelo 3D.',
+    defaultWindow: 'shoulder_mri',
+    storageKey: 'abdo_tac_3d_shoulder_mri_progress_v1',
+    compartments: SHOULDER_MRI_COMPARTMENTS,
+    windows: SHOULDER_MRI_WINDOWS,
+    organs: SHOULDER_MRI_ORGANS,
   }),
 });
 

@@ -269,6 +269,29 @@
           "glbUrl": "./assets/knee_mri/oks008/organs_knee_mri.glb"
         }
       ]
+    },
+    "shoulder_mri": {
+      "defaultCaseId": "s1185",
+      "cases": [
+        {
+          "id": "s1185",
+          "label": "RM Hombro 1 · TS-1185 (Der)",
+          "description": "RM 3.0T GRE T1 hombro derecho masculino (63 años): húmero proximal, escápula, clavícula, manguito rotador y musculatura escapular (14 estructuras)",
+          "metaUrl": "./assets/shoulder_mri/s1185/volume_meta.json",
+          "ctUrl": "./assets/shoulder_mri/s1185/ct_volume.i16.gz",
+          "labelUrl": "./assets/shoulder_mri/s1185/label_volume.u8.gz",
+          "glbUrl": "./assets/shoulder_mri/s1185/organs_shoulder_mri.glb"
+        },
+        {
+          "id": "s0948",
+          "label": "RM Hombro 2 · TS-0948 (Izq)",
+          "description": "RM 1.5T Dixon hombro izquierdo femenino (39 años): cintura escapular, manguito rotador completo, deltoides y relaciones cervicotorácicas (14 estructuras)",
+          "metaUrl": "./assets/shoulder_mri/s0948/volume_meta.json",
+          "ctUrl": "./assets/shoulder_mri/s0948/ct_volume.i16.gz",
+          "labelUrl": "./assets/shoulder_mri/s0948/label_volume.u8.gz",
+          "glbUrl": "./assets/shoulder_mri/s0948/organs_shoulder_mri.glb"
+        }
+      ]
     }
   }
 }

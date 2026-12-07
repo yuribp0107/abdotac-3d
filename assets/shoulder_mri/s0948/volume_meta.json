@@ -1,0 +1,192 @@
+{
+  "caseId": "s0948",
+  "subjectId": "s0948",
+  "side": "left",
+  "region": "shoulder_mri",
+  "modality": "MRI-3D-T1",
+  "source": "TotalSegmentator MRI + MuscleMap (CC-BY-4.0 / MIT)",
+  "dims": [
+    254,
+    138,
+    182
+  ],
+  "spacingMm": [
+    1.15,
+    1.148,
+    1.15
+  ],
+  "worldBounds": {
+    "min": [
+      -0.67094,
+      0.14,
+      -0.36268
+    ],
+    "max": [
+      0.67094,
+      1.1,
+      0.36268
+    ]
+  },
+  "huRange": [
+    0,
+    1200
+  ],
+  "labelToId": {
+    "1": "humero_proximal",
+    "2": "escapula",
+    "3": "clavicula",
+    "4": "supraespinoso",
+    "5": "infraespinoso",
+    "6": "subescapular",
+    "7": "deltoides",
+    "8": "trapecio",
+    "9": "elevador_escapula",
+    "10": "romboides",
+    "11": "dorsal_ancho",
+    "12": "vertice_pulmonar",
+    "13": "columna_cervicotoracica",
+    "14": "musculatura_paravertebral"
+  },
+  "organSlices": {
+    "humero_proximal": {
+      "axial": 141,
+      "coronal": 61,
+      "sagittal": 180,
+      "axialRange": [
+        0,
+        158
+      ],
+      "voxels": 47420
+    },
+    "escapula": {
+      "axial": 140,
+      "coronal": 71,
+      "sagittal": 138,
+      "axialRange": [
+        41,
+        170
+      ],
+      "voxels": 24935
+    },
+    "clavicula": {
+      "axial": 119,
+      "coronal": 18,
+      "sagittal": 54,
+      "axialRange": [
+        107,
+        164
+      ],
+      "voxels": 6305
+    },
+    "supraespinoso": {
+      "axial": 140,
+      "coronal": 85,
+      "sagittal": 124,
+      "axialRange": [
+        133,
+        150
+      ],
+      "voxels": 13624
+    },
+    "infraespinoso": {
+      "axial": 123,
+      "coronal": 107,
+      "sagittal": 140,
+      "axialRange": [
+        72,
+        145
+      ],
+      "voxels": 49205
+    },
+    "subescapular": {
+      "axial": 127,
+      "coronal": 84,
+      "sagittal": 131,
+      "axialRange": [
+        64,
+        136
+      ],
+      "voxels": 58452
+    },
+    "deltoides": {
+      "axial": 124,
+      "coronal": 95,
+      "sagittal": 197,
+      "axialRange": [
+        55,
+        161
+      ],
+      "voxels": 164643
+    },
+    "trapecio": {
+      "axial": 145,
+      "coronal": 118,
+      "sagittal": 45,
+      "axialRange": [
+        0,
+        153
+      ],
+      "voxels": 36406
+    },
+    "elevador_escapula": {
+      "axial": 148,
+      "coronal": 85,
+      "sagittal": 80,
+      "axialRange": [
+        137,
+        164
+      ],
+      "voxels": 2333
+    },
+    "romboides": {
+      "axial": 130,
+      "coronal": 112,
+      "sagittal": 62,
+      "axialRange": [
+        90,
+        154
+      ],
+      "voxels": 10927
+    },
+    "dorsal_ancho": {
+      "axial": 59,
+      "coronal": 100,
+      "sagittal": 151,
+      "axialRange": [
+        0,
+        102
+      ],
+      "voxels": 77527
+    },
+    "vertice_pulmonar": {
+      "axial": 81,
+      "coronal": 82,
+      "sagittal": 82,
+      "axialRange": [
+        0,
+        138
+      ],
+      "voxels": 516010
+    },
+    "columna_cervicotoracica": {
+      "axial": 0,
+      "coronal": 75,
+      "sagittal": 32,
+      "axialRange": [
+        0,
+        165
+      ],
+      "voxels": 46879
+    },
+    "musculatura_paravertebral": {
+      "axial": 0,
+      "coronal": 110,
+      "sagittal": 43,
+      "axialRange": [
+        0,
+        84
+      ],
+      "voxels": 17186
+    }
+  }
+}

@@ -234,7 +234,9 @@ function createOrganController({
       entry.organ.compartment === 'canal_espinal' ||
       entry.organ.compartment === 'cartilago_articular' ||
       entry.organ.compartment === 'meniscos' ||
-      entry.organ.compartment === 'ligamentos_tendones';
+      entry.organ.compartment === 'ligamentos_tendones' ||
+      entry.organ.compartment === 'oseo_hombro' ||
+      entry.organ.compartment === 'manguito_rotador';
 
     let opacity =
       cfg.xray && isProminentInXray && cfg.vesselOpacity

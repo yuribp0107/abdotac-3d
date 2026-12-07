@@ -46,6 +46,9 @@ import {
   KNEE_MRI_COMPARTMENTS,
   KNEE_MRI_WINDOWS,
   KNEE_MRI_ORGANS,
+  SHOULDER_MRI_COMPARTMENTS,
+  SHOULDER_MRI_WINDOWS,
+  SHOULDER_MRI_ORGANS,
   REGIONS,
   VALID_REGIONS,
   getRegionOrganById,
@@ -1114,7 +1117,7 @@ test('cases_manifest.json brain cases have valid MRI T1/label volumes, 16 struct
   }
 });
 
-test('index.html includes Brain, MSK, Skull, Upper Limb, Lower Limb, RM Lumbar, RM Abdomen & RM Rodilla region selectors, ctPanelTitle header, and PACS sharpen toggle', async () => {
+test('index.html includes Brain, MSK, Skull, Upper Limb, Lower Limb, RM Lumbar, RM Abdomen, RM Rodilla & RM Hombro region selectors, ctPanelTitle header, and PACS sharpen toggle', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const html = await fs.readFile(path.resolve(testDir, '../index.html'), 'utf8');
   assert.match(html, /data-region="brain"/);
@@ -1125,11 +1128,12 @@ test('index.html includes Brain, MSK, Skull, Upper Limb, Lower Limb, RM Lumbar, 
   assert.match(html, /data-region="lumbar_mri"/);
   assert.match(html, /data-region="abdomen_mri"/);
   assert.match(html, /data-region="knee_mri"/);
+  assert.match(html, /data-region="shoulder_mri"/);
   assert.match(html, /id="ctPanelTitle"/);
   assert.match(html, /id="btnCtSharpen"/);
 });
 
-test('Generated volume_meta.json assets have <=0.90mm knee MRI, native 1.0mm brain, <=1.05mm lumbar MRI & axial skull, <=1.75mm abdomen MRI, <=1.95mm axial limb, and <=1.6mm axial abdomen/thorax/MSK spacing', async () => {
+test('Generated volume_meta.json assets have <=0.90mm knee MRI, <=1.30mm shoulder MRI, native 1.0mm brain, <=1.05mm lumbar MRI & axial skull, <=1.75mm abdomen MRI, <=1.95mm axial limb, and <=1.6mm axial abdomen/thorax/MSK spacing', async () => {
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const rootDir = path.resolve(testDir, '..');
   const manifest = JSON.parse(
@@ -1141,6 +1145,14 @@ test('Generated volume_meta.json assets have <=0.90mm knee MRI, native 1.0mm bra
     assert.ok(Array.isArray(meta.spacingMm) && meta.spacingMm.length === 3);
     for (const sp of meta.spacingMm) {
       assert.ok(sp <= 0.90, `${entry.id} knee_mri spacing ${sp}mm exceeds 0.90mm`);
+    }
+  }
+
+  for (const entry of manifest.regions.shoulder_mri.cases) {
+    const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
+    assert.ok(Array.isArray(meta.spacingMm) && meta.spacingMm.length === 3);
+    for (const sp of meta.spacingMm) {
+      assert.ok(sp <= 1.30, `${entry.id} shoulder_mri spacing ${sp}mm exceeds 1.30mm`);
     }
   }
 
@@ -1896,7 +1908,7 @@ test('cases_manifest.json upper_limb cases have valid CT/label volumes, 23 struc
   }
 });
 
-test('formatRegionAttribution formats accurate non-duplicated attributions for all 10 regions and REGIONS defines frozen UI strings', () => {
+test('formatRegionAttribution formats accurate non-duplicated attributions for all 11 regions and REGIONS defines frozen UI strings', () => {
   assert.equal(Object.isFrozen(REGIONS), true);
   assert.deepEqual(VALID_REGIONS, [
     'abdomen',
@@ -1909,6 +1921,7 @@ test('formatRegionAttribution formats accurate non-duplicated attributions for a
     'lumbar_mri',
     'abdomen_mri',
     'knee_mri',
+    'shoulder_mri',
   ]);
 
   const requiredUiFields = [
@@ -1925,6 +1938,7 @@ test('formatRegionAttribution formats accurate non-duplicated attributions for a
     lumbar_mri: 'Referencias en RM T2',
     abdomen_mri: 'Referencias en RM',
     knee_mri: 'Referencias en RM',
+    shoulder_mri: 'Referencias en RM',
   };
   for (const regionId of VALID_REGIONS) {
     const cfg = REGIONS[regionId];
@@ -2038,6 +2052,14 @@ test('formatRegionAttribution formats accurate non-duplicated attributions for a
   assert.equal(
     formatRegionAttribution('knee_mri', ''),
     'RM Rodilla real (3D T1): Open Knee(s) (CC-BY-4.0)'
+  );
+  assert.equal(
+    formatRegionAttribution('shoulder_mri', 's1185'),
+    'RM Hombro real (3D T1/Dixon): TotalSegmentator MRI + MuscleMap · s1185 (CC-BY-4.0 / MIT)'
+  );
+  assert.equal(
+    formatRegionAttribution('shoulder_mri', ''),
+    'RM Hombro real (3D T1/Dixon): TotalSegmentator MRI + MuscleMap (CC-BY-4.0 / MIT)'
   );
 
   assert.equal(
@@ -2783,4 +2805,151 @@ test('cases_manifest.json knee_mri cases have valid MRI 3D/label volumes, 16 str
   }
 });
 
+test('SHOULDER_MRI_ORGANS defines 14 shoulder MRI structures (1..14) and passes validateRegionDataset + SHOULDER_MRI_WINDOWS', () => {
+  assert.equal(SHOULDER_MRI_ORGANS.length, 14);
+  assert.deepEqual(
+    SHOULDER_MRI_ORGANS.map((o) => o.labelIndex),
+    Array.from({ length: 14 }, (_, i) => i + 1)
+  );
+  const res = validateRegionDataset(SHOULDER_MRI_ORGANS, SHOULDER_MRI_COMPARTMENTS);
+  assert.equal(res.valid, true, `Shoulder MRI validation errors: ${res.errors.join('; ')}`);
+  assert.equal(res.errors.length, 0);
 
+  assert.equal(Object.isFrozen(SHOULDER_MRI_WINDOWS), true);
+  assert.ok(SHOULDER_MRI_WINDOWS.shoulder_mri);
+  assert.equal(REGIONS.shoulder_mri.modality, 'mri');
+  assert.equal(REGIONS.shoulder_mri.defaultWindow, 'shoulder_mri');
+  assert.equal(REGIONS.shoulder_mri.defaultPlane, 'coronal');
+
+  assert.equal(getRegionOrganById('shoulder_mri', 'supraespinoso')?.labelIndex, 4);
+  assert.equal(getRegionOrgansByCompartment('shoulder_mri', 'oseo_hombro').length, 3);
+  assert.equal(getRegionOrgansByCompartment('shoulder_mri', 'manguito_rotador').length, 3);
+  assert.equal(getRegionOrgansByCompartment('shoulder_mri', 'musculos_hombro').length, 5);
+  assert.equal(getRegionOrgansByCompartment('shoulder_mri', 'relaciones_toracicas').length, 3);
+});
+
+test('GameEngine setRegion("shoulder_mri") tracks 14 structures in isolated shoulder_mri storage', () => {
+  const storage = createMemoryStorage();
+  const engine = createGameEngine({ storage });
+
+  engine.handleOrganClick('higado');
+
+  const shoulderState = engine.setRegion('shoulder_mri');
+  assert.equal(shoulderState.region, 'shoulder_mri');
+  assert.equal(shoulderState.mastery.totalCount, 14);
+  assert.deepEqual(shoulderState.discoveredIds, []);
+
+  const clickRes = engine.handleOrganClick('supraespinoso');
+  assert.deepEqual(clickRes.state.discoveredIds, ['supraespinoso']);
+  assert.ok(storage.getItem('abdo_tac_3d_shoulder_mri_progress_v1'));
+
+  assert.deepEqual(engine.setRegion('abdomen').discoveredIds, ['higado']);
+  assert.deepEqual(engine.setRegion('shoulder_mri').discoveredIds, ['supraespinoso']);
+});
+
+test('cases_manifest.json shoulder_mri cases have valid MRI 3D/label volumes, 14 structures > 0 voxels, orientation, and GLB < 3 MB', async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const rootDir = path.resolve(testDir, '..');
+  const manifest = JSON.parse(
+    await fs.readFile(path.join(rootDir, 'assets/cases_manifest.json'), 'utf8')
+  );
+
+  assert.ok(manifest.regions?.shoulder_mri?.cases?.length >= 2);
+  assert.equal(manifest.regions.shoulder_mri.defaultCaseId, 's1185');
+  assert.deepEqual(
+    manifest.regions.shoulder_mri.cases.map((c) => c.id),
+    ['s1185', 's0948']
+  );
+
+  const expectedShoulderIds = SHOULDER_MRI_ORGANS.map((o) => o.id);
+
+  for (const entry of manifest.regions.shoulder_mri.cases) {
+    const meta = JSON.parse(await fs.readFile(path.resolve(rootDir, entry.metaUrl), 'utf8'));
+    assert.equal(meta.caseId, entry.id);
+    assert.equal(meta.region, 'shoulder_mri');
+    const [nx, ny, nz] = meta.dims;
+    const voxelCount = nx * ny * nz;
+    assert.ok(voxelCount > 2000000, `${entry.id} shoulder_mri voxelCount too small`);
+
+    const volBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.ctUrl)));
+    assert.equal(volBuf.byteLength, voxelCount * 2, `${entry.id} shoulder_mri volume size mismatch`);
+    const volInt16 = new Int16Array(volBuf.buffer, volBuf.byteOffset, voxelCount);
+    let minVal = Infinity;
+    let maxVal = -Infinity;
+    for (let i = 0; i < volInt16.length; i += 1) {
+      if (volInt16[i] < minVal) minVal = volInt16[i];
+      if (volInt16[i] > maxVal) maxVal = volInt16[i];
+    }
+    assert.ok(minVal >= 0 && maxVal >= 900, `${entry.id} unexpected shoulder_mri range [${minVal}, ${maxVal}]`);
+    assert.deepEqual([minVal, maxVal], meta.huRange);
+
+    const labelBuf = zlib.gunzipSync(await fs.readFile(path.resolve(rootDir, entry.labelUrl)));
+    assert.equal(labelBuf.byteLength, voxelCount, `${entry.id} shoulder_mri label size mismatch`);
+    const counts = new Uint32Array(15);
+    for (let i = 0; i < labelBuf.length; i += 1) {
+      const lbl = labelBuf[i];
+      assert.ok(lbl <= 14, `${entry.id} unexpected shoulder_mri label ${lbl} > 14`);
+      counts[lbl] += 1;
+    }
+
+    for (const organ of SHOULDER_MRI_ORGANS) {
+      assert.ok(counts[organ.labelIndex] > 0, `${entry.id}: label ${organ.labelIndex} (${organ.id}) = 0`);
+      assert.equal(meta.labelToId[String(organ.labelIndex)], organ.id);
+      assert.equal(meta.organSlices[organ.id]?.voxels, counts[organ.labelIndex]);
+    }
+
+    // Z orientation (Inferior < Superior)
+    assert.ok(
+      meta.organSlices.clavicula.axialRange[1] > meta.organSlices.humero_proximal.axialRange[1] &&
+        meta.organSlices.clavicula.axialRange[0] > meta.organSlices.humero_proximal.axialRange[0] &&
+        meta.organSlices.supraespinoso.axial > meta.organSlices.infraespinoso.axial &&
+        meta.organSlices.supraespinoso.axial > meta.organSlices.subescapular.axial &&
+        meta.organSlices.elevador_escapula.axial > meta.organSlices.dorsal_ancho.axial &&
+        meta.organSlices.trapecio.axial > meta.organSlices.dorsal_ancho.axial &&
+        meta.organSlices.deltoides.axial > meta.organSlices.dorsal_ancho.axial,
+      `${entry.id}: invalid shoulder MRI IS Z orientation`
+    );
+
+    // Y orientation (Anterior < Posterior)
+    assert.ok(
+      meta.organSlices.clavicula.coronal < meta.organSlices.escapula.coronal &&
+        meta.organSlices.subescapular.coronal < meta.organSlices.infraespinoso.coronal &&
+        meta.organSlices.clavicula.coronal < meta.organSlices.trapecio.coronal,
+      `${entry.id}: invalid shoulder MRI AP Y orientation`
+    );
+
+    // X orientation (side-aware Right < Left)
+    if (meta.side === 'right') {
+      assert.ok(
+        meta.organSlices.deltoides.sagittal < meta.organSlices.humero_proximal.sagittal &&
+          meta.organSlices.humero_proximal.sagittal < meta.organSlices.escapula.sagittal &&
+          meta.organSlices.escapula.sagittal < meta.organSlices.columna_cervicotoracica.sagittal &&
+          meta.organSlices.humero_proximal.sagittal < meta.organSlices.clavicula.sagittal &&
+          meta.organSlices.humero_proximal.sagittal < meta.organSlices.vertice_pulmonar.sagittal,
+        `${entry.id}: invalid right shoulder RL X orientation`
+      );
+    } else {
+      assert.ok(
+        meta.organSlices.columna_cervicotoracica.sagittal < meta.organSlices.escapula.sagittal &&
+          meta.organSlices.escapula.sagittal < meta.organSlices.humero_proximal.sagittal &&
+          meta.organSlices.humero_proximal.sagittal < meta.organSlices.deltoides.sagittal &&
+          meta.organSlices.clavicula.sagittal < meta.organSlices.humero_proximal.sagittal &&
+          meta.organSlices.vertice_pulmonar.sagittal < meta.organSlices.humero_proximal.sagittal,
+        `${entry.id}: invalid left shoulder RL X orientation`
+      );
+    }
+
+    const glbBuf = await fs.readFile(path.resolve(rootDir, entry.glbUrl));
+    assert.ok(glbBuf.byteLength < 3 * 1024 * 1024, `${entry.id} shoulder_mri GLB exceeds 3 MB`);
+    assert.equal(glbBuf.readUInt32LE(0), 0x46546c67, `${entry.id} invalid GLB magic`);
+    const jsonChunkLen = glbBuf.readUInt32LE(12);
+    assert.equal(glbBuf.readUInt32LE(16), 0x4e4f534a, `${entry.id} expected JSON GLB chunk`);
+    const gltf = JSON.parse(glbBuf.subarray(20, 20 + jsonChunkLen).toString('utf8'));
+    const nodeByName = new Map((gltf.nodes || []).map((n) => [n.name, n]));
+    for (const id of [...expectedShoulderIds, 'esqueleto_ref']) {
+      const node = nodeByName.get(id);
+      assert.ok(node, `${entry.id}: missing shoulder_mri GLB node "${id}"`);
+      assert.equal(typeof node.mesh, 'number');
+    }
+  }
+});
