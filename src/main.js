@@ -667,7 +667,7 @@ async function initApp() {
     }
 
     if (timedToggle) {
-      timedToggle.checked = Boolean(state.timedMode);
+      timedToggle.setAttribute('aria-checked', state.timedMode ? 'true' : 'false');
     }
 
     if (timerModule) {
@@ -1419,15 +1419,16 @@ async function initApp() {
     syncAll();
   });
 
-  timedToggle.addEventListener('change', () => {
+  timedToggle.addEventListener('click', () => {
     sound.unlock();
     sound.playToggle();
     wasTimerExpired = false;
     lastUrgentSecond = null;
     lastTimerTickMs = performance.now();
-    const prevCompleted = engine.getState().roundCompleted;
-    const nextState = engine.setTimedMode(timedToggle.checked);
-    if (timedToggle.checked && prevCompleted && nextState.mode !== 'explore') {
+    const prevState = engine.getState();
+    const enableTimed = !prevState.timedMode;
+    const nextState = engine.setTimedMode(enableTimed);
+    if (enableTimed && prevState.roundCompleted && nextState.mode !== 'explore') {
       clearFeedback();
       wrongHighlightId = null;
       jumpCTToTarget(nextState);
