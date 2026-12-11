@@ -722,6 +722,24 @@
       color: #d1fae5;
     }
 
+    .explore-vis-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .explore-vis-actions .hud-btn {
+      width: 100%;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .restore-list-btn {
+      padding: 2px 7px;
+      font-size: 10px;
+      border-radius: 999px;
+    }
+
     /* Challenge Card */
     .stats-grid {
       display: grid;
@@ -1210,6 +1228,24 @@
       color: #a7f3d0;
     }
 
+    .organ-item.vis-hidden {
+      opacity: 0.56;
+    }
+
+    .organ-item.vis-ghost {
+      opacity: 0.78;
+    }
+
+    .organ-item-status.vis-hidden {
+      background: rgba(248, 113, 113, 0.18);
+      color: #fecaca;
+    }
+
+    .organ-item-status.vis-ghost {
+      background: rgba(148, 163, 184, 0.24);
+      color: #cbd5e1;
+    }
+
     /* Bottom Bar */
     .bottom-bar {
       display: flex;
@@ -1643,6 +1679,35 @@
               <button type="button" id="btnFocusOrgan" class="hud-btn accent" style="width: 100%;">
                 Sincronizar corte TAC y cámara 3D
               </button>
+
+              <div class="explore-vis-actions">
+                <button
+                  type="button"
+                  id="btnExtractOrgan"
+                  class="hud-btn"
+                  title="Extraer (ocultar) o restaurar el órgano seleccionado en 3D"
+                >
+                  Extraer órgano
+                </button>
+                <button
+                  type="button"
+                  id="btnGhostOrgan"
+                  class="hud-btn"
+                  title="Hacer transparente o sólido el órgano seleccionado en 3D"
+                >
+                  Transparente
+                </button>
+              </div>
+
+              <button
+                type="button"
+                id="btnRestoreOrgans"
+                class="hud-btn hidden"
+                style="width: 100%;"
+                title="Restaurar todos los órganos extraídos o transparentes"
+              >
+                Restaurar todos (0)
+              </button>
             </div>
           </section>
 
@@ -1729,9 +1794,19 @@
 
           <!-- Searchable Organ Index -->
           <section id="organListSection" class="organ-list-section">
-            <div style="display: flex; align-items: center; justify-content: space-between;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
               <span class="info-label"><span id="organListTitle">Órganos segmentados</span> (<span id="organListCount">18</span>)</span>
-              <span id="roundProgressText" class="info-label" style="color: var(--accent);"></span>
+              <span style="display: inline-flex; align-items: center; gap: 6px;">
+                <button
+                  type="button"
+                  id="btnRestoreAllList"
+                  class="hud-btn restore-list-btn hidden"
+                  title="Restaurar todos los órganos extraídos o transparentes"
+                >
+                  Restaurar (0)
+                </button>
+                <span id="roundProgressText" class="info-label" style="color: var(--accent);"></span>
+              </span>
             </div>
             <input
               type="search"

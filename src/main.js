@@ -318,6 +318,9 @@ async function initApp() {
   const detailLandmarks = document.getElementById('detailLandmarks');
   const detailPearl = document.getElementById('detailPearl');
   const btnFocusOrgan = document.getElementById('btnFocusOrgan');
+  const btnExtractOrgan = document.getElementById('btnExtractOrgan');
+  const btnGhostOrgan = document.getElementById('btnGhostOrgan');
+  const btnRestoreOrgans = document.getElementById('btnRestoreOrgans');
 
   const challengeCard = document.getElementById('challengeCard');
   const statScore = document.getElementById('statScore');
@@ -344,6 +347,7 @@ async function initApp() {
   const organListSection = document.getElementById('organListSection');
   const organListTitle = document.getElementById('organListTitle');
   const organListCount = document.getElementById('organListCount');
+  const btnRestoreAllList = document.getElementById('btnRestoreAllList');
   const roundProgressText = document.getElementById('roundProgressText');
   const organSearch = document.getElementById('organSearch');
   const organList = document.getElementById('organList');
@@ -638,6 +642,28 @@ async function initApp() {
     syncSlicePlane();
   }
 
+  const organVisibilityOverrides = new Map();
+
+  function toggleOrganVisibilityOverride(organId, targetState) {
+    if (!organId) return;
+    const current = organVisibilityOverrides.get(organId) || 'normal';
+    if (current === targetState) {
+      organVisibilityOverrides.delete(organId);
+    } else {
+      organVisibilityOverrides.set(organId, targetState);
+    }
+    if (hoveredOrganId === organId && targetState === 'hidden' && current !== 'hidden') {
+      clearHover();
+    }
+    syncAll();
+  }
+
+  function restoreAllOrganVisibility() {
+    if (organVisibilityOverrides.size === 0) return;
+    organVisibilityOverrides.clear();
+    syncAll();
+  }
+
   function syncOrgansState(state) {
     organs.setCompartmentFilter(state.compartment);
     if (typeof organs.setSkeletonRefVisible === 'function') {
@@ -651,6 +677,13 @@ async function initApp() {
       }
     } else {
       organs.resetAllVisibility();
+      if (state.mode === 'explore') {
+        for (const [organId, visState] of organVisibilityOverrides.entries()) {
+          if (visState === 'hidden' || visState === 'ghost') {
+            organs.setOrganVisibility(organId, visState);
+          }
+        }
+      }
     }
 
     syncHighlights();
@@ -698,6 +731,11 @@ async function initApp() {
       : compOrgans;
 
     organListCount.textContent = String(filtered.length);
+    const overrideCount = state.mode === 'explore' ? organVisibilityOverrides.size : 0;
+    if (btnRestoreAllList) {
+      btnRestoreAllList.classList.toggle('hidden', overrideCount === 0);
+      btnRestoreAllList.textContent = `Restaurar (${overrideCount})`;
+    }
     const discoveredSet = new Set(state.discoveredIds);
     const masteredSet = new Set(state.masteredIds);
 
@@ -710,6 +748,12 @@ async function initApp() {
       item.title = `${organ.name} (${organ.latin})`;
       if (state.selectedOrganId === organ.id) {
         item.classList.add('selected');
+      }
+      const visOverride = state.mode === 'explore' ? organVisibilityOverrides.get(organ.id) : null;
+      if (visOverride === 'hidden') {
+        item.classList.add('vis-hidden');
+      } else if (visOverride === 'ghost') {
+        item.classList.add('vis-ghost');
       }
 
       const leftWrap = document.createElement('span');
@@ -735,7 +779,13 @@ async function initApp() {
 
       const statusEl = document.createElement('span');
       statusEl.className = 'organ-item-status';
-      if (masteredSet.has(organ.id)) {
+      if (visOverride === 'hidden') {
+        statusEl.classList.add('vis-hidden');
+        statusEl.textContent = 'Extraído';
+      } else if (visOverride === 'ghost') {
+        statusEl.classList.add('vis-ghost');
+        statusEl.textContent = 'Transp.';
+      } else if (masteredSet.has(organ.id)) {
         statusEl.classList.add('mastered');
         statusEl.textContent = 'Dominado';
       } else if (discoveredSet.has(organ.id)) {
@@ -778,6 +828,23 @@ async function initApp() {
     detailDesc.textContent = organ.description;
     detailLandmarks.textContent = organ.ctLandmarks;
     detailPearl.textContent = `Perla clínica: ${organ.clinicalPearl}`;
+
+    const visOverride = organVisibilityOverrides.get(organ.id) || 'normal';
+    if (btnExtractOrgan) {
+      const isHidden = visOverride === 'hidden';
+      btnExtractOrgan.classList.toggle('active', isHidden);
+      btnExtractOrgan.textContent = isHidden ? 'Restaurar órgano' : 'Extraer órgano';
+    }
+    if (btnGhostOrgan) {
+      const isGhost = visOverride === 'ghost';
+      btnGhostOrgan.classList.toggle('active', isGhost);
+      btnGhostOrgan.textContent = isGhost ? 'Hacer sólido' : 'Transparente';
+    }
+    if (btnRestoreOrgans) {
+      const count = organVisibilityOverrides.size;
+      btnRestoreOrgans.classList.toggle('hidden', count === 0);
+      btnRestoreOrgans.textContent = `Restaurar todos (${count})`;
+    }
   }
 
   function formatTimerClock(seconds) {
@@ -1473,6 +1540,7 @@ async function initApp() {
       }
 
       organs = nextOrgans;
+      organVisibilityOverrides.clear();
       if (typeof organs.setLiteMode === 'function') {
         organs.setLiteMode(liteMode);
       }
@@ -1907,6 +1975,40 @@ async function initApp() {
     if (organ) focusOrgan(organ.id);
   });
 
+  if (btnExtractOrgan) {
+    btnExtractOrgan.addEventListener('click', () => {
+      sound.unlock();
+      sound.playToggle();
+      const organ = engine.getState().selectedOrgan;
+      if (organ) toggleOrganVisibilityOverride(organ.id, 'hidden');
+    });
+  }
+
+  if (btnGhostOrgan) {
+    btnGhostOrgan.addEventListener('click', () => {
+      sound.unlock();
+      sound.playToggle();
+      const organ = engine.getState().selectedOrgan;
+      if (organ) toggleOrganVisibilityOverride(organ.id, 'ghost');
+    });
+  }
+
+  if (btnRestoreOrgans) {
+    btnRestoreOrgans.addEventListener('click', () => {
+      sound.unlock();
+      sound.playToggle();
+      restoreAllOrganVisibility();
+    });
+  }
+
+  if (btnRestoreAllList) {
+    btnRestoreAllList.addEventListener('click', () => {
+      sound.unlock();
+      sound.playToggle();
+      restoreAllOrganVisibility();
+    });
+  }
+
   btnResetProgress.addEventListener('click', () => {
     sound.unlock();
     sound.playToggle();
@@ -2138,7 +2240,29 @@ async function initApp() {
     raycaster.setFromCamera(pointerNdc, studio.camera);
     const hits = raycaster.intersectObjects(visibleMeshes, false);
 
-    const activeComp = engine.getState().compartment;
+    const curState = engine.getState();
+    const activeComp = curState.compartment;
+    const isGhostInExplore = (oid) =>
+      curState.mode === 'explore' && organVisibilityOverrides.get(oid) === 'ghost';
+
+    if (activeComp && activeComp !== 'all') {
+      for (const hit of hits) {
+        const oid = hit.object?.visible && hit.object?.userData?.organId;
+        if (!oid || isGhostInExplore(oid)) continue;
+        const organ = getRegionOrganById(currentRegion, oid);
+        if (organ && organ.compartment === activeComp) {
+          return oid;
+        }
+      }
+    }
+
+    for (const hit of hits) {
+      const oid = hit.object?.visible && hit.object?.userData?.organId;
+      if (oid && !isGhostInExplore(oid)) {
+        return oid;
+      }
+    }
+
     if (activeComp && activeComp !== 'all') {
       for (const hit of hits) {
         const oid = hit.object?.visible && hit.object?.userData?.organId;
